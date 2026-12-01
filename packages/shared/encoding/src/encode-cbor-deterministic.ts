@@ -9,15 +9,12 @@
  * Go fxamacker reject all of that. See
  * status-2607-03-remove-cbor-x-for-scitt-cose-canonicity.
  *
- * Canonical order here is length-first, then bytewise (RFC 7049 §3.9), which
- * is what ADR-0066 D9, the univocity parser and go-merklelog's
- * checkpoint-header re-encode (fxamacker `CanonicalEncOptions`) implement.
- * RFC 8949 §4.2.1 core-deterministic order is pure bytewise and differs only
- * when a map mixes a negative label encoded strictly shorter than a positive
- * one. The comparator is {@link compareCanonicalKeys}, shared with
- * {@link ./decode-cbor-deterministic.ts}: before it was shared this writer
- * sorted bytewise and so emitted maps its own decoder rejected, for example
- * `Map{-1: 0, 395: 0}`.
+ * Map keys are in RFC 8949 §4.2.1 core deterministic order, bytewise on their
+ * encodings, as protocol ADR-0072 D6 requires of every format Forestrie
+ * defines or emits. The comparator is {@link compareCanonicalKeys}, shared
+ * with {@link ./decode-cbor-deterministic.ts}, so whatever this writer emits
+ * its decoder accepts. Nesting stops at the decoder's limit for the same
+ * reason.
  *
  * It is the one encoder for grant v0 payloads, requests and responses
  * (grant-codec.ts, encode-grant-request.ts) as well as arbitrary COSE
@@ -35,6 +32,7 @@
  */
 
 import { compareCanonicalKeys } from "./canonical-key-order.js";
+import { MAX_NESTING_DEPTH } from "./decode-cbor-deterministic.js";
 
 /** CBOR major types (RFC 8949 §3). */
 const MAJOR_UINT = 0;
@@ -44,8 +42,12 @@ const MAJOR_TSTR = 3;
 const MAJOR_ARRAY = 4;
 const MAJOR_MAP = 5;
 
-/** Guards against cyclic / pathologically nested input (stack-overflow DoS). */
-const MAX_DEPTH = 64;
+/**
+ * The nesting limit the decoder enforces ({@link MAX_NESTING_DEPTH}), so this
+ * writer never emits bytes its own decoder refuses. It also stops cyclic
+ * input.
+ */
+const MAX_DEPTH = MAX_NESTING_DEPTH;
 
 /** Concatenate byte arrays into one buffer. */
 function concat(chunks: Uint8Array[]): Uint8Array {
@@ -163,9 +165,9 @@ function encodeValue(value: unknown, depth: number): Uint8Array {
 }
 
 /**
- * Encode map entries with keys in canonical order — {@link
- * compareCanonicalKeys}: shorter encoded key first, then bytewise (RFC 7049
- * §3.9), the order this package's decoder enforces on read. Rejects duplicate
+ * Encode map entries with keys in bytewise order ({@link
+ * compareCanonicalKeys}, RFC 8949 §4.2.1), the order this package's decoder
+ * enforces on read. Rejects duplicate
  * encoded keys (RFC 8949 §4.2: a map must not have duplicate keys) — e.g. a
  * `Map` mixing `1` and `1n`.
  */

@@ -146,13 +146,10 @@ function appendCwtClaimValue(
 
 /**
  * Append the CWT claims map for label {@link COSE_CWT_CLAIMS}, keys in
- * canonical order — {@link compareCanonicalKeys}: shorter encoded key first,
- * then bytewise (RFC 7049 §3.9), the same comparator {@link
- * encodeCborDeterministic} and this package's decoder use. `extra` may carry
- * any integer claim key, so this map is the one place in this module that can
- * reach the band where that order differs from RFC 8949 §4.2.1's pure
- * bytewise one (a negative key encoded strictly shorter than a positive one,
- * e.g. `-1` beside `1000`).
+ * bytewise order ({@link compareCanonicalKeys}, RFC 8949 §4.2.1), the same
+ * comparator {@link encodeCborDeterministic} and this package's decoder use.
+ * `extra` may carry any integer claim key, so this map is the one place in
+ * this module whose order is computed rather than fixed.
  */
 function appendCwtClaimsMap(out: number[], claims: CwtClaims): void {
   const entries = new Map<number, number | string | Uint8Array>();
@@ -194,12 +191,10 @@ function appendCwtClaimsMap(out: number[], claims: CwtClaims): void {
  * Without `options` the output is byte-identical to the historical kid-only
  * map `{ 4: kid }`. With `options` the map carries
  * `{ 1: alg?, 3: cty?, 4: kid, 15: cwtClaims?, -65933: treeSize2? }`.
- * Key order is canonical (shorter key encodings first, then bytewise —
- * {@link compareCanonicalKeys}) and is emitted in a fixed sequence rather
- * than sorted, which is provably that order for this label set: the existing
- * labels (1, 3, 4, 15) are each single-byte keys and stay ascending; {@link
- * COSE_LABEL_TREE_SIZE_2} encodes as the 5-byte negative int
- * `3a 00 01 01 8c`, the only multi-byte key here, so it always sorts last.
+ * Key order is bytewise ({@link compareCanonicalKeys}, RFC 8949 §4.2.1) and
+ * is emitted in a fixed sequence rather than sorted, which is that order for
+ * this label set: the encodings `01`, `03`, `04`, `0f` and, for {@link
+ * COSE_LABEL_TREE_SIZE_2}, `3a 00 01 01 8c` ascend bytewise.
  *
  * @param kid - Key id bytes for COSE header label {@link COSE_KID}
  * @param options - Optional protected `alg` / `cty` / `cwtClaims` /

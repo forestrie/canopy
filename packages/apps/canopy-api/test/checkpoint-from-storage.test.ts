@@ -87,8 +87,8 @@ describe("getCheckpointFromStorage requires the signed tree-size-2 (ADR-0066 D1 
     // (`a3012619018b033a0001018c08`). This vector carries the identical
     // three pairs in REVERSE key order — out of canonical order, which
     // RFC 8949 §4.2 / ADR-0066 D9 reject. Shared with the
-    // "reject/keys-reversed" row in
-    // packages/shared/encoding/src/protected-header-conformance.test.ts.
+    // "reject/keys-reversed" row of the KAT-39 vector,
+    // packages/shared/encoding/src/testdata/checkpoint-receipt-kat39.json.
     const malformedProtected = Uint8Array.from(
       Buffer.from("a33a0001018c0819018b030126", "hex"),
     );

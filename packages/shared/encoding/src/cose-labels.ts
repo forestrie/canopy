@@ -13,6 +13,27 @@
 export const COSE_LABEL_ALG = 1;
 
 /**
+ * COSE header label for `crit`, RFC 9052 §3.1: the labels a reader must
+ * implement to process the message. A protected-header reader honours it
+ * (ADR-0072 D6.4, `decodeProtectedHeader`).
+ */
+export const COSE_LABEL_CRIT = 2;
+
+/**
+ * COSE header label for `kcwt`, RFC 9528 §3.5.3.1: a CBOR Web Token whose
+ * `cnf` claim holds a COSE_Key. A session-key endorsement rides here, in the
+ * entry's protected header (protocol ADR-0071 §1).
+ */
+export const COSE_LABEL_KCWT = 13;
+
+/**
+ * COSE header label for `typ`, RFC 9596: the type of the complete COSE
+ * object. The session-key endorsement names its version here (protocol
+ * ADR-0071 §2).
+ */
+export const COSE_LABEL_TYP = 16;
+
+/**
  * Verifiable-data-signature protected header label
  * (draft-bryce-cose-receipts-mmr-profile; ADR-0066 D3).
  */
