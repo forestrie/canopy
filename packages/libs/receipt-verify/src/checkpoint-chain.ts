@@ -210,7 +210,7 @@ export function checkpointConsistencyProof(
   } catch (err) {
     if (err instanceof ProtectedHeaderAlgError) {
       throw new CheckpointProtectedHeaderAlgError(
-        `checkpoint protected header rejected as alg source: ${err.message}`,
+        `checkpoint protected header yields no integer alg (label 1): ${err.message}`,
       );
     }
     throw err;
