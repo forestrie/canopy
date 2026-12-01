@@ -15,6 +15,7 @@ import {
 } from "./cose-labels.js";
 import { coseUnprotectedToMap } from "./cose-unprotected-map.js";
 import {
+  CborDecodeError,
   decodeCborDeterministic,
   decodeCborUnwrapCose,
 } from "./decode-cbor-deterministic.js";
@@ -222,8 +223,9 @@ export class ProtectedHeaderAlgError extends Error {
  *
  * @param protectedBstr - Decoded COSE Sign1 `[0]` protected header contents
  * @returns the numeric COSE algorithm id
- * @throws {ProtectedHeaderAlgError} when the header is empty, is not
- *   decodable CBOR, carries no label 1, or carries a non-integer under it
+ * @throws {ProtectedHeaderAlgError} when the header is empty, fails the
+ *   ADR-0072 D6 walk (the message names the `CborDecodeError.reason`),
+ *   carries no label 1, or carries a non-integer under it
  */
 export function readProtectedAlg(protectedBstr: Uint8Array): number {
   if (protectedBstr.length === 0) {
@@ -241,8 +243,11 @@ export function readProtectedAlg(protectedBstr: Uint8Array): number {
       COSE_LABEL_TREE_SIZE_2,
     ]);
   } catch (err) {
+    // Keep the ADR-0072 D6 reason (crit_unsupported, label_type, ...) so
+    // the rejection says why, rather than calling every failure undecodable.
+    const reason = err instanceof CborDecodeError ? ` (${err.reason})` : "";
     throw new ProtectedHeaderAlgError(
-      `protected header is not decodable CBOR: ${
+      `protected header is rejected by the ADR-0072 D6 walk${reason}: ${
         err instanceof Error ? err.message : String(err)
       }`,
     );

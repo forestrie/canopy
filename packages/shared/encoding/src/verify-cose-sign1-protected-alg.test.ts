@@ -54,6 +54,13 @@ describe("readProtectedAlg", () => {
     );
   });
 
+  it("names the D6 reason when the walk rejects the header", () => {
+    // {1: -7, 2: [7], 7: 1}: crit names label 7, present but unimplemented.
+    expect(() => readProtectedAlg(fromHex("a301260281070701"))).toThrow(
+      /crit_unsupported/,
+    );
+  });
+
   it("rejects a header that is not a CBOR map", () => {
     // `[1, -7]` — an array, not the map a protected header must be.
     expect(() => readProtectedAlg(fromHex("820126"))).toThrow(

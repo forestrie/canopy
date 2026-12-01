@@ -194,7 +194,8 @@ export class CheckpointProtectedHeaderAlgError extends Error {
  * @throws {CheckpointHighSSignatureError} when the checkpoint is ES256-signed
  *   with a high-s (malleable) signature
  * @throws {CheckpointProtectedHeaderAlgError} when the protected header
- *   carries no integer `alg` (label 1)
+ *   fails the ADR-0072 D6 walk (the message names the reason) or carries
+ *   no integer `alg` (label 1)
  */
 export function checkpointConsistencyProof(
   checkpointBytes: Uint8Array,
@@ -209,7 +210,7 @@ export function checkpointConsistencyProof(
   } catch (err) {
     if (err instanceof ProtectedHeaderAlgError) {
       throw new CheckpointProtectedHeaderAlgError(
-        `checkpoint protected header carries no integer alg (label 1): ${err.message}`,
+        `checkpoint protected header rejected as alg source: ${err.message}`,
       );
     }
     throw err;
