@@ -46,6 +46,11 @@ describe("decodeProtectedHeader (ADR-0072 D6)", () => {
         [1, 395, -65933],
       ),
     ).toThrow(expect.objectContaining({ reason: "crit_invalid" }));
+    // {1: -7, 2: [7, 9], 7: 1}: 7 is present but unimplemented, 9 is absent.
+    // Presence is checked for the whole list before support for any label.
+    expect(() =>
+      decodeProtectedHeader(fromHex("a301260282070907" + "01"), [1, 395]),
+    ).toThrow(expect.objectContaining({ reason: "crit_invalid" }));
   });
 
   it("keeps a text label's byte order mark, so two distinct labels stay two", () => {
