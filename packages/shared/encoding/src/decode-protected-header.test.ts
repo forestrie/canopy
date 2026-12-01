@@ -37,6 +37,17 @@ describe("decodeProtectedHeader (ADR-0072 D6)", () => {
     );
   });
 
+  it("checks that a crit label is present before that it is implemented", () => {
+    // {1: -7, 2: [7], 395: 3, -65933: 8}: label 7 is absent from the header
+    // and not one the reader implements; spec 1.3 gives crit_invalid.
+    expect(() =>
+      decodeProtectedHeader(
+        fromHex("a4012602810719018b033a0001018c08"),
+        [1, 395, -65933],
+      ),
+    ).toThrow(expect.objectContaining({ reason: "crit_invalid" }));
+  });
+
   it("keeps a text label's byte order mark, so two distinct labels stay two", () => {
     // "a" (`61 61`) and "\uFEFFa" (`64 efbbbf 61`), in bytewise order.
     const header = decodeProtectedHeader(fromHex("a2616101" + "64efbbbf6102"), [
