@@ -21,6 +21,7 @@ import { describe, expect, it } from "vitest";
 import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
 import { encodeSigStructure } from "./encode-sig-structure.js";
 import { readProtectedTreeSize2 } from "./cose-protected-tree-size.js";
+import { readProtectedAlg } from "./verify-cose-sign1.js";
 import { bytesToHex, hexToBytes } from "./hex-test.js";
 
 const dir = dirname(fileURLToPath(import.meta.url));
@@ -98,6 +99,19 @@ describe("readProtectedTreeSize2 vs KAT39 protected_headers", () => {
           expect.objectContaining({ reason: row.expect.reason }),
         );
       }
+    });
+  }
+});
+
+describe("readProtectedAlg vs KAT39 protected_headers", () => {
+  const { data } = loadVector();
+
+  // The consistency verifier reads alg before the tree size, so a header
+  // the walk accepts must not be refused here (ADR-0072 D6.3).
+  for (const row of data.protected_headers) {
+    if (row.expect.result !== "accept") continue;
+    it(`${row.name}: alg is read`, () => {
+      expect(() => readProtectedAlg(hexToBytes(row.hex))).not.toThrow();
     });
   }
 });

@@ -8,11 +8,20 @@
  */
 
 import { base64UrlEncode } from "./base64url.js";
+import {
+  COSE_LABEL_ALG,
+  COSE_LABEL_TREE_SIZE_2,
+  COSE_LABEL_VDS,
+} from "./cose-labels.js";
 import { coseUnprotectedToMap } from "./cose-unprotected-map.js";
 import {
   decodeCborDeterministic,
   decodeCborUnwrapCose,
 } from "./decode-cbor-deterministic.js";
+import {
+  decodeProtectedHeader,
+  type CoseLabel,
+} from "./decode-protected-header.js";
 import { encodeSigStructure } from "./encode-sig-structure.js";
 
 /** COSE algorithm identifiers (RFC 9053). */
@@ -222,9 +231,15 @@ export function readProtectedAlg(protectedBstr: Uint8Array): number {
       "protected header is empty, so it carries no alg (label 1)",
     );
   }
-  let decoded: unknown;
+  // The ADR-0072 D6 walk, so a value under any label starts at depth 0 and
+  // this reader accepts exactly the headers readProtectedTreeSize2 does.
+  let header: Map<CoseLabel, unknown>;
   try {
-    decoded = decodeCborDeterministic(protectedBstr) as unknown;
+    header = decodeProtectedHeader(protectedBstr, [
+      COSE_LABEL_ALG,
+      COSE_LABEL_VDS,
+      COSE_LABEL_TREE_SIZE_2,
+    ]);
   } catch (err) {
     throw new ProtectedHeaderAlgError(
       `protected header is not decodable CBOR: ${
@@ -232,23 +247,7 @@ export function readProtectedAlg(protectedBstr: Uint8Array): number {
       }`,
     );
   }
-  let alg: unknown;
-  if (decoded instanceof Map) {
-    alg = decoded.get(1);
-  } else if (
-    typeof decoded === "object" &&
-    decoded !== null &&
-    !Array.isArray(decoded) &&
-    !ArrayBuffer.isView(decoded)
-  ) {
-    // The generic decoder produces a plain object for a text-keyed map.
-    const obj = decoded as Record<string | number, unknown>;
-    alg = obj[1] ?? obj["1"];
-  } else {
-    throw new ProtectedHeaderAlgError(
-      "protected header is not a CBOR map, so it carries no alg (label 1)",
-    );
-  }
+  const alg: unknown = header.get(COSE_LABEL_ALG);
   if (typeof alg === "number") {
     if (!Number.isInteger(alg)) {
       throw new ProtectedHeaderAlgError(
