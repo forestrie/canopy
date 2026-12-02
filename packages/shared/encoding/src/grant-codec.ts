@@ -161,9 +161,7 @@ function leftPad(b: Uint8Array, length: number): Uint8Array {
 
 /**
  * Grant v0 keys 1–6 in ascending order. `encodeCborDeterministic` sorts map
- * keys anyway; every key is a single byte, so the length-first order this
- * package applies (canonical-key-order.ts) and RFC 8949 §4.2.1's bytewise
- * order agree.
+ * keys anyway, bytewise (RFC 8949 §4.2.1, canonical-key-order.ts).
  *
  * @throws When `maxHeight` or `minGrowth` is negative, fractional, NaN,
  *   infinite or at least 2^64 ({@link grantUintToCbor}). The old hand-rolled

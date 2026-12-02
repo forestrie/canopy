@@ -2,66 +2,34 @@
  * Strict CBOR reader for the Forestrie wire profile — the single decoder for
  * `@forestrie/encoding`, replacing `cbor-x` on every read path.
  *
- * The profile is ADR-0066 D9 "Protected-header conformance" (amendment 2,
- * 2026-09-20), quoted here because a wrong bit is a cross-verifier
- * disagreement on a signed size:
+ * The profile is RFC 8949 §4.2.1 core deterministic encoding as
+ * [protocol ADR-0072](https://github.com/forestrie/protocol/blob/main/adr/adr-0072-mmr-profile-01-adoption.md)
+ * D6 applies it to every format Forestrie defines or emits:
  *
- * > A checkpoint receipt's protected header MUST be deterministically encoded
- * > CBOR (RFC 8949 §4.2.1): arguments in shortest form; definite lengths only;
- * > keys in canonical order (shorter encoding first, then bytewise), which
- * > makes any duplicate keys adjacent; no duplicate keys; no tags. A string
- * > length that exceeds the remaining bytes is rejected. The map MUST consume
- * > the whole header: no trailing bytes, and a map MUST NOT declare fewer
- * > pairs than it carries. Integer keys whose magnitude exceeds int64 are
- * > rejected. A verifier MUST reject a header that is not so encoded, and MUST
- * > NOT read any value from a header whose map does not consume the whole
- * > header. A verifier MUST skip, not reject, a label it does not read whose
- * > value is any well-formed definite-length item, including major type 7:
- * > false, true, null, undefined and the other simple values 0–23, two-byte
- * > simple values 32–255, and half, single and double floats. Malformed forms
- * > are rejected: additional information 28–30, the break code 31, a two-byte
- * > simple value below 32, a float cut off by the end of the header. Tags are
- * > the one exception and stay rejected.
+ * - shortest-form heads and definite lengths;
+ * - map keys strictly increasing in the bytewise order of their encodings
+ *   ({@link compareCanonicalKeys}, shared with the encoder), so no
+ *   duplicates;
+ * - text strings that are valid UTF-8;
+ * - floats in the shortest form that preserves the value, and NaN only as
+ *   `f9 7e00`;
+ * - any tag number, shortest form, its content checked as an item and not
+ *   interpreted;
+ * - any well-formed simple value, `undefined` included;
+ * - arrays, maps and tags nested at most {@link MAX_NESTING_DEPTH} deep;
+ * - one item consuming the whole input.
  *
- * Where D9 as quoted is broader than go-merklelog's canonical re-encode, this
- * decoder follows go-merklelog: CBOR `undefined` is rejected everywhere, and a
- * float is accepted only in its shortest exactly-representable width (NaN only
- * as `f9 7e00`) — the ADR amendment that narrows D9 to match is tracked in
- * plan-2609-10 slice 01.
- *
- * The strictness applies to every decode, not only to protected headers: every
- * caller in the estate reads bytes a deterministic encoder produced. The one
- * exception found when this landed is `@forestrie/grant-builder`'s two
- * hand-rolled COSE writers (`es256-pem-grant.ts`, `ks256-wallet-grant.ts`),
- * which emit the unprotected map `{-65538: grant, -65537: idtimestamp}` in
- * that order: `3a00010001` before `3a00010000`, which is out of canonical
- * order under BOTH key-order rules. Swapping the two pairs at emit fixes it
- * and changes no signature (the unprotected header is outside the
- * Sig_structure); until then those grants are rejected here.
+ * A protected header's own labels carry further rules (integer or text,
+ * integers within int64, `crit`): {@link ./decode-protected-header.ts}
+ * applies them over this reader.
  *
  * Maps always decode to a JS `Map` with integer keys preserved as
  * `number`/`bigint` — never cbor-x's `mapsAsObjects` plain object — so
- * `.get(label)` works uniformly and the tag-259 round-trip quirk disappears.
- * Byte strings decode to `Uint8Array`, integers to `number` when safe else
- * `bigint`, major-type-7 simple values to {@link CborSimple} and floats to
- * {@link CborFloat} (never a plain JS `number`, so a reader can always tell a
- * float from a major-type-0 integer).
- *
- * Tags decode to {@link CborTag} at the generic level because
- * {@link decodeCborUnwrapCose} has to see the outer COSE tag (18/98) on an
- * envelope — that envelope unwrap is the only path in the estate that reads a
- * tag. {@link decodeCborDeterministicStrict} (equivalently
- * `{ tags: "reject" }`) rejects a tag anywhere in the item and is what the
- * protected-header readers use.
- *
- * Canonical order here is length-first, then bytewise (RFC 7049 §3.9), which
- * is what ADR-0066 D9, the univocity parser and go-merklelog's
- * checkpoint-header re-encode (fxamacker `CanonicalEncOptions`) implement.
- * RFC 8949 §4.2.1 core-deterministic order is pure bytewise and differs only
- * when a map mixes a negative label encoded strictly shorter than a positive
- * one. The comparator is {@link compareCanonicalKeys}, shared with
- * {@link ./encode-cbor-deterministic.ts} so encode → decode round-trips for
- * every key class.
+ * `.get(label)` works uniformly. Byte strings decode to `Uint8Array`, integers
+ * to `number` when safe else `bigint`, tags to {@link CborTag}, simple values
+ * other than false/true/null to {@link CborSimple} and floats to
+ * {@link CborFloat}, never a plain JS `number`, so a reader can always tell a
+ * float or a simple value from a major-type-0 integer.
  *
  * See status-2607-03-remove-cbor-x-for-scitt-cose-canonicity.
  */
@@ -77,10 +45,11 @@ export class CborTag {
 }
 
 /**
- * A decoded CBOR simple value (major type 7) other than false/true/null/
- * undefined: the immediate simple values 0–19 and the two-byte simple values
- * 32–255. Wrapped in a class rather than returned as a `number` so a reader
- * can never mistake a simple value for an integer.
+ * A decoded CBOR simple value (major type 7) other than false/true/null: the
+ * immediate simple values 0–19, `undefined` (23) and the two-byte simple
+ * values 32–255. Wrapped in a class rather than returned as a `number` so a
+ * reader can never mistake a simple value for an integer, nor `undefined` for
+ * an absent map entry.
  */
 export class CborSimple {
   constructor(readonly value: number) {}
@@ -100,30 +69,74 @@ export class CborFloat {
   constructor(readonly value: number) {}
 }
 
-/** Options for {@link decodeCborDeterministic}. */
-export interface DecodeCborDeterministicOptions {
-  /**
-   * `"decode"` (the default) returns a tag as {@link CborTag}; `"reject"`
-   * throws on a tag anywhere in the item, which is what ADR-0066 D9 requires
-   * of a protected header.
-   */
-  tags?: "decode" | "reject";
+/**
+ * Why a decode failed. The names are the reasons the cross-language KAT
+ * gives its `protected_headers` rows
+ * ([checkpoint-receipt-format.md](https://github.com/forestrie/protocol/blob/main/vectors/checkpoint-receipt-format.md)),
+ * so every verifier can map one fault to one error.
+ *
+ * - Any item: `shortest_form`, `indefinite_length`, `malformed` (reserved
+ *   additional information, a break code, a two-byte simple value below 32,
+ *   a protected header that is not a map), `truncated`, `trailing_bytes`,
+ *   `key_order`, `duplicate_key`, `invalid_utf8`, `nesting_too_deep`.
+ * - A protected header's labels (ADR-0072 D6.2 and D6.4): `label_type` (a
+ *   label neither an integer nor a text string), `key_beyond_int64`,
+ *   `crit_invalid` (`crit` not a non-empty array of labels present in the
+ *   header), `crit_unsupported` (`crit` names a label the reader does not
+ *   implement).
+ * - A checkpoint's signed size: `size_not_uint`.
+ */
+export type CborDecodeReason =
+  | "shortest_form"
+  | "indefinite_length"
+  | "malformed"
+  | "truncated"
+  | "trailing_bytes"
+  | "key_order"
+  | "duplicate_key"
+  | "invalid_utf8"
+  | "nesting_too_deep"
+  | "label_type"
+  | "key_beyond_int64"
+  | "crit_invalid"
+  | "crit_unsupported"
+  | "size_not_uint";
+
+/** A decode failure, with the {@link CborDecodeReason} that names it. */
+export class CborDecodeError extends Error {
+  constructor(
+    readonly reason: CborDecodeReason,
+    message: string,
+  ) {
+    super(message);
+    this.name = "CborDecodeError";
+  }
 }
 
-/** Largest / smallest integer key a conformant header may carry (int64). */
-const INT64_MAX = 9223372036854775807n;
-const INT64_MIN = -9223372036854775808n;
+/**
+ * How deep arrays, maps and tags may nest: an item deeper than this is
+ * rejected with `nesting_too_deep`. The top item is depth 0; a container's
+ * items and a tag's content sit one level below it. Sixteen is ADR-0072 D6's
+ * limit below a protected-header label's value, and every Forestrie format
+ * nests far less.
+ */
+export const MAX_NESTING_DEPTH = 16;
 
-class Reader {
+/**
+ * The reader under {@link decodeCborDeterministic}, exported within the
+ * package so {@link ./decode-protected-header.ts} can walk a header's pairs
+ * with the same item rules. Not part of the package's public API.
+ */
+export class CborReader {
   pos = 0;
-  constructor(
-    readonly buf: Uint8Array,
-    readonly rejectTags: boolean,
-  ) {}
+  constructor(readonly buf: Uint8Array) {}
 
   private need(n: number): void {
     if (this.pos + n > this.buf.length) {
-      throw new Error("decodeCbor: unexpected end of input");
+      throw new CborDecodeError(
+        "truncated",
+        "decodeCbor: unexpected end of input",
+      );
     }
   }
 
@@ -180,11 +193,15 @@ class Reader {
       if (v < 0x100000000n) throw this.notShortest(v);
       return v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v;
     }
-    throw new Error(`decodeCbor: malformed additional info ${ai}`);
+    throw new CborDecodeError(
+      "malformed",
+      `decodeCbor: malformed additional info ${ai}`,
+    );
   }
 
   private notShortest(v: number | bigint): Error {
-    return new Error(
+    return new CborDecodeError(
+      "shortest_form",
       `decodeCbor: argument ${v} is not in shortest form (RFC 8949 4.2.1)`,
     );
   }
@@ -202,7 +219,8 @@ class Reader {
   ): number {
     const remaining = BigInt(this.buf.length - this.pos);
     if (BigInt(declared) * BigInt(itemsEach) > remaining) {
-      throw new Error(
+      throw new CborDecodeError(
+        "truncated",
         `decodeCbor: ${what} declares ${declared} but only ${remaining} byte(s) remain`,
       );
     }
@@ -212,9 +230,7 @@ class Reader {
   /**
    * Half-precision (RFC 8949 §3.3, ai=25). A half is already the shortest
    * float width, so the only non-preferred half is a NaN whose payload is not
-   * `7e00`: go-merklelog's re-encode maps every NaN onto `f9 7e00`
-   * (`NaNConvert7e00`), so any other NaN payload or width re-encodes to
-   * different bytes and the header is rejected there.
+   * `7e00`: D6 allows NaN only as `f9 7e00`.
    */
   private float16(): number {
     const b = this.bytes(2);
@@ -259,16 +275,29 @@ class Reader {
   }
 
   value(depth: number): unknown {
-    if (depth > 64) throw new Error("decodeCbor: nesting too deep");
+    if (depth > MAX_NESTING_DEPTH) {
+      throw new CborDecodeError(
+        "nesting_too_deep",
+        `decodeCbor: nesting deeper than ${MAX_NESTING_DEPTH}`,
+      );
+    }
     const ib = this.u8();
     const major = ib >> 5;
     const ai = ib & 0x1f;
     if (ai === 31) {
-      throw new Error(
-        major === 7
-          ? "decodeCbor: break code (0xff) is not a well-formed item"
-          : "decodeCbor: indefinite lengths not allowed",
-      );
+      // Strings, arrays and maps have an indefinite-length form, which the
+      // profile refuses; on any other major type ai 31 is not well formed.
+      throw major >= 2 && major <= 5
+        ? new CborDecodeError(
+            "indefinite_length",
+            "decodeCbor: indefinite lengths not allowed",
+          )
+        : new CborDecodeError(
+            "malformed",
+            major === 7
+              ? "decodeCbor: break code (0xff) is not a well-formed item"
+              : `decodeCbor: additional info 31 on major type ${major}`,
+          );
     }
 
     switch (major) {
@@ -287,10 +316,7 @@ class Reader {
       case 3: {
         // text string
         const len = Number(this.argument(ai));
-        return new TextDecoder("utf-8", {
-          fatal: true,
-          ignoreBOM: false,
-        }).decode(this.bytes(len));
+        return decodeUtf8(this.bytes(len));
       }
       case 4: {
         // array
@@ -302,11 +328,8 @@ class Reader {
       case 5:
         return this.map(ai, depth);
       case 6: {
-        // tag
+        // tag: any number, its content checked as an item, not interpreted
         const tag = Number(this.argument(ai));
-        if (this.rejectTags) {
-          throw new Error(`decodeCbor: tag ${tag} is not allowed here`);
-        }
         return new CborTag(tag, this.value(depth + 1));
       }
       case 7: {
@@ -319,20 +342,15 @@ class Reader {
           case 22:
             return null;
           case 23:
-            // CBOR `undefined`. go-merklelog decodes a header into `any`,
-            // where `undefined` becomes Go `nil` and re-encodes as `f6`
-            // (null); the re-encode then differs from the input and the
-            // header is rejected as not canonical. Reject it here so a header
-            // canopy accepts is one go-merklelog can re-verify.
-            throw new Error(
-              "decodeCbor: undefined (0xf7) is not allowed; it re-encodes as null",
-            );
+            // `undefined` is a well-formed simple value (D6.3).
+            return new CborSimple(23);
           case 24: {
             // Two-byte simple value: 32–255 only; 0–31 in this form are not
             // well formed (RFC 8949 §3.3).
             const v = this.u8();
             if (v < 32) {
-              throw new Error(
+              throw new CborDecodeError(
+                "malformed",
                 `decodeCbor: two-byte simple value ${v} below 32 is malformed`,
               );
             }
@@ -346,21 +364,23 @@ class Reader {
             return new CborFloat(this.float64());
           default:
             // 28–30 are reserved and not well formed.
-            throw new Error(
+            throw new CborDecodeError(
+              "malformed",
               `decodeCbor: malformed additional info ${ai} (major type 7)`,
             );
         }
       }
       default:
-        throw new Error(`decodeCbor: unsupported major type ${major}`);
+        throw new CborDecodeError(
+          "malformed",
+          `decodeCbor: unsupported major type ${major}`,
+        );
     }
   }
 
   /**
-   * Decode a map, enforcing canonical key order on the raw encoded key bytes:
-   * shorter encoding first, then bytewise. The order makes any duplicate keys
-   * adjacent, so an equal neighbour is a duplicate and is rejected — the
-   * previous `m.set(k, v)` let a later duplicate silently win.
+   * Decode a map whose head byte has been read. Keys may be any item; each
+   * must follow the previous one in bytewise order ({@link checkKeyOrder}).
    */
   private map(ai: number, depth: number): Map<unknown, unknown> {
     const pairs = this.checkDeclaredLength(this.argument(ai), 2, "map");
@@ -370,35 +390,70 @@ class Reader {
       const keyStart = this.pos;
       const key = this.value(depth + 1);
       const keyBytes = this.buf.subarray(keyStart, this.pos);
-      checkKeyMagnitude(key);
-      if (previousKey !== null) {
-        const order = compareCanonicalKeys(previousKey, keyBytes);
-        if (order === 0) {
-          throw new Error(`decodeCbor: duplicate map key ${describeKey(key)}`);
-        }
-        if (order > 0) {
-          throw new Error(
-            `decodeCbor: map key ${describeKey(key)} is out of canonical order`,
-          );
-        }
-      }
+      checkKeyOrder(previousKey, keyBytes, key);
       previousKey = keyBytes;
       m.set(key, this.value(depth + 1));
     }
     return m;
   }
+
+  /**
+   * Read the head of a definite-length map and return its pair count, for a
+   * caller that reads the pairs itself.
+   *
+   * @throws `malformed` when the next item is not a map
+   */
+  mapHead(): number {
+    const ib = this.u8();
+    const major = ib >> 5;
+    const ai = ib & 0x1f;
+    if (major !== 5) {
+      throw new CborDecodeError("malformed", "decodeCbor: expected a map");
+    }
+    if (ai === 31) {
+      throw new CborDecodeError(
+        "indefinite_length",
+        "decodeCbor: indefinite lengths not allowed",
+      );
+    }
+    return this.checkDeclaredLength(this.argument(ai), 2, "map");
+  }
+
+  /** @throws `trailing_bytes` unless the item consumed the whole input */
+  end(): void {
+    if (this.pos !== this.buf.length) {
+      throw new CborDecodeError(
+        "trailing_bytes",
+        `decodeCbor: ${this.buf.length - this.pos} trailing byte(s) after item`,
+      );
+    }
+  }
 }
 
 /**
- * Integer keys of either sign whose magnitude exceeds int64 are rejected: a
- * 2^63 key would otherwise read as a negative label in a decoder that wraps,
- * which is a disagreement about which label a value sits under.
+ * Require `keyBytes` to follow `previousKey` strictly in bytewise order
+ * (RFC 8949 §4.2.1). The order makes any duplicate keys adjacent, so an equal
+ * neighbour is a duplicate.
+ *
+ * @throws `duplicate_key` or `key_order`
  */
-function checkKeyMagnitude(key: unknown): void {
-  if (typeof key !== "bigint") return;
-  if (key > INT64_MAX || key < INT64_MIN) {
-    throw new Error(
-      `decodeCbor: integer map key ${key} exceeds int64 magnitude`,
+export function checkKeyOrder(
+  previousKey: Uint8Array | null,
+  keyBytes: Uint8Array,
+  key: unknown,
+): void {
+  if (previousKey === null) return;
+  const order = compareCanonicalKeys(previousKey, keyBytes);
+  if (order === 0) {
+    throw new CborDecodeError(
+      "duplicate_key",
+      `decodeCbor: duplicate map key ${describeKey(key)}`,
+    );
+  }
+  if (order > 0) {
+    throw new CborDecodeError(
+      "key_order",
+      `decodeCbor: map key ${describeKey(key)} is out of canonical order (bytewise, RFC 8949 4.2.1)`,
     );
   }
 }
@@ -406,14 +461,12 @@ function checkKeyMagnitude(key: unknown): void {
 /**
  * A float is well formed in any width, but only one width is *preferred*
  * (RFC 8949 §4.2.2): the shortest one that represents the value exactly.
- * go-merklelog's `decodeProtectedHeader` re-encodes the header with
- * `cbor.CanonicalEncOptions()` (`ShortestFloat: ShortestFloat16`) and requires
- * byte equality, so a single or double that has a shorter exact form is a
- * header the chain may anchor and no Go replica can re-verify. This decoder
- * rejects it instead.
+ * D6 requires it, so a single or double that has a shorter exact form is
+ * rejected.
  */
 function notPreferredFloat(got: string, want: string): Error {
-  return new Error(
+  return new CborDecodeError(
+    "shortest_form",
     `decodeCbor: float ${got} is not in shortest form; it re-encodes as ${want} (RFC 8949 4.2.2)`,
   );
 }
@@ -445,52 +498,48 @@ function isFloat16Exact(v: number): boolean {
   return a % step === 0;
 }
 
+/**
+ * Decode a text string's bytes, which must be valid UTF-8 (RFC 8949 §3.1).
+ * A leading byte order mark is kept: stripping it would decode `"\uFEFFa"`
+ * and `"a"`, two distinct keys, to one `Map` key.
+ */
+function decodeUtf8(bytes: Uint8Array): string {
+  try {
+    return new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(
+      bytes,
+    );
+  } catch {
+    throw new CborDecodeError(
+      "invalid_utf8",
+      "decodeCbor: text string is not valid UTF-8",
+    );
+  }
+}
+
 function describeKey(key: unknown): string {
   return typeof key === "string" ? JSON.stringify(key) : String(key);
 }
 
 /**
- * Decode a single CBOR item from `bytes` under the ADR-0066 D9 profile
- * (see the module doc): shortest-form arguments, definite lengths, canonical
- * key order, no duplicate keys, no trailing bytes.
+ * Decode a single CBOR item from `bytes` under the ADR-0072 D6 profile (see
+ * the module doc).
  *
  * @param bytes - Deterministically encoded CBOR
- * @param options - `{ tags: "reject" }` to reject a tag anywhere in the item
  * @returns Decoded value (Map for maps, Uint8Array for bstr, CborTag for tags,
- *   CborSimple for the simple values 0–19 / 32–255, CborFloat for a float in
- *   its shortest exact width)
- * @throws On any non-canonical or malformed encoding, trailing data, CBOR
- *   `undefined`, or a float that has a shorter exact encoding
+ *   CborSimple for the simple values 0–19, 23 and 32–255, CborFloat for a
+ *   float in its shortest exact width)
+ * @throws {@link CborDecodeError} on any encoding the profile refuses
  */
-export function decodeCborDeterministic(
-  bytes: Uint8Array,
-  options?: DecodeCborDeterministicOptions,
-): unknown {
-  const r = new Reader(bytes, options?.tags === "reject");
+export function decodeCborDeterministic(bytes: Uint8Array): unknown {
+  const r = new CborReader(bytes);
   const v = r.value(0);
-  if (r.pos !== bytes.length) {
-    throw new Error(
-      `decodeCbor: ${bytes.length - r.pos} trailing byte(s) after item`,
-    );
-  }
+  r.end();
   return v;
 }
 
 /**
- * {@link decodeCborDeterministic} with tags rejected anywhere in the item, as
- * ADR-0066 D9 requires of a protected header ("Tags are the one exception and
- * stay rejected"). Protected-header readers use this; only
- * {@link decodeCborUnwrapCose} needs the tag-decoding form.
- */
-export function decodeCborDeterministicStrict(bytes: Uint8Array): unknown {
-  return decodeCborDeterministic(bytes, { tags: "reject" });
-}
-
-/**
  * Decode a CBOR item, unwrapping a leading COSE tag (18 = COSE_Sign1, 98 =
- * COSE_Sign) if present. Convenience for COSE call sites, and the only path in
- * the estate that reads a tag: the tag sits on the envelope, never inside a
- * protected header.
+ * COSE_Sign) if present. Convenience for COSE call sites.
  */
 export function decodeCborUnwrapCose(bytes: Uint8Array): unknown {
   const v = decodeCborDeterministic(bytes);

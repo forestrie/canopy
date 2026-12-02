@@ -125,7 +125,7 @@ describe("readProtectedTreeSize2", () => {
 
   it("rejects a header that is not a CBOR map", () => {
     expect(() => readProtectedTreeSize2(decodeArray())).toThrow(
-      /not a CBOR map/,
+      expect.objectContaining({ reason: "malformed" }),
     );
   });
 });

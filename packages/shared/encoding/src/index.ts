@@ -13,14 +13,18 @@ export { compareCanonicalKeys } from "./canonical-key-order.js";
 export { encodeCborBstr } from "./encode-cbor-bstr.js";
 export { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
 export {
+  CborDecodeError,
+  type CborDecodeReason,
   CborFloat,
   CborSimple,
   CborTag,
   decodeCborDeterministic,
-  type DecodeCborDeterministicOptions,
-  decodeCborDeterministicStrict,
   decodeCborUnwrapCose,
 } from "./decode-cbor-deterministic.js";
+export {
+  type CoseLabel,
+  decodeProtectedHeader,
+} from "./decode-protected-header.js";
 export { encodeSigStructure } from "./encode-sig-structure.js";
 export {
   encodeGrantRequest,
@@ -46,9 +50,12 @@ export {
 } from "./encode-cose-protected.js";
 export {
   COSE_LABEL_ALG,
+  COSE_LABEL_CRIT,
   COSE_LABEL_DELEGATION_PROOF,
+  COSE_LABEL_KCWT,
   COSE_LABEL_PEAK_RECEIPTS,
   COSE_LABEL_TREE_SIZE_2,
+  COSE_LABEL_TYP,
   VDS_MMR_CONSISTENCY,
   COSE_LABEL_VDP,
   COSE_LABEL_VDS,

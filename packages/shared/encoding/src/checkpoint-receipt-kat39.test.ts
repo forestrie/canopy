@@ -1,8 +1,10 @@
 /**
- * Cross-language checkpoint-receipt KAT (protocol#10, ADR-0066 D9 as
- * narrowed): `protected_headers` rows exercise {@link readProtectedTreeSize2}
- * directly (accept/absent/reject), and `receipts` rows pin the protected
- * header and Sig_structure encoders against the shared vector's bytes.
+ * Cross-language checkpoint-receipt KAT for MMR profile -01
+ * ([protocol ADR-0072](https://github.com/forestrie/protocol/blob/main/adr/adr-0072-mmr-profile-01-adoption.md)):
+ * `protected_headers` rows exercise {@link readProtectedTreeSize2}, and so
+ * the D6 header walk under it, with the reason each reject row names; and
+ * `receipts` rows pin the protected header and Sig_structure encoders against
+ * the shared vector's bytes.
  *
  * Vector file: testdata/checkpoint-receipt-kat39.json, pinned by SHA-256
  * below — see
@@ -19,13 +21,21 @@ import { describe, expect, it } from "vitest";
 import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
 import { encodeSigStructure } from "./encode-sig-structure.js";
 import { readProtectedTreeSize2 } from "./cose-protected-tree-size.js";
+import { readProtectedAlg } from "./verify-cose-sign1.js";
 import { bytesToHex, hexToBytes } from "./hex-test.js";
 
 const dir = dirname(fileURLToPath(import.meta.url));
 
 /** Pinned per checkpoint-receipt-format.md / protocol SHA256SUMS. */
 const EXPECTED_SHA256 =
-  "fb6bbde735537cfc97f83c52cfc4c609b4d1ed1474157910d7be0814456102c8";
+  "15349461481d2318e8a8c2f8200cdeca99a0fcac14da3a66af9a36b636bda31e";
+
+/**
+ * Reject reasons that are ADR-0072 D7's `vds` comparison, which the receipt
+ * verifier makes against its trusted value. Each such row is a well-formed D6
+ * header with a size, so the header walk here accepts it.
+ */
+const D7_REASONS = new Set(["vds_unsupported", "vds_mismatch"]);
 
 interface ProtectedHeaderRow {
   name: string;
@@ -61,7 +71,7 @@ function loadVector(): { raw: string; data: Kat39File } {
   return { raw, data: JSON.parse(raw) as Kat39File };
 }
 
-describe("checkpoint-receipt-kat39.json (protocol#10)", () => {
+describe("checkpoint-receipt-kat39.json (MMR profile -01)", () => {
   it("the vendored copy matches the pinned SHA-256", () => {
     const { raw } = loadVector();
     expect(createHash("sha256").update(raw).digest("hex")).toBe(
@@ -82,9 +92,26 @@ describe("readProtectedTreeSize2 vs KAT39 protected_headers", () => {
         );
       } else if (row.expect.result === "absent") {
         expect(readProtectedTreeSize2(bytes)).toBeNull();
+      } else if (D7_REASONS.has(row.expect.reason)) {
+        expect(() => readProtectedTreeSize2(bytes)).not.toThrow();
       } else {
-        expect(() => readProtectedTreeSize2(bytes)).toThrow();
+        expect(() => readProtectedTreeSize2(bytes)).toThrow(
+          expect.objectContaining({ reason: row.expect.reason }),
+        );
       }
+    });
+  }
+});
+
+describe("readProtectedAlg vs KAT39 protected_headers", () => {
+  const { data } = loadVector();
+
+  // The consistency verifier reads alg before the tree size, so a header
+  // the walk accepts must not be refused here (ADR-0072 D6.3).
+  for (const row of data.protected_headers) {
+    if (row.expect.result !== "accept") continue;
+    it(`${row.name}: alg is read`, () => {
+      expect(() => readProtectedAlg(hexToBytes(row.hex))).not.toThrow();
     });
   }
 });

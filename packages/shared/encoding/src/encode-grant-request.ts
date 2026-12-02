@@ -53,10 +53,9 @@ export interface GrantRequestInput {
  * Encode grant content as CBOR map keys 1–6. Left-pads log ids to 32 bytes and
  * grant flags to 8 bytes before encoding.
  *
- * `encodeCborDeterministic` emits the keys in ascending order. Every key here
- * is a single byte, so that order is canonical under both the length-first
- * order this package applies ({@link ./canonical-key-order.ts}) and RFC 8949
- * §4.2.1's pure bytewise one; the two differ only across unequal key lengths.
+ * `encodeCborDeterministic` emits the keys in ascending order, which for these
+ * single-byte keys is their bytewise order (RFC 8949 §4.2.1,
+ * {@link ./canonical-key-order.ts}).
  *
  * @param input - Grant content fields (idtimestamp is not included)
  * @returns CBOR map bytes suitable for register-grant request bodies

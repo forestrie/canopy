@@ -45,7 +45,7 @@ const dir = dirname(fileURLToPath(import.meta.url));
 
 /** Pinned per checkpoint-receipt-format.md / protocol SHA256SUMS. */
 const EXPECTED_SHA256 =
-  "fb6bbde735537cfc97f83c52cfc4c609b4d1ed1474157910d7be0814456102c8";
+  "15349461481d2318e8a8c2f8200cdeca99a0fcac14da3a66af9a36b636bda31e";
 
 interface ConsistencyPairRow {
   name: string;

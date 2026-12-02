@@ -420,7 +420,8 @@ describe("parseCheckpoint — absent vs. malformed sealed size (review finding O
     // three pairs in REVERSE key order — `{-65933: 8, 395: 3, 1: -7}`
     // (`a33a0001018c0819018b030126`) — which RFC 8949 §4.2 / ADR-0066 D9
     // reject as out of canonical order. Shared with the "reject/keys-reversed"
-    // row in packages/shared/encoding/src/protected-header-conformance.test.ts.
+    // row of the KAT-39 vector,
+    // packages/shared/encoding/src/testdata/checkpoint-receipt-kat39.json.
     const malformedProtected = Uint8Array.from(
       Buffer.from("a33a0001018c0819018b030126", "hex"),
     );

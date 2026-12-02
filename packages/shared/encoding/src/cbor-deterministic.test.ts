@@ -77,11 +77,9 @@ const CORPUS: unknown[] = [
     [4, new Uint8Array([0xaa])],
   ]),
   // Key 2 (`02`) beside the 3-byte uint key 396: the encoder and the decoder
-  // now share one comparator (length-first, then bytewise — see
-  // canonical-key-order.ts), so either key class round-trips. This row keeps
-  // the mixed-length shape; the divergence band itself (a negative key
-  // encoded shorter than a positive one) is pinned on its own below and in
-  // protected-header-conformance.test.ts.
+  // share one comparator (bytewise, canonical-key-order.ts), so mixed-length
+  // keys round-trip. Keys whose bytewise and length-first orders differ are
+  // pinned on their own below.
   new Map<number, unknown>([
     [2, new Uint8Array([1, 2])],
     [
@@ -162,11 +160,9 @@ describe("@forestrie/encoding CBOR codec vs reference `cbor`", () => {
     expect(hex(encodeCborDeterministic(1000000))).toBe("1a000f4240");
   });
 
-  it("§4.2 map key ordering round-trips where the two canonical rules agree", () => {
-    // `02`, `0a`, `20`: all one byte, so length-first-then-bytewise (RFC 7049
-    // §3.9 — what this package encodes and decodes, and what ADR-0066 D9, the
-    // univocity parser and go-merklelog's checkpoint-header re-encode apply)
-    // and RFC 8949 §4.2.1's pure bytewise order give the same order.
+  it("§4.2.1 map key ordering round-trips for single-byte keys", () => {
+    // `02`, `0a`, `20`: all one byte, so the bytewise order of the encodings
+    // is simply 2, 10, -1.
     const bytes = encodeCborDeterministic(
       new Map([
         [10, 1],
@@ -178,37 +174,78 @@ describe("@forestrie/encoding CBOR codec vs reference `cbor`", () => {
     expect([...m.keys()]).toEqual([2, 10, -1]);
   });
 
-  it("encoder and decoder agree in the divergence band {100, -1}", () => {
-    // The one class where the two canonical key orders disagree: a map mixing
-    // a negative label encoded strictly shorter than a positive one. -1 is
-    // `20` (1 byte), 100 is `1864` (2 bytes). Length-first (RFC 7049 §3.9 —
-    // ADR-0066 D9, the univocity parser, and go-merklelog's checkpoint-header
-    // re-encode under fxamacker `CanonicalEncOptions`) puts -1 first; RFC
-    // 8949 §4.2.1's pure bytewise order puts 100 first.
-    //
-    // Both ends of this package now use `compareCanonicalKeys`, so the
-    // encoder emits the length-first order its own decoder accepts. Before
-    // the comparator was shared the encoder emitted `a21864012002`, which the
-    // decoder rejected as out of canonical order.
+  it("sorts keys bytewise where length-first order differs: {100, -1}", () => {
+    // RFC 8949 §4.2.1 sorts keys in the bytewise order of their encodings
+    // (ADR-0072 D6). -1 is `20` (1 byte), 100 is `1864` (2 bytes): bytewise
+    // puts 100 first, where RFC 7049's length-first order put -1 first.
     const bytes = encodeCborDeterministic(
       new Map([
-        [100, 1],
         [-1, 2],
+        [100, 1],
       ]),
     );
-    expect(hex(bytes)).toBe("a22002186401");
+    expect(hex(bytes)).toBe("a21864012002");
     expect([
       ...(decodeCborDeterministic(bytes) as Map<number, number>).entries(),
     ]).toEqual([
-      [-1, 2],
       [100, 1],
+      [-1, 2],
     ]);
-    // The bytewise order is what the decoder now rejects, from either end.
+    // The length-first order of the same map is out of order.
     expect(() =>
       decodeCborDeterministic(
-        new Uint8Array(Buffer.from("a21864012002", "hex")),
+        new Uint8Array(Buffer.from("a22002186401", "hex")),
       ),
-    ).toThrow(/out of canonical order/);
+    ).toThrow(
+      expect.objectContaining({
+        reason: "key_order",
+        message: expect.stringMatching(/out of canonical order/),
+      }),
+    );
+  });
+
+  it("sorts text keys bytewise, after every integer key", () => {
+    // A text key's head is `6x`/`78`, above every integer head, and text keys
+    // of 24 bytes or more (`78 18 ...`) sort after the shorter ones.
+    const long = "a".repeat(24);
+    const bytes = encodeCborDeterministic(
+      new Map<number | string, number>([
+        [long, 3],
+        ["b", 2],
+        [-65933, 1],
+        [1, 0],
+      ]),
+    );
+    const m = decodeCborDeterministic(bytes) as Map<number | string, number>;
+    expect([...m.keys()]).toEqual([1, -65933, "b", long]);
+  });
+
+  it("nests arrays, maps and tags at most 16 deep (ADR-0072 D6)", () => {
+    // The top item is depth 0, so sixteen arrays put the integer at depth 16.
+    const nest = (depth: number): unknown =>
+      depth === 0 ? 0 : [nest(depth - 1)];
+    const deepest = encodeCborDeterministic(nest(16));
+    expect(hex(deepest)).toBe("81".repeat(16) + "00");
+    expect(normalize(decodeCborDeterministic(deepest))).toEqual(
+      normalize(nest(16)),
+    );
+    // A map and a tag each count as a level too: {0: 1([0])} is depth 3.
+    expect(() =>
+      decodeCborDeterministic(
+        new Uint8Array(Buffer.from("81".repeat(13) + "a100c18100", "hex")),
+      ),
+    ).not.toThrow();
+
+    const tooDeep = new Uint8Array(Buffer.from("81".repeat(17) + "00", "hex"));
+    expect(() => decodeCborDeterministic(tooDeep)).toThrow(
+      expect.objectContaining({ reason: "nesting_too_deep" }),
+    );
+    expect(() =>
+      decodeCborDeterministic(
+        new Uint8Array(Buffer.from("81".repeat(14) + "a100c18100", "hex")),
+      ),
+    ).toThrow(expect.objectContaining({ reason: "nesting_too_deep" }));
+    expect(() => encodeCborDeterministic(nest(17))).toThrow(/nesting/);
   });
 
   it("rejects duplicate map keys (§4.2 unique-keys)", () => {
