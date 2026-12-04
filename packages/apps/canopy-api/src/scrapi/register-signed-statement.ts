@@ -136,7 +136,7 @@ export async function registerSignedStatement(
       );
     }
 
-    const grantResult = getGrantFromRequest(request);
+    const grantResult = await getGrantFromRequest(request);
     if (grantResult instanceof Response) return grantResult;
 
     const genesisLookup = await getParsedGenesis(bootstrapLogIdSegment, {
@@ -180,7 +180,7 @@ export async function registerSignedStatement(
 
     // --- Grant authorization — receipt-based inclusion only (no bootstrap path) ---
     // Same primitive as register-grant's "initialized log" branch: proves the Forestrie-Grant is
-    // already sequenced into a transparency log so the embedded receipt (unprotected header 396)
+    // already sequenced into a transparency log so its one receipt (unprotected header 394)
     // verifies. The receipt travels in the artifact; the server builds or fetches nothing.
     const authError = await grantAuthorize(grantResult, authEnv);
     if (authError) return authError;

@@ -27,12 +27,11 @@ export {
   type GrantData,
   type GrantRequest,
   type GrantResult,
-  type ParsedReceipt,
 } from "./types.js";
 export {
   decodeTransparentStatement,
   HEADER_FORESTRIE_GRANT_V0,
-  HEADER_IDTIMESTAMP,
+  HEADER_RECEIPTS,
 } from "./transparent-statement.js";
 export {
   bytesToUuid,
@@ -41,11 +40,9 @@ export {
   uuidToBytes,
 } from "./uuid-bytes.js";
 export {
-  parseReceipt,
   verifyGrantReceipt,
-  verifyReceiptInclusion,
-  verifyReceiptInclusionFromParsed,
-} from "./receipt-verify.js";
+  type GrantReceiptVerifyOutcome,
+} from "./grant-receipt-verify.js";
 export {
   isPublishCheckpointStatementAuthGrant,
   isStatementRegistrationGrant,

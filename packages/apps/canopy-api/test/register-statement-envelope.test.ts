@@ -56,7 +56,6 @@ const workerEnv = {
 let bootstrapLogId = "";
 let signer: CryptoKeyPair;
 let signerXy: Uint8Array;
-let idtimestampSeq = 1;
 
 function hex(s: string): Uint8Array {
   const out = new Uint8Array(s.length / 2);
@@ -199,7 +198,6 @@ async function post(
     dataLogGrant(opts.grantData ?? signerXy),
     signer.privateKey,
     new Uint8Array(16).fill(0x16),
-    new Uint8Array(8).fill(idtimestampSeq++ & 0xff),
   );
   const response = await worker.fetch(
     new Request(`http://localhost/register/${bootstrapLogId}/entries`, {

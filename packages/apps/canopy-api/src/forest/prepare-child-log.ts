@@ -122,7 +122,7 @@ export async function handlePrepareChildLog(
   }
 
   // Credential: parent-signed create grant in Authorization: Forestrie-Grant.
-  const grantResult = getGrantFromRequest(request);
+  const grantResult = await getGrantFromRequest(request);
   if (grantResult instanceof Response) return grantResult;
   const grant = grantResult.grant;
   const grantFlags = grant.grant as Uint8Array;

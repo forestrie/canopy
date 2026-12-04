@@ -154,7 +154,7 @@ export async function registerGrant(
   request: Request,
   env: RegisterGrantEnv,
 ): Promise<Response> {
-  const authResult = resolveAuth(request);
+  const authResult = await resolveAuth(request);
   if (authResult instanceof Response) return authResult;
   const { grantResult } = authResult;
   const grant = grantResult.grant;
@@ -543,10 +543,10 @@ async function forwardChildPublicRootOnCreate(
   }
 }
 
-function resolveAuth(
+async function resolveAuth(
   request: Request,
-): { grantResult: GrantResult } | Response {
-  const result = getGrantFromRequest(request);
+): Promise<{ grantResult: GrantResult } | Response> {
+  const result = await getGrantFromRequest(request);
   if (result instanceof Response) return result;
   return { grantResult: result };
 }

@@ -84,7 +84,6 @@ async function forestrieAuth(grant: Grant, priv: CryptoKey): Promise<string> {
     grant,
     priv,
     TEST_KID,
-    new Uint8Array(8),
   );
   let s = "";
   for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]!);

@@ -3,34 +3,54 @@
  * (receipt MMR inclusion + signature against the owner-log receipt authority) and
  * makes NO SequencingQueue Durable Object call.
  *
+ * Grants are -01 transparent statements (protocol ADR-0072 D3, D5): the
+ * fields at -65538, their inner hash as the payload and entry-digest, and
+ * one receipt of inclusion at 394 whose ts-leaf-data carries the
+ * idtimestamp. Each one is encoded, then decoded the way the route decodes
+ * it, so the round trip at 394 is under test too.
+ *
  * The "rejects a receipt that proves a different grant" case is the security gate:
  * it proves the receipt→grant binding is load-bearing, so the previously redundant
  * queue inclusion check was safe to remove.
  */
 
-import { encodeSigStructure, type ParsedVerifyKey } from "@forestrie/encoding";
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import {
+  decodeCborDeterministic,
+  encodeCborDeterministic,
+  type ParsedVerifyKey,
+} from "@forestrie/encoding";
+import { ReceiptRefusal } from "@forestrie/receipt-verify";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { grantAuthorize } from "../src/scrapi/auth-grant.js";
+import {
+  grantAuthorize,
+  grantAuthorizeDetailed,
+} from "../src/scrapi/auth-grant.js";
 import { TrustRootUnresolvedError } from "../src/env/receipt-authority-resolver.js";
 import type { Grant } from "../src/grant/grant.js";
 import type { GrantResult } from "../src/grant/grant-result.js";
 import { grantCommitmentHashFromGrant } from "../src/grant/grant-commitment.js";
-import { univocityLeafHash } from "../src/grant/leaf-commitment.js";
+import { decodeTransparentStatement } from "../src/grant/transparent-statement.js";
 import { uuidToBytes } from "../src/grant/uuid-bytes.js";
+import { encodeCustodianProfileForestrieGrant } from "./helpers/custodian-transparent-grant.js";
+import { inclusionReceipt } from "./helpers/grant-receipt-01.js";
 
-let signer: CryptoKeyPair;
+let sealer: CryptoKeyPair;
+let owner: CryptoKeyPair;
 
 beforeAll(async () => {
-  signer = (await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  )) as CryptoKeyPair;
+  const gen = async () =>
+    (await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign", "verify"],
+    )) as CryptoKeyPair;
+  sealer = await gen();
+  owner = await gen();
 });
 
-const IDTIMESTAMP = new Uint8Array(8).fill(7);
+const IDTIMESTAMP = 0x0707070707070707n;
+const KID = new Uint8Array(16).fill(0x16);
 
 function grantWithData(grantData: Uint8Array): Grant {
   return {
@@ -43,97 +63,155 @@ function grantWithData(grantData: Uint8Array): Grant {
   };
 }
 
-/**
- * Build a single-leaf receipt: the COSE Sign1 payload is the MMR peak (== leaf hash
- * for a single-leaf MMR), signed by `priv`. Inclusion proof is the empty path.
- */
-async function buildReceiptForGrant(
-  grant: Grant,
-  priv: CryptoKey,
-): Promise<{ coseSign1Bytes: Uint8Array; explicitPeak: Uint8Array }> {
-  const inner = await grantCommitmentHashFromGrant(grant);
-  const leafHash = await univocityLeafHash(IDTIMESTAMP, inner);
-  const peak = leafHash; // empty-path single-leaf MMR: root == leaf
-
-  const protectedInner = encodeCborDeterministic(new Map([[1, -7]]));
-  const sigStructure = encodeSigStructure(
-    protectedInner,
-    new Uint8Array(0),
-    peak,
-  );
-  const sigBuf = (await crypto.subtle.sign(
-    { name: "ECDSA", hash: "SHA-256" },
-    priv,
-    sigStructure.buffer.slice(
-      sigStructure.byteOffset,
-      sigStructure.byteOffset + sigStructure.byteLength,
-    ) as ArrayBuffer,
-  )) as ArrayBuffer;
-  const sig = new Uint8Array(sigBuf);
-  const coseSign1Bytes = new Uint8Array(
-    encodeCborDeterministic([
-      protectedInner,
-      new Map<number, unknown>(),
-      peak,
-      sig,
-    ]),
-  );
-  return { coseSign1Bytes, explicitPeak: peak };
-}
-
-function grantResultFor(
-  grant: Grant,
-  receipt: { coseSign1Bytes: Uint8Array; explicitPeak: Uint8Array } | undefined,
-): GrantResult {
-  return {
-    grant,
+/** A lone-leaf receipt for `grant`, signed by the sealer. */
+async function receiptFor(grant: Grant): Promise<Uint8Array> {
+  const { receipt } = await inclusionReceipt({
+    signer: sealer.privateKey,
+    entryDigest: await grantCommitmentHashFromGrant(grant),
     idtimestamp: IDTIMESTAMP,
-    receipt: receipt
-      ? {
-          coseSign1Bytes: receipt.coseSign1Bytes,
-          explicitPeak: receipt.explicitPeak,
-          proof: { path: [], mmrIndex: 0n },
-        }
-      : undefined,
-    bytes: new Uint8Array(0),
-  };
+  });
+  return receipt;
 }
 
-const resolveToSigner = () => async (): Promise<ParsedVerifyKey[]> => [
-  signer.publicKey,
+/** `grant` as a transparent statement carrying `receipt`, decoded. */
+async function completed(
+  grant: Grant,
+  receipt?: Uint8Array,
+): Promise<GrantResult> {
+  return decodeTransparentStatement(
+    await encodeCustodianProfileForestrieGrant(
+      grant,
+      owner.privateKey,
+      KID,
+      receipt,
+    ),
+  );
+}
+
+/** The grant's COSE_Sign1 as an editable array (unprotected a Map). */
+async function grantArray(grant: Grant, receipt?: Uint8Array) {
+  return decodeCborDeterministic(
+    await encodeCustodianProfileForestrieGrant(
+      grant,
+      owner.privateKey,
+      KID,
+      receipt,
+    ),
+  ) as [Uint8Array, Map<number, unknown>, Uint8Array, Uint8Array];
+}
+
+const resolveToSealer = () => async (): Promise<ParsedVerifyKey[]> => [
+  sealer.publicKey,
 ];
+
+describe("Forestrie-Grant decode (ADR-0072 D3, D5)", () => {
+  it("round-trips a grant and its one receipt at 394", async () => {
+    const grant = grantWithData(new Uint8Array(64).fill(0xaa));
+    const receipt = await receiptFor(grant);
+    const result = await completed(grant, receipt);
+    expect(result.grant).toEqual(grant);
+    expect(result.receipt).toEqual(receipt);
+    expect(result.entryDigest).toEqual(
+      await grantCommitmentHashFromGrant(grant),
+    );
+  });
+
+  it("decodes a grant not yet sequenced, with no receipt", async () => {
+    const grant = grantWithData(new Uint8Array(64).fill(0xaa));
+    expect((await completed(grant)).receipt).toBeUndefined();
+  });
+
+  it("refuses two receipts at 394 (receipt_count)", async () => {
+    const grant = grantWithData(new Uint8Array(64).fill(0xaa));
+    const receipt = await receiptFor(grant);
+    const arr = await grantArray(grant, receipt);
+    arr[1].set(394, [receipt, receipt]);
+    await expect(
+      decodeTransparentStatement(encodeCborDeterministic(arr)),
+    ).rejects.toMatchObject({ reason: "receipt_count" });
+  });
+
+  it("refuses a payload that is not the fields' inner hash (grant_payload_mismatch)", async () => {
+    const grant = grantWithData(new Uint8Array(64).fill(0xaa));
+    const arr = await grantArray(grant);
+    arr[2] = new Uint8Array(32).fill(1);
+    const refused = decodeTransparentStatement(encodeCborDeterministic(arr));
+    await expect(refused).rejects.toBeInstanceOf(ReceiptRefusal);
+    await expect(refused).rejects.toMatchObject({
+      reason: "grant_payload_mismatch",
+    });
+  });
+});
 
 describe("grantAuthorize (receipt-only, no queue dependency)", () => {
   it("authorizes a grant with a valid receipt and makes no queue call", async () => {
     const grant = grantWithData(new Uint8Array(64).fill(0xaa));
-    const receipt = await buildReceiptForGrant(grant, signer.privateKey);
-
-    const result = await grantAuthorize(grantResultFor(grant, receipt), {
-      enforceInclusion: true,
-      resolveReceiptAuthority: resolveToSigner(),
-    });
-
+    const result = await grantAuthorize(
+      await completed(grant, await receiptFor(grant)),
+      { enforceInclusion: true, resolveReceiptAuthority: resolveToSealer() },
+    );
     expect(result).toBeNull();
   });
 
   it("rejects a receipt that proves a different grant/leaf (binding is load-bearing)", async () => {
     const grantA = grantWithData(new Uint8Array(64).fill(0xaa));
     const grantB = grantWithData(new Uint8Array(64).fill(0xbb));
-    // Receipt is valid for grantA, but we present it to authorize grantB.
-    const receiptForA = await buildReceiptForGrant(grantA, signer.privateKey);
-
-    const result = await grantAuthorize(grantResultFor(grantB, receiptForA), {
-      enforceInclusion: true,
-      resolveReceiptAuthority: resolveToSigner(),
+    // Receipt is valid for grantA, but we present it to authorize grantB:
+    // the leaf rebuilt from grantB reaches another peak, under which the
+    // sealer's signature does not verify.
+    const result = await grantAuthorizeDetailed(
+      await completed(grantB, await receiptFor(grantA)),
+      { enforceInclusion: true, resolveReceiptAuthority: resolveToSealer() },
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      outcome: "signature-failed",
+      reason: "signature_invalid",
     });
+    expect((result as { response: Response }).response.status).toBe(403);
+  });
 
-    expect(result).not.toBeNull();
+  it("rejects a receipt signed by another key", async () => {
+    const grant = grantWithData(new Uint8Array(64).fill(0xaa));
+    const result = await grantAuthorize(
+      await completed(grant, await receiptFor(grant)),
+      {
+        enforceInclusion: true,
+        resolveReceiptAuthority: async () => [owner.publicKey],
+      },
+    );
     expect((result as Response).status).toBe(403);
+  });
+
+  it("rejects a -00 map-form receipt (receipt_malformed)", async () => {
+    const grant = grantWithData(new Uint8Array(64).fill(0xaa));
+    const legacy = encodeCborDeterministic([
+      encodeCborDeterministic(new Map([[1, -7]])),
+      new Map<number, unknown>([
+        [
+          396,
+          new Map<number, unknown>([
+            [-1, [encodeCborDeterministic(new Map([[1, 0]]))]],
+          ]),
+        ],
+      ]),
+      null,
+      new Uint8Array(64),
+    ]);
+    const result = await grantAuthorizeDetailed(
+      await completed(grant, legacy),
+      { enforceInclusion: true, resolveReceiptAuthority: resolveToSealer() },
+    );
+    expect(result).toMatchObject({
+      ok: false,
+      outcome: "inclusion-failed",
+      reason: "receipt_malformed",
+    });
   });
 
   it("skips authorization when enforceInclusion is false (pool-test escape hatch)", async () => {
     const grant = grantWithData(new Uint8Array(64).fill(0xaa));
-    const result = await grantAuthorize(grantResultFor(grant, undefined), {
+    const result = await grantAuthorize(await completed(grant), {
       enforceInclusion: false,
     });
     expect(result).toBeNull();
@@ -141,9 +219,9 @@ describe("grantAuthorize (receipt-only, no queue dependency)", () => {
 
   it("rejects (403) when enforced and the receipt is missing", async () => {
     const grant = grantWithData(new Uint8Array(64).fill(0xaa));
-    const result = await grantAuthorize(grantResultFor(grant, undefined), {
+    const result = await grantAuthorize(await completed(grant), {
       enforceInclusion: true,
-      resolveReceiptAuthority: resolveToSigner(),
+      resolveReceiptAuthority: resolveToSealer(),
     });
     expect(result).not.toBeNull();
     expect((result as Response).status).toBe(403);
@@ -151,10 +229,10 @@ describe("grantAuthorize (receipt-only, no queue dependency)", () => {
 
   it("returns 503 when enforced but no receipt authority resolver is configured", async () => {
     const grant = grantWithData(new Uint8Array(64).fill(0xaa));
-    const receipt = await buildReceiptForGrant(grant, signer.privateKey);
-    const result = await grantAuthorize(grantResultFor(grant, receipt), {
-      enforceInclusion: true,
-    });
+    const result = await grantAuthorize(
+      await completed(grant, await receiptFor(grant)),
+      { enforceInclusion: true },
+    );
     expect(result).not.toBeNull();
     expect((result as Response).status).toBe(503);
   });
@@ -165,13 +243,15 @@ describe("grantAuthorize (receipt-only, no queue dependency)", () => {
   // Retry-After so a legitimate caller retries, not a terminal 403.
   it("returns 503 + Retry-After when the trust root is unresolvable", async () => {
     const grant = grantWithData(new Uint8Array(64).fill(0xaa));
-    const receipt = await buildReceiptForGrant(grant, signer.privateKey);
-    const result = await grantAuthorize(grantResultFor(grant, receipt), {
-      enforceInclusion: true,
-      resolveReceiptAuthority: async () => {
-        throw new TrustRootUnresolvedError("not propagated yet");
+    const result = await grantAuthorize(
+      await completed(grant, await receiptFor(grant)),
+      {
+        enforceInclusion: true,
+        resolveReceiptAuthority: async () => {
+          throw new TrustRootUnresolvedError("not propagated yet");
+        },
       },
-    });
+    );
     expect(result).not.toBeNull();
     expect((result as Response).status).toBe(503);
     expect((result as Response).headers.get("Retry-After")).toBe("5");
@@ -182,11 +262,10 @@ describe("grantAuthorize (receipt-only, no queue dependency)", () => {
   // softening it would tell a forger to retry.
   it("returns 403 when a trust root resolves but yields no verify keys", async () => {
     const grant = grantWithData(new Uint8Array(64).fill(0xaa));
-    const receipt = await buildReceiptForGrant(grant, signer.privateKey);
-    const result = await grantAuthorize(grantResultFor(grant, receipt), {
-      enforceInclusion: true,
-      resolveReceiptAuthority: async () => null,
-    });
+    const result = await grantAuthorize(
+      await completed(grant, await receiptFor(grant)),
+      { enforceInclusion: true, resolveReceiptAuthority: async () => null },
+    );
     expect(result).not.toBeNull();
     expect((result as Response).status).toBe(403);
   });

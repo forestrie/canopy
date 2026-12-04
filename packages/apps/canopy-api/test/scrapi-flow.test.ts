@@ -172,7 +172,6 @@ describe("SCRAPI flow", () => {
     const logId = "de305d54-75b4-431b-adb2-eb6b9e546014";
     const statementKid = flowGrantData64.subarray(0, 32);
     const kid16 = custodianStatementKidFromXyGrantData(flowGrantData64);
-    const idtimestampBytes = new Uint8Array(8).fill(42);
 
     const flags = new Uint8Array(8);
     flags[3] = 0x03; // GF_CREATE | GF_EXTEND
@@ -185,12 +184,11 @@ describe("SCRAPI flow", () => {
       minGrowth: 0,
       grantData: flowGrantData64,
     };
-    // Plan 0014: Forestrie-Grant uses Custodian COSE profile (digest payload + -65538).
+    // Plan 0014: Forestrie-Grant uses Custodian COSE profile (inner-hash payload + -65538).
     const authHeader = await forestrieGrantAuthorizationHeader(
       grant,
       flowGrantPriv,
       kid16,
-      idtimestampBytes,
     );
 
     const payload = new Uint8Array([0x48, 0x65, 0x6c, 0x6c, 0x6f]); // "Hello"
@@ -243,7 +241,6 @@ describe("SCRAPI flow", () => {
     const logId = "de305d54-75b4-431b-adb2-eb6b9e546014";
     const statementKid = flowGrantData64.subarray(0, 32);
     const kid16 = custodianStatementKidFromXyGrantData(flowGrantData64);
-    const idtimestampBytes = new Uint8Array(8).fill(43);
 
     const flags = new Uint8Array(8);
     flags[3] = 0x03; // GF_CREATE | GF_EXTEND
@@ -260,7 +257,6 @@ describe("SCRAPI flow", () => {
       grant,
       flowGrantPriv,
       kid16,
-      idtimestampBytes,
     );
 
     const payload = new TextEncoder().encode('{"hello":"protected-cty"}');
@@ -324,7 +320,6 @@ describe("SCRAPI flow", () => {
     const logId = "de305d54-75b4-431b-adb2-eb6b9e546014";
     const statementKid = flowGrantData64.subarray(0, 32);
     const kid16 = custodianStatementKidFromXyGrantData(flowGrantData64);
-    const idtimestampBytes = new Uint8Array(8).fill(43);
 
     const flags = new Uint8Array(8);
     flags[3] = 0x03; // GF_CREATE | GF_EXTEND
@@ -341,7 +336,6 @@ describe("SCRAPI flow", () => {
       grant,
       flowGrantPriv,
       kid16,
-      idtimestampBytes,
     );
 
     const payload = new TextEncoder().encode('{"hello":"cwt-claims"}');
