@@ -19,7 +19,10 @@
  * `transparent_statement_verdict` in protocol `scripts/check-vectors.py`.
  */
 import { encodeSigStructure } from "@forestrie/encoding";
-import { HEADER_FORESTRIE_GRANT_V0 } from "./forest-genesis-labels.js";
+import {
+  HEADER_FORESTRIE_GRANT_V0,
+  HEADER_RECEIPTS,
+} from "./forest-genesis-labels.js";
 import { grantFieldsInnerHash } from "./grant-fields-inner-hash.js";
 import { ReceiptRefusal } from "./receipt-refusal.js";
 import type { ReceiptVerifyResult } from "./receipt-verify-result.js";
@@ -28,12 +31,10 @@ import {
   byteStringContent,
   dataHashInput,
   readStatementEnvelope,
+  readUnprotectedHeader,
   type StatementEnvelope,
 } from "./statement-entry-digest.js";
 import { verifyEntryReceiptOfflineWithKeys } from "./verify-grant-receipt-offline.js";
-
-/** The unprotected label a transparent statement's receipts ride at (D5). */
-export const HEADER_RECEIPTS = 394;
 
 export type VerifyTransparentStatementInput = {
   transparentStatement: Uint8Array;
@@ -181,75 +182,6 @@ async function grantEntryDigest(
     "signature_invalid",
     "the owner's signature does not verify over the payload",
   );
-}
-
-/**
- * The unprotected header, read as the signer wrote it: any key order, tags
- * stripped, simple values and floats as null, a later duplicate label
- * winning. Text must be valid UTF-8 (`envelope_malformed`).
- */
-function readUnprotectedHeader(
-  envelope: StatementEnvelope,
-): Map<unknown, unknown> {
-  const r = { data: envelope.unprotectedItem, pos: 0 };
-  try {
-    return lenientValue(r) as Map<unknown, unknown>;
-  } catch (err) {
-    throw new ReceiptRefusal(
-      "envelope_malformed",
-      `the unprotected header cannot be read: ${err instanceof Error ? err.message : String(err)}`,
-    );
-  }
-}
-
-const utf8 = new TextDecoder("utf-8", { fatal: true });
-
-/**
- * One item with definite, shortest heads (the envelope has checked them).
- * Integers are numbers when safe, else bigints.
- */
-function lenientValue(r: { data: Uint8Array; pos: number }): unknown {
-  const b = r.data[r.pos++]!;
-  const major = b >> 5;
-  const ai = b & 0x1f;
-  let arg = BigInt(ai);
-  if (ai >= 24 && ai <= 27) {
-    const width = 1 << (ai - 24);
-    arg = 0n;
-    for (let i = 0; i < width; i++)
-      arg = (arg << 8n) | BigInt(r.data[r.pos++]!);
-  }
-  const int = (n: bigint) =>
-    n >= BigInt(Number.MIN_SAFE_INTEGER) && n <= BigInt(Number.MAX_SAFE_INTEGER)
-      ? Number(n)
-      : n;
-  switch (major) {
-    case 0:
-      return int(arg);
-    case 1:
-      return int(-1n - arg);
-    case 2:
-    case 3: {
-      const bytes = r.data.subarray(r.pos, r.pos + Number(arg));
-      r.pos += Number(arg);
-      return major === 2 ? bytes : utf8.decode(bytes);
-    }
-    case 4:
-      return Array.from({ length: Number(arg) }, () => lenientValue(r));
-    case 5: {
-      const m = new Map<unknown, unknown>();
-      for (let i = 0n; i < arg; i++) {
-        const k = lenientValue(r);
-        const v = lenientValue(r);
-        if (!(Array.isArray(k) || k instanceof Map)) m.set(k, v);
-      }
-      return m;
-    }
-    case 6:
-      return lenientValue(r);
-    default:
-      return null;
-  }
 }
 
 async function sha256(data: Uint8Array): Promise<Uint8Array> {

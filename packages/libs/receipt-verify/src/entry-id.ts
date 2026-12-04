@@ -37,7 +37,7 @@ export function decodeEntryIdHex(entryIdHex: string): DecodedEntryId {
   };
 }
 
-/** First half of entryId (permanent URL): idtimestamp big-endian 8 bytes for header -65537. */
+/** First half of entryId (permanent URL): the idtimestamp, 8 bytes big-endian. */
 export function entryIdHexToIdtimestampBe8(entryIdHex: string): Uint8Array {
   const { idtimestamp } = decodeEntryIdHex(entryIdHex);
   const out = new Uint8Array(8);

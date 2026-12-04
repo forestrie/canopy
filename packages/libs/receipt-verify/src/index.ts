@@ -6,7 +6,6 @@ export type {
 export type { Grant } from "@forestrie/encoding";
 export type { VerifyGrantReceiptOfflineInput } from "./verify-grant-receipt-offline.js";
 export type { VerifyReceiptOfflineInput } from "./verify-grant-receipt-offline.js";
-export { parseReceipt } from "./parse-receipt.js";
 /**
  * Receipts of inclusion in the draft -01 form (protocol ADR-0072 D1, D9,
  * D10): decode, encode, and the ts-leaf-data rule.
@@ -45,10 +44,7 @@ export {
 } from "./verify-inclusion-receipt.js";
 export type { CheckedInclusionReceipt } from "./verify-inclusion-receipt.js";
 export type { VerifiedInclusion } from "./verified-inclusion.js";
-export {
-  HEADER_RECEIPTS,
-  verifyTransparentStatement,
-} from "./verify-transparent-statement.js";
+export { verifyTransparentStatement } from "./verify-transparent-statement.js";
 export type {
   TransparentStatementResult,
   VerifyTransparentStatementInput,
@@ -206,11 +202,12 @@ export type {
 export { decodeForestrieGrantCose } from "./decode-forestrie-grant-cose.js";
 export { decodeGrantPayload, decodeGrantResponse } from "./grant-codec.js";
 
-/** Deterministic receipt construction (plan-2607-12 Phase 2, FOR-353). */
+/** Transparent statements: receipts at 394 (ADR-0072 D5; FOR-353). */
+export { attachReceiptsToTransparentStatement } from "./attach-transparent-statement-receipt.js";
 export {
-  HEADER_RECEIPT,
-  attachReceiptAndIdtimestampToTransparentStatement,
-} from "./attach-transparent-statement-receipt.js";
+  HEADER_FORESTRIE_GRANT_V0,
+  HEADER_RECEIPTS,
+} from "./forest-genesis-labels.js";
 export { decodeEntryIdHex, entryIdHexToIdtimestampBe8 } from "./entry-id.js";
 export type { DecodedEntryId } from "./entry-id.js";
 

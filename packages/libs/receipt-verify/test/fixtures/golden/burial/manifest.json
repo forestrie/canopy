@@ -1,11 +1,13 @@
 {
-  "comment": "FOR-368 burial-bundle golden vectors — FROZEN bytes; see scripts/export-burial-bundle.ts",
-  "publicKeyXyHex": "307c4bb04ba64ead1d55496e5719a81cb5f49f997b414db5f6f6aa7ecf55a0e05bf5a1405c2ce666c9b27677ffe7d75b2b8a5572469b5c7fad98d5147a9ad580",
+  "comment": "FOR-368 burial-bundle golden vectors — FROZEN bytes; see scripts/export-burial-bundle.ts. Regenerated 2026-12-04 for the draft -01 leaf and receipt (protocol ADR-0072).",
+  "publicKeyXyHex": "3b91de4bf8968a82ef071a449251726f0ae3a820413b115f19a6d248c32d8b86b5b5ce47df3940af2171e38addba6bcbf5482079e9fa6dd22686467c80eaaad5",
   "leafMmrIndex": "1",
-  "leafHashHex": "cd2662154e6d76b2b2b92e70c0cac3ccf534f9b74eb5b89819ec509083d00a50",
-  "buriedPeakHex": "ad104051c516812ea5874ca3ff06d0258303623d04307c41ec80a7a18b332ef8",
+  "entryDigestHex": "cd2662154e6d76b2b2b92e70c0cac3ccf534f9b74eb5b89819ec509083d00a50",
+  "idtimestamp": "0x0190000000000001",
+  "leafHashHex": "70a6de5ebd35544a169f0e0cc43b0f79e74328e5c1e4e9eab4eb80db83fd70db",
+  "buriedPeakHex": "8b604abda080673ee89f8ea419a8cd63f349610a26effa0c65fb53249b771cb2",
   "finalAccumulatorHex": [
-    "78b2b4162eb2c58b229288bbcb5b7d97c7a1154eed3161905fb0f180eba6f112"
+    "c96fa175052b1d3803293641f60a0a4f93fe8f0edcee963ffb157b8a628364d4"
   ],
   "checkpointFiles": [
     "sth-0000.cbor",
@@ -14,10 +16,10 @@
     "sth-0003.cbor"
   ],
   "checkpointSha256": [
-    "d939fd0cdfa2aa9586dd336b0d0eadccf9938a1a818878777658effa6451ea8f",
-    "76a7c5a650a779bcfd241b76943906caed18877473a657d673810b5c4f2cef46",
-    "c43f879eba1b196c43eb8bf19fd65d54c9cde469d895e3480be37b1e106c4f80",
-    "8bdabf1164c9000924ce1570b7ea2c17c8ee501f112691a7f5a3c04f16e98c60"
+    "2b7456fceec90146966f5c6e3c35f5919394409e95b78b6db6843380e2501193",
+    "833fadfd0cad1814253e45f03ac04ad005d22c79ccfaf4b038a8023b68f34c2c",
+    "24a84e55f6c96da5c04a5b00d006f4d370e948c46af3ff4923048f0e30bd0036",
+    "6912e1a2e1ba41456abcf884c4d256bf57f6534af3e39c3f8b682de7053f7257"
   ],
-  "receiptSha256": "d08c5f26195754975e56bfc81bdaa04e1b03aff7ad62b69ae9ec014ec64f0bef"
+  "receiptSha256": "694ff71ad89a39613a03ebc71893aa5e6edd9c43f0b1e4c9927d71ff8bdfd98f"
 }

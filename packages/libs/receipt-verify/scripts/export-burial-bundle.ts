@@ -42,9 +42,11 @@ writeFileSync(join(outDir, "burial-receipt.cbor"), fx.receiptCbor);
 
 const manifest = {
   comment:
-    "FOR-368 burial-bundle golden vectors — FROZEN bytes; see scripts/export-burial-bundle.ts",
+    "FOR-368 burial-bundle golden vectors — FROZEN bytes; see scripts/export-burial-bundle.ts. Regenerated 2026-12-04 for the draft -01 leaf and receipt (protocol ADR-0072).",
   publicKeyXyHex: hex(fx.publicKeyXy),
   leafMmrIndex: fx.leafMmrIndex.toString(),
+  entryDigestHex: hex(fx.entryDigest),
+  idtimestamp: `0x${fx.idtimestamp.toString(16).padStart(16, "0")}`,
   leafHashHex: hex(fx.leafHash),
   buriedPeakHex: hex(fx.buriedPeak),
   finalAccumulatorHex: fx.finalAccumulator.map(hex),

@@ -12,8 +12,12 @@ import {
   VDP_CONSISTENCY_PROOF_KEY,
   VDS_MMR_CONSISTENCY,
   encodeCborDeterministic,
-  encodeSigStructure,
 } from "@forestrie/encoding";
+import { encodeInclusionReceipt } from "../../src/inclusion-receipt.js";
+import {
+  RECEIPT_PROTECTED_HEADER,
+  signPeak,
+} from "./inclusion-receipt-fixture.js";
 
 /** Alias of {@link COSE_LABEL_PEAK_RECEIPTS} kept exported under this name for existing callers. */
 export const SEAL_PEAK_RECEIPTS_LABEL = COSE_LABEL_PEAK_RECEIPTS;
@@ -170,29 +174,18 @@ export async function positionCommittedInteriorHash(
 }
 
 /**
- * Raw pre-signed peak receipt as the sealer emits into the checkpoint:
- * detached (nil) payload, NO header 396 — the inclusion proof is attached by
- * the receipt builder.
+ * A pre-signed peak receipt as the sealer emits it into the checkpoint: a
+ * -01 receipt with a nil payload and no label 396, a signed peak waiting
+ * for its proof (V37). The receipt builder attaches the leaf's proof.
  */
 export async function signDetachedPeakReceipt(
   signer: CryptoKeyPair,
   peak: Uint8Array,
 ): Promise<Uint8Array> {
-  const protectedInner = cborBytes(new Map<number, unknown>([[1, -7]]));
-  const sigStructure = encodeSigStructure(
-    protectedInner,
-    new Uint8Array(0),
-    peak,
-  );
-  const sig = new Uint8Array(
-    await crypto.subtle.sign(
-      { name: "ECDSA", hash: "SHA-256" },
-      signer.privateKey,
-      sigStructure.buffer.slice(
-        sigStructure.byteOffset,
-        sigStructure.byteOffset + sigStructure.byteLength,
-      ) as ArrayBuffer,
-    ),
-  );
-  return cborBytes([protectedInner, new Map<number, unknown>(), null, sig]);
+  return encodeInclusionReceipt({
+    protectedHeader: RECEIPT_PROTECTED_HEADER,
+    extras: new Map(),
+    proofs: [],
+    signature: await signPeak(signer.privateKey, peak),
+  });
 }

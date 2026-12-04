@@ -9,50 +9,58 @@ import {
   encodeCoseSign1Raw,
 } from "@forestrie/encoding";
 import {
-  HEADER_RECEIPT,
-  attachReceiptAndIdtimestampToTransparentStatement,
+  HEADER_RECEIPTS,
+  attachReceiptsToTransparentStatement,
   decodeEntryIdHex,
   entryIdHexToIdtimestampBe8,
 } from "../src/index.js";
 
-const HEADER_IDTIMESTAMP = -65537;
-
-describe("attachReceiptAndIdtimestampToTransparentStatement", () => {
+describe("attachReceiptsToTransparentStatement (ADR-0072 D5)", () => {
   const protectedBstr = new Uint8Array([0xa1, 0x01, 0x26]);
   const payload = new Uint8Array(32).fill(7);
   const signature = new Uint8Array(64).fill(8);
+  const statement = encodeCoseSign1Raw(
+    protectedBstr,
+    new Map<number, unknown>([[-70000, 1]]),
+    payload,
+    signature,
+  );
 
-  it("attaches receipt and idtimestamp without altering signed bytes", () => {
-    const statement = encodeCoseSign1Raw(
-      protectedBstr,
-      new Map<number, unknown>(),
-      payload,
-      signature,
-    );
-    const receipt = new Uint8Array([0xd2, 0x84, 0x01]);
-    const idts = new Uint8Array([0, 1, 2, 3, 4, 5, 6, 7]);
-    const completed = attachReceiptAndIdtimestampToTransparentStatement(
-      statement,
-      receipt,
-      idts,
-    );
+  it("attaches the receipts at 394 as an array without altering signed bytes", () => {
+    const receipts = [
+      new Uint8Array([0xd2, 0x84, 0x01]),
+      new Uint8Array([0xd2, 0x84, 0x02]),
+    ];
+    const completed = attachReceiptsToTransparentStatement(statement, receipts);
     const decoded = decodeCoseSign1(completed);
     expect(decoded!.protectedBstr).toEqual(protectedBstr);
     expect(decoded!.payloadBstr).toEqual(payload);
     expect(decoded!.signature).toEqual(signature);
     const unprotected = coseUnprotectedToMap(decoded!.unprotected);
-    expect(unprotected.get(HEADER_RECEIPT)).toEqual(receipt);
-    expect(unprotected.get(HEADER_IDTIMESTAMP)).toEqual(idts);
+    expect(HEADER_RECEIPTS).toBe(394);
+    expect(unprotected.get(394)).toEqual(receipts);
+    expect(unprotected.get(-70000)).toBe(1);
+    // -65537 is gone (D5): the idtimestamp rides in the receipt.
+    expect(unprotected.has(-65537)).toBe(false);
   });
 
-  it("rejects an idtimestamp that is not 8 bytes", () => {
-    expect(() =>
-      attachReceiptAndIdtimestampToTransparentStatement(
-        new Uint8Array([0x84]),
-        new Uint8Array(0),
-        new Uint8Array(4),
-      ),
-    ).toThrow(/idtimestamp must be 8 bytes/);
+  it("replaces the receipts a statement already carries", () => {
+    const once = attachReceiptsToTransparentStatement(statement, [
+      new Uint8Array([1]),
+    ]);
+    const twice = attachReceiptsToTransparentStatement(once, [
+      new Uint8Array([2]),
+    ]);
+    const unprotected = coseUnprotectedToMap(
+      decodeCoseSign1(twice)!.unprotected,
+    );
+    expect(unprotected.get(394)).toEqual([new Uint8Array([2])]);
+  });
+
+  it("refuses no receipts", () => {
+    expect(() => attachReceiptsToTransparentStatement(statement, [])).toThrow(
+      /at least one receipt/,
+    );
   });
 });
 
