@@ -4,10 +4,10 @@
  * go-merklelog `VerifyInclusionReceipt`):
  *
  * 1. decode (`receipt_malformed`);
- * 2. the protected header under ADR-0072 D6 as ADR-0075 amends it, with
- *    crit's implemented labels {1, 4, 395} (`@forestrie/encoding`'s
- *    reasons);
- * 3. vds, the supported value 3 (`vds_unsupported`, D7);
+ * 2. the protected header walk under ADR-0072 D6 as ADR-0075 amends it
+ *    (`@forestrie/encoding`'s reasons);
+ * 3. vds, the supported value 3 (`vds_unsupported`, D7), then crit with
+ *    its implemented labels {1, 4, 395}, in that order of verdicts;
  * 4. a detached payload (`receipt_malformed`, D10.2);
  * 5. exactly one proof (`receipt_malformed`, D10.3);
  * 6. no ts-leaf-data on an interior node's proof (`receipt_malformed`,
@@ -30,7 +30,8 @@ import {
   CborFloat,
   COSE_LABEL_VDS,
   VDS_MMR_CONSISTENCY,
-  decodeProtectedHeader,
+  checkProtectedHeaderCrit,
+  walkProtectedHeader,
   encodeSigStructure,
   isLowS,
   type CoseLabel,
@@ -289,7 +290,7 @@ function stageOf(reason: string): ReceiptVerifyStage {
 }
 
 /**
- * Steps 2 and 3: the header walk, then vds (D7). Without `trustedVds` a
+ * Steps 2 and 3: the header walk, then vds (D7), then crit. Without `trustedVds` a
  * supported value is required (`vds_unsupported`); with one, as an
  * inclusion check against a trusted accumulator holds, the value must equal
  * it (`vds_mismatch`), and an absent or non-uint vds is `vds_unsupported`
@@ -303,7 +304,7 @@ export function readReceiptHeader(
 ): Map<CoseLabel, unknown> {
   let header: Map<CoseLabel, unknown>;
   try {
-    header = decodeProtectedHeader(protectedHeader, INCLUSION_HEADER_LABELS);
+    header = walkProtectedHeader(protectedHeader);
   } catch (err) {
     if (err instanceof CborDecodeError) {
       throw new ReceiptRefusal(err.reason, err.message);
@@ -326,6 +327,14 @@ export function readReceiptHeader(
       "vds_mismatch",
       `vds ${vds} is not the trusted value ${trustedVds} (D7)`,
     );
+  }
+  try {
+    checkProtectedHeaderCrit(header, INCLUSION_HEADER_LABELS);
+  } catch (err) {
+    if (err instanceof CborDecodeError) {
+      throw new ReceiptRefusal(err.reason, err.message);
+    }
+    throw err;
   }
   return header;
 }

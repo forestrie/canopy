@@ -128,6 +128,7 @@ describe("verifyGrantReceiptOffline negatives", () => {
     ["path_too_long", "a path over the 62 bound"],
     ["ts_leaf_data_unsupported", "a leaf without ts-leaf-data"],
     ["vds_unsupported", "vds 2"],
+    ["vds_unsupported", "vds 2 with an unsupported crit"],
   ] as const)("rejects %s (%s) at the parse stage", async (reason, what) => {
     const fx = await buildGrantReceiptFixture();
     const receipt = decodeInclusionReceipt(fx.receiptCbor);
@@ -136,10 +137,20 @@ describe("verifyGrantReceiptOffline negatives", () => {
       proof.path = Array.from({ length: 63 }, () => new Uint8Array(32));
     } else if (what === "a leaf without ts-leaf-data") {
       proof.tsLeafData = null;
-    } else {
+    } else if (what === "vds 2") {
       receipt.protectedHeader = encodeCbor(
         new Map<number, unknown>([
           [1, -7],
+          [COSE_LABEL_VDS, 2],
+        ]),
+      );
+    } else {
+      // The reference and go-merklelog refuse vds before crit.
+      receipt.protectedHeader = encodeCbor(
+        new Map<number, unknown>([
+          [1, -7],
+          [2, [10]],
+          [10, 0],
           [COSE_LABEL_VDS, 2],
         ]),
       );

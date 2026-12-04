@@ -63,6 +63,22 @@ export function decodeProtectedHeader(
   protectedMapBytes: Uint8Array,
   implementedLabels: Iterable<CoseLabel>,
 ): Map<CoseLabel, unknown> {
+  const header = walkProtectedHeader(protectedMapBytes);
+  checkProtectedHeaderCrit(header, implementedLabels);
+  return header;
+}
+
+/**
+ * The walk of {@link decodeProtectedHeader} without its `crit` check, for a
+ * verifier whose order of verdicts puts a check between the two (a
+ * receipt's vds comes before crit).
+ *
+ * @throws {@link CborDecodeError} with any reason but `crit_invalid` and
+ *   `crit_unsupported`
+ */
+export function walkProtectedHeader(
+  protectedMapBytes: Uint8Array,
+): Map<CoseLabel, unknown> {
   const header = new Map<CoseLabel, unknown>();
   // h'' is the empty map (RFC 9052 section 3).
   if (protectedMapBytes.length === 0) return header;
@@ -78,8 +94,19 @@ export function decodeProtectedHeader(
     header.set(label, reader.step(0));
   }
   reader.end();
-  checkCrit(header, new Set(implementedLabels));
   return header;
+}
+
+/**
+ * The `crit` rule of {@link decodeProtectedHeader} over a walked header.
+ *
+ * @throws {@link CborDecodeError} `crit_invalid` or `crit_unsupported`
+ */
+export function checkProtectedHeaderCrit(
+  header: Map<CoseLabel, unknown>,
+  implementedLabels: Iterable<CoseLabel>,
+): void {
+  checkCrit(header, new Set(implementedLabels));
 }
 
 /**
