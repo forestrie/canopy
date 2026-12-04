@@ -55,6 +55,26 @@ export class CborStepper extends CborReader {
     return v <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(v) : v;
   }
 
+  /**
+   * Read the head of the header's definite-length map and return its pair
+   * count. As {@link CborReader.mapHead}, but the count is not checked
+   * against the bytes left, so a defect within the pairs gives its own reason.
+   *
+   * @throws `malformed`, `indefinite_length`, `shortest_form` or `truncated`
+   */
+  headerMapHead(): number {
+    const ib = this.u8();
+    const ai = ib & 0x1f;
+    if (ib >> 5 !== 5) throw malformed("expected a map");
+    if (ai === 31) {
+      throw new CborDecodeError(
+        "indefinite_length",
+        "decodeProtectedHeader: indefinite lengths not allowed",
+      );
+    }
+    return Number(this.argument(ai));
+  }
+
   /** A declared length that the remaining bytes cannot hold is `truncated`. */
   private length(n: number | bigint, itemsEach: number): number {
     if (BigInt(n) * BigInt(itemsEach) > BigInt(this.buf.length - this.pos)) {
@@ -97,14 +117,16 @@ export class CborStepper extends CborReader {
       case 3:
         return decodeText(this.bytes(this.length(arg, 1)));
       case 4: {
+        // No check of the count against the bytes left: each item takes at
+        // least one byte, so the loop ends at the header's end, and a defect
+        // before it gives its own reason, as the reference does.
         const out: unknown[] = [];
-        for (let n = this.length(arg, 1); n > 0; n--)
-          out.push(this.step(depth + 1));
+        for (let n = Number(arg); n > 0; n--) out.push(this.step(depth + 1));
         return out;
       }
       case 5: {
         const out = new Map<unknown, unknown>();
-        for (let n = this.length(arg, 2); n > 0; n--) {
+        for (let n = 2 * Number(arg); n > 0; n -= 2) {
           const key = this.step(depth + 1);
           out.set(key, this.step(depth + 1));
         }

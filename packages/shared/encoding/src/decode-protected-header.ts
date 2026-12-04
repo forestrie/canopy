@@ -63,7 +63,7 @@ export function decodeProtectedHeader(
   // h'' is the empty map (RFC 9052 section 3).
   if (protectedMapBytes.length === 0) return header;
   const reader = new CborStepper(protectedMapBytes);
-  const pairs = reader.mapHead();
+  const pairs = reader.headerMapHead();
   let previous: Uint8Array | null = null;
   for (let i = 0; i < pairs; i++) {
     const start = reader.pos;

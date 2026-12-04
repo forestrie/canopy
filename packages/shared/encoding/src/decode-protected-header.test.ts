@@ -86,6 +86,20 @@ describe("decodeProtectedHeader (ADR-0072 D6, ADR-0075)", () => {
     expect(header.get("\uFEFFa")).toBe(2);
   });
 
+  it.each([
+    ["malformed", "b9ffff" + "0126" + "021c"],
+    ["nesting_too_deep", "b9ffff" + "0126" + "07" + "81".repeat(17) + "00"],
+    ["label_type", "b9ffff" + "0126" + "40"],
+    ["duplicate_key", "b9ffff" + "0126" + "0126"],
+  ])(
+    "gives the first defect's reason, not truncated, when the map head over-declares (%s)",
+    (reason, hex) => {
+      expect(() => decodeProtectedHeader(fromHex(hex), [1])).toThrow(
+        expect.objectContaining({ reason }),
+      );
+    },
+  );
+
   it("refuses a header that is not a map", () => {
     expect(() => decodeProtectedHeader(fromHex("820126"), [1])).toThrow(
       expect.objectContaining({ reason: "malformed" }),
