@@ -238,6 +238,7 @@ export async function registerGrant(
       request,
       env: paymentEnv,
       childGrant: grant,
+      childEntryDigest: grantResult.entryDigest,
       parentGrant: parentGrantEvidence,
       genesis,
       targetLogUuid,
