@@ -99,6 +99,19 @@ Cross-repo lane specs (forest genesis, Mode B/C registration, BYOK) run in
 - `buildCompletedGrantBase64` still attaches a grant's receipt at 396 and
   its idtimestamp at -65537, the form canopy-api's grant admission reads
 
+### 0.21.0 — grants and status ids in the draft -01 form
+
+- Picks up `@forestrie/grant-builder` 0.6.0: a grant's payload is the inner
+  hash of its fields (protocol ADR-0072 D3), and -65537 is gone (D5);
+  `HEADER_RECEIPTS` (394) replaces `HEADER_RECEIPT` and `HEADER_IDTIMESTAMP`
+- `buildCompletedGrantBase64(grantBase64, receiptBytes)` attaches the one
+  receipt in the array at 394; the entry id argument is gone
+- The Custodian grant client sends `{ payloadHash }`, the inner hash, and
+  attaches only -65538; `mintByokBootstrapGrant` signs the inner hash
+- `entryDigestHex(statement)`: the statement's entry-digest (D2), which
+  canopy-api uses as the content hash and the status id in `Location`,
+  tagged or untagged alike
+
 ## Install
 
 Published to public [npmjs.org](https://www.npmjs.com/package/@forestrie/canopy-e2e-kit)

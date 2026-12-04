@@ -78,7 +78,7 @@ import {
   responseTextPreview,
 } from "@e2e-utils/problem-details";
 import { completeGrantRegistrationThroughReceipt } from "@e2e-utils/register-grant-through-receipt";
-import { sha256Hex } from "@e2e-utils/statement-sign-bytes";
+import { entryDigestHex } from "@e2e-utils/statement-sign-bytes";
 import {
   exchangeEs256ControlPlaneSession,
   postSigningRouteWithSession,
@@ -191,7 +191,6 @@ describeForEachBootstrapPool(
       const completedAuthB64 = buildCompletedGrantBase64(
         authGrantB64,
         authComplete.receiptRes.body,
-        authComplete.entryIdHex,
       );
 
       // U: the passkey-rooted user data log. grantData = passkey x‖y (the
@@ -261,7 +260,6 @@ describeForEachBootstrapPool(
       shared.completedUserB64 = buildCompletedGrantBase64(
         userGrantB64,
         userComplete.receiptRes.body,
-        userComplete.entryIdHex,
       );
     });
 
@@ -349,7 +347,7 @@ describeForEachBootstrapPool(
         logId: shared.userLogId,
         baseURL: shared.baseURL,
         location: res.headers().location,
-        contentHashHexLower: await sha256Hex(leaf),
+        contentHashHexLower: await entryDigestHex(leaf),
       });
       shared.endorsedLeaf = leaf;
       shared.endorsedStatusUrl = await absoluteUrl(

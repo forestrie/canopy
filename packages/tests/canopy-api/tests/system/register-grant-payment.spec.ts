@@ -159,7 +159,6 @@ test.describe("paid register-grant (GF_CHILD_PAYMENT_REQUIRED)", () => {
     const completedAuthB64 = buildCompletedGrantBase64(
       authGrantB64,
       authRegComplete.receiptRes.body,
-      authRegComplete.entryIdHex,
     );
 
     // 2) L2 beat: the policy bit is committed in the parent's sealed leaf and

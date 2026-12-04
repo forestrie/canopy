@@ -228,7 +228,6 @@ test.describe("BYOK uint64 delegation range", () => {
     const completedGrantB64 = buildCompletedGrantBase64(
       grantBase64,
       grantComplete.receiptRes.body,
-      grantComplete.entryIdHex,
     );
     const statementSign1 = await signByokStatement({
       rootKeyPair,

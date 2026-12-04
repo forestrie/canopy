@@ -146,8 +146,7 @@ export {
 } from "@forestrie/grant-builder";
 export { KS256_UNIVOCITY_MANIFEST_PLACEHOLDER } from "./system-test-manifest-constants.js";
 export {
-  HEADER_RECEIPT,
-  HEADER_IDTIMESTAMP,
+  HEADER_RECEIPTS,
   HEADER_FORESTRIE_GRANT_V0,
 } from "@forestrie/grant-builder";
 

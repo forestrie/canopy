@@ -52,7 +52,7 @@ import {
   attachParentGrantAbSplit,
   buildParentGrantAbSplit,
 } from "@e2e-utils/parent-grant-ab-split";
-import { sha256Hex } from "@e2e-utils/statement-sign-bytes";
+import { entryDigestHex } from "@e2e-utils/statement-sign-bytes";
 
 describeForEachBootstrapPool(
   "Auth log → data log delegation chain",
@@ -134,7 +134,6 @@ describeForEachBootstrapPool(
       const completedAuthB64 = buildCompletedGrantBase64(
         authGrantB64,
         authRegComplete.receiptRes.body,
-        authRegComplete.entryIdHex,
       );
 
       const { keyId: delKeyId, publicKeyPem: delPubPem } =
@@ -202,7 +201,6 @@ describeForEachBootstrapPool(
       const completedDataB64 = buildCompletedGrantBase64(
         dataGrantB64,
         dataComplete.receiptRes.body,
-        dataComplete.entryIdHex,
       );
 
       const payload = e2eDataLogDelegationStatementPayload(dataLogId);
@@ -226,7 +224,7 @@ describeForEachBootstrapPool(
           (await responseTextPreview(entriesOk)),
       ).toBe(303);
 
-      const expectedHash = await sha256Hex(sign1Delegated);
+      const expectedHash = await entryDigestHex(sign1Delegated);
       assert303ContentHashLocation({
         bootstrapLogId: rootLogId,
         logId: dataLogId,
@@ -279,7 +277,6 @@ describeForEachBootstrapPool(
       const completedAuthB64 = buildCompletedGrantBase64(
         authGrantB64,
         authRegComplete.receiptRes.body,
-        authRegComplete.entryIdHex,
       );
 
       const { publicKeyPem: delPubPem } = await postCustodianEnsureEs256Key({
@@ -316,7 +313,6 @@ describeForEachBootstrapPool(
       const completedDataB64 = buildCompletedGrantBase64(
         dataGrantB64,
         dataComplete.receiptRes.body,
-        dataComplete.entryIdHex,
       );
 
       const payload = e2eDataLogDelegationStatementPayload(dataLogId);

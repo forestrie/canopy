@@ -6,60 +6,36 @@ import { decodeCborDeterministic } from "@forestrie/encoding";
  */
 
 
-export const HEADER_IDTIMESTAMP = -65537;
-export const HEADER_RECEIPT = 396;
-export const IDTIMESTAMP_BYTES = 8;
+/** A grant's fields (ADR-0072 D3) and its one receipt of inclusion (D5). */
+export const HEADER_FORESTRIE_GRANT_V0 = -65538;
+export const HEADER_RECEIPTS = 394;
 
-/** 32-char hex entryId (16 bytes) → first 8 bytes (idtimestamp, big-endian). */
-export function entryIdToIdtimestamp(entryIdHex: string): Uint8Array {
-  if (!/^[0-9a-f]{32}$/i.test(entryIdHex)) {
-    throw new Error("entryId must be 32 hex chars");
-  }
-  const bytes = new Uint8Array(16);
-  for (let i = 0; i < 16; i++) {
-    bytes[i] = parseInt(entryIdHex.slice(i * 2, i * 2 + 2), 16);
-  }
-  return bytes.slice(0, IDTIMESTAMP_BYTES);
-}
-
-/** Parse receipt URL path .../entries/{entryId}/receipt → entryId (32 hex). */
-export function extractEntryIdFromReceiptUrl(url: string): string {
-  const path = url.includes("?") ? url.slice(0, url.indexOf("?")) : url;
-  const segments = path.split("/");
-  const receiptIndex = segments.indexOf("receipt");
-  if (receiptIndex < 1) {
-    throw new Error("receipt URL must contain .../entries/{entryId}/receipt");
-  }
-  const entryId = segments[receiptIndex - 1];
-  if (!entryId || entryId.length !== 32) {
-    throw new Error("entryId segment must be 32 hex chars");
-  }
-  return entryId;
-}
-
-/** Build completed transparent statement (original grant + idtimestamp + receipt in unprotected). */
+/**
+ * Build the completed transparent statement: the original grant with its one
+ * receipt in the array at 394, beside the headers it already carries. The
+ * receipt's ts-leaf-data carries the idtimestamp; -65537 is retired.
+ */
 export function buildCompletedGrant(
   originalGrantBase64: string,
-  receiptUrl: string,
   receiptBytes: Uint8Array,
 ): string {
-  const entryIdHex = extractEntryIdFromReceiptUrl(receiptUrl);
-  const idtimestamp = entryIdToIdtimestamp(entryIdHex);
   const grantBytes = decodeBase64ToBytes(originalGrantBase64);
   const cose = decodeCborDeterministic(grantBytes) as unknown[];
   if (!Array.isArray(cose) || cose.length !== 4) {
     throw new Error("Original grant must be COSE Sign1 (array of 4)");
   }
-  const [protectedHeader, , payload, signature] = cose as [
+  const [protectedHeader, originalUnprotected, payload, signature] = cose as [
     Uint8Array,
     unknown,
     Uint8Array,
     Uint8Array,
   ];
-  const unprotected = new Map<number, unknown>([
-    [HEADER_IDTIMESTAMP, idtimestamp],
-    [HEADER_RECEIPT, receiptBytes],
-  ]);
+  const unprotected = new Map<number, unknown>(
+    originalUnprotected instanceof Map
+      ? (originalUnprotected as Map<number, unknown>)
+      : [],
+  );
+  unprotected.set(HEADER_RECEIPTS, [receiptBytes]);
   const completed = [protectedHeader, unprotected, payload, signature];
   const completedBytes = new Uint8Array(encodeCborDeterministic(completed));
   return btoa(String.fromCharCode(...completedBytes));

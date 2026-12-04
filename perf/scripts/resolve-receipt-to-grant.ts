@@ -41,7 +41,7 @@ async function main() {
   const receiptBytes = new Uint8Array(await res.arrayBuffer());
 
   const grantBase64 = readFileSync(originalGrantPath, "utf8").trim();
-  const completedBase64 = buildCompletedGrant(grantBase64, receiptUrl, receiptBytes);
+  const completedBase64 = buildCompletedGrant(grantBase64, receiptBytes);
 
   mkdirSync(dirname(outputPath), { recursive: true });
   writeFileSync(outputPath, completedBase64, "utf8");
