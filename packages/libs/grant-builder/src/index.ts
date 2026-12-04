@@ -64,12 +64,14 @@ export {
 } from "@forestrie/encoding";
 export type { LogId } from "@forestrie/encoding";
 
-/** SCITT transparent statement unprotected header labels (grants.md §3.2). */
+/** Forestrie-Grant unprotected header labels (grants.md §3.2). */
 export {
   HEADER_FORESTRIE_GRANT_V0,
-  HEADER_IDTIMESTAMP,
-  HEADER_RECEIPT,
+  HEADER_RECEIPTS,
 } from "./transparent-statement.js";
+
+/** The inner hash of a grant's fields: its signed payload (ADR-0072 D3). */
+export { grantPayloadInnerHash } from "./grant-inner-hash.js";
 
 /** Forestrie-Grant header base64 content. */
 export { base64ToBytes, bytesToForestrieGrantBase64 } from "./grant-base64.js";

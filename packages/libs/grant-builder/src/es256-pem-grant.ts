@@ -5,11 +5,12 @@
  *
  * - COSE Sign1, untagged array of 4.
  * - Protected header `{1: -7}` (ES256), wire `0xa10126`.
- * - Payload = 32-byte SHA-256 of the grant v0 CBOR.
+ * - Payload = the inner hash of the grant's fields (protocol ADR-0072 D3),
+ *   which is the grant's entry-digest.
  * - Signature = ECDSA P-256 over `SHA-256(CBOR(["Signature1", protected, h'',
  *   payload]))`, raw IEEE P1363 `r‖s` (64 bytes).
- * - Unprotected header carries the full grant v0 CBOR (-65538) and an 8-byte
- *   zero idtimestamp (-65537).
+ * - Unprotected header carries the grant's payload form (-65538) and nothing
+ *   else: -65537 is retired (D5); a sequenced grant's receipt rides at 394.
  *
  * **Canonical CBOR by hand** — see `grant-payload-canonical.ts`.
  *
@@ -19,20 +20,15 @@
  * is browser-safe.
  */
 
-import { createHash, createPrivateKey, sign as nodeSign } from "node:crypto";
+import { createPrivateKey, sign as nodeSign } from "node:crypto";
 import { appendCborBstr, appendCborText } from "@forestrie/encoding";
+import { grantPayloadInnerHash } from "./grant-inner-hash.js";
 
 /** COSE protected header `{1: -7}` (ES256), canonical wire bytes. */
 const ES256_PROTECTED_HEADER = new Uint8Array([0xa1, 0x01, 0x26]);
-const IDTIMESTAMP_BYTES = 8;
 const ES256_RAW_SIG_BYTES = 64;
-// CBOR negative-int keys (major type 1): -65538 and -65537.
+// CBOR negative-int key (major type 1): -65538.
 const CBOR_KEY_FORESTRIE_GRANT_V0 = [0x3a, 0x00, 0x01, 0x00, 0x01];
-const CBOR_KEY_IDTIMESTAMP = [0x3a, 0x00, 0x01, 0x00, 0x00];
-
-function sha256(bytes: Uint8Array): Uint8Array {
-  return new Uint8Array(createHash("sha256").update(bytes).digest());
-}
 
 /**
  * Sign a grant v0 payload with an ES256 EC private key PEM, returning the
@@ -45,7 +41,7 @@ export function signGrantPayloadWithEs256Pem(
   grantPayloadBytes: Uint8Array,
   es256PrivateKeyPem: string,
 ): Uint8Array {
-  const payload = sha256(grantPayloadBytes);
+  const payload = grantPayloadInnerHash(grantPayloadBytes);
 
   const sig: number[] = [0x84]; // array(4)
   appendCborText(sig, "Signature1");
@@ -69,11 +65,7 @@ export function signGrantPayloadWithEs256Pem(
 
   const out: number[] = [0x84]; // Sign1 array(4)
   appendCborBstr(out, ES256_PROTECTED_HEADER);
-  out.push(0xa2); // unprotected map(2)
-  // Canonical key order (RFC 8949 §4.2.1; ADR-0066 D9 decoders reject any
-  // other): -65537 (`3a 00010000`) sorts before -65538 (`3a 00010001`).
-  out.push(...CBOR_KEY_IDTIMESTAMP);
-  appendCborBstr(out, new Uint8Array(IDTIMESTAMP_BYTES));
+  out.push(0xa1); // unprotected map(1)
   out.push(...CBOR_KEY_FORESTRIE_GRANT_V0);
   appendCborBstr(out, grantPayloadBytes);
   appendCborBstr(out, payload);

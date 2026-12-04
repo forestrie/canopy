@@ -4,7 +4,6 @@
  * and hashes only).
  */
 
-import { sha256 } from "@noble/hashes/sha256";
 import {
   decodeCborDeterministic,
   encodeCoseProtectedMapBytes,
@@ -21,16 +20,15 @@ import {
   uuidToBytes,
 } from "@forestrie/encoding";
 import { bytesToForestrieGrantBase64 } from "./grant-base64.js";
+import { grantPayloadInnerHash } from "./grant-inner-hash.js";
 
 /** COSE protected header `{1: -65799}` (KS256), canonical wire bytes. */
 export const KS256_PROTECTED_HEADER = new Uint8Array([
   0xa1, 0x01, 0x3a, 0x00, 0x01, 0x01, 0x06,
 ]);
 
-const IDTIMESTAMP_BYTES = 8;
 const KS256_EOA_SIG_BYTES = 65;
 const CBOR_KEY_FORESTRIE_GRANT_V0 = [0x3a, 0x00, 0x01, 0x00, 0x01];
-const CBOR_KEY_IDTIMESTAMP = [0x3a, 0x00, 0x01, 0x00, 0x00];
 
 function parsePrivateKeyHex(raw: string): Uint8Array {
   const hex = raw.trim().replace(/^0x/, "");
@@ -138,13 +136,17 @@ export function randomKs256PrivateKeyHex(): string {
   return Array.from(sk, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-/** Sign grant v0 CBOR with KS256 EOA key; returns COSE Sign1 wire bytes. */
+/**
+ * Sign grant v0 CBOR with KS256 EOA key; returns COSE Sign1 wire bytes. The
+ * payload is the inner hash of the grant's fields (protocol ADR-0072 D3) and
+ * the unprotected header holds only -65538 (-65537 is retired, D5).
+ */
 export function signGrantPayloadWithKs256Wallet(
   grantPayloadBytes: Uint8Array,
   privateKeyHex: string,
 ): Uint8Array {
   const expectedAddress = ks256AddressFromPrivateKeyHex(privateKeyHex);
-  const payloadDigest = sha256(grantPayloadBytes);
+  const payloadDigest = grantPayloadInnerHash(grantPayloadBytes);
   const sigStructure = encodeSigStructure(
     KS256_PROTECTED_HEADER,
     new Uint8Array(0),
@@ -155,11 +157,7 @@ export function signGrantPayloadWithKs256Wallet(
 
   const out: number[] = [0x84];
   appendCborBstr(out, KS256_PROTECTED_HEADER);
-  out.push(0xa2);
-  // Canonical key order (RFC 8949 §4.2.1; ADR-0066 D9 decoders reject any
-  // other): -65537 (`3a 00010000`) sorts before -65538 (`3a 00010001`).
-  out.push(...CBOR_KEY_IDTIMESTAMP);
-  appendCborBstr(out, new Uint8Array(IDTIMESTAMP_BYTES));
+  out.push(0xa1); // unprotected map(1)
   out.push(...CBOR_KEY_FORESTRIE_GRANT_V0);
   appendCborBstr(out, grantPayloadBytes);
   appendCborBstr(out, payloadDigest);
