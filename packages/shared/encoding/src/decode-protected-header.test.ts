@@ -10,7 +10,7 @@ import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
 
 const fromHex = (h: string) => new Uint8Array(Buffer.from(h, "hex"));
 
-describe("decodeProtectedHeader (ADR-0072 D6)", () => {
+describe("decodeProtectedHeader (ADR-0072 D6, ADR-0075)", () => {
   it("returns every label, unread ones included, with its decoded value", () => {
     // {1: -7, 7: 1([1, {"a": h'01'}]), 395: 3, "x": null}
     const header = decodeProtectedHeader(
@@ -23,7 +23,8 @@ describe("decodeProtectedHeader (ADR-0072 D6)", () => {
     expect(header.get("x")).toBeNull();
   });
 
-  it("honours crit naming a text label the reader implements", () => {
+  it("refuses a text string in crit unread, even one the header carries", () => {
+    // {1: -7, 2: ["typ-ext"], "typ-ext": 1} (ADR-0075 D3)
     const bytes = encodeCborDeterministic(
       new Map<number | string, unknown>([
         [1, -7],
@@ -31,10 +32,32 @@ describe("decodeProtectedHeader (ADR-0072 D6)", () => {
         ["typ-ext", 1],
       ]),
     );
-    expect(decodeProtectedHeader(bytes, [1, "typ-ext"]).get("typ-ext")).toBe(1);
-    expect(() => decodeProtectedHeader(bytes, [1])).toThrow(
+    expect(() => decodeProtectedHeader(bytes, [1, "typ-ext"])).toThrow(
       expect.objectContaining({ reason: "crit_unsupported" }),
     );
+  });
+
+  it("reads h'' as the empty map", () => {
+    expect(decodeProtectedHeader(new Uint8Array(0), [1]).size).toBe(0);
+  });
+
+  it("steps over an unread value without checking its form (ADR-0075 D1)", () => {
+    // {1: -7, 7: _ {_ 1 non-shortest, "bad utf-8": 2 repeated}, 395: 3}
+    const header = decodeProtectedHeader(
+      fromHex(
+        "a3" +
+          "0126" +
+          "07bf1801" +
+          "00" +
+          "61ff" +
+          "02" +
+          "61ff03ff" +
+          "19018b03",
+      ),
+      [1, 395],
+    );
+    expect(header.get(395)).toBe(3);
+    expect(header.get(7)).toBeInstanceOf(Map);
   });
 
   it("checks that a crit label is present before that it is implemented", () => {

@@ -1,13 +1,15 @@
 /**
  * Cross-language checkpoint-receipt KAT for MMR profile -01
- * ([protocol ADR-0072](https://github.com/forestrie/protocol/blob/main/adr/adr-0072-mmr-profile-01-adoption.md)):
- * `protected_headers` rows exercise {@link readProtectedTreeSize2}, and so
- * the D6 header walk under it, with the reason each reject row names; and
+ * ([protocol ADR-0072](https://github.com/forestrie/protocol/blob/main/adr/adr-0072-mmr-profile-01-adoption.md)
+ * as [ADR-0075](https://github.com/forestrie/protocol/blob/main/adr/adr-0075-receipt-header-values-are-stepped-over.md)
+ * amends it): `protected_headers` rows exercise {@link readProtectedTreeSize2},
+ * and so the header walk under it, with the reason each reject row names; and
  * `receipts` rows pin the protected header and Sig_structure encoders against
  * the shared vector's bytes.
  *
- * Vector file: testdata/checkpoint-receipt-kat39.json, pinned by SHA-256
- * below — see
+ * Vector file: testdata/checkpoint-receipt-kat39.json (fixture version 3),
+ * copied byte for byte from protocol commit
+ * a81bbd4f16403653b2a12d3bc0281c20fc39c6c7, pinned by SHA-256 below — see
  * https://github.com/forestrie/protocol/blob/main/vectors/checkpoint-receipt-format.md
  * for the row shapes and conventions. This is one of three suites in canopy
  * consuming the same file (the others: packages/merklelog and
@@ -28,7 +30,7 @@ const dir = dirname(fileURLToPath(import.meta.url));
 
 /** Pinned per checkpoint-receipt-format.md / protocol SHA256SUMS. */
 const EXPECTED_SHA256 =
-  "15349461481d2318e8a8c2f8200cdeca99a0fcac14da3a66af9a36b636bda31e";
+  "01214f3905bf7106efd0f9921b04613f99734fcd35a5cc2194da24c241d73436";
 
 /**
  * Reject reasons that are ADR-0072 D7's `vds` comparison, which the receipt
