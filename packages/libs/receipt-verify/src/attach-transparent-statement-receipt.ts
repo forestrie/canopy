@@ -5,12 +5,21 @@
  * in each receipt's ts-leaf-data (D1). Moved from @forestrie/canopy-e2e-kit
  * (plan-2607-12 Phase 2, FOR-353).
  */
-import { mergeUnprotectedIntoCoseSign1 } from "@forestrie/encoding";
+import {
+  coseUnprotectedToMap,
+  decodeCoseSign1,
+  encodeCborDeterministic,
+} from "@forestrie/encoding";
 import { HEADER_RECEIPTS } from "./forest-genesis-labels.js";
+import { readStatementEnvelope } from "./statement-entry-digest.js";
 
 /**
  * Set the statement's receipts (label 394) to `receipts`, replacing any it
- * carries. The signed bytes are unchanged.
+ * carries. The signed bytes are unchanged: the protected header, payload
+ * and signature items are copied as submitted, so a nil (detached)
+ * payload stays nil and the D2 entry-digest does not move.
+ *
+ * @throws {ReceiptRefusal} when the statement is not a strict envelope
  */
 export function attachReceiptsToTransparentStatement(
   statementBytes: Uint8Array,
@@ -19,8 +28,26 @@ export function attachReceiptsToTransparentStatement(
   if (receipts.length === 0) {
     throw new Error("a transparent statement carries at least one receipt");
   }
-  return mergeUnprotectedIntoCoseSign1(
-    statementBytes,
-    new Map<number, unknown>([[HEADER_RECEIPTS, [...receipts]]]),
-  );
+  const envelope = readStatementEnvelope(statementBytes);
+  const decoded = decodeCoseSign1(statementBytes);
+  if (!decoded) {
+    throw new Error("attachReceiptsToTransparentStatement: invalid COSE Sign1");
+  }
+  const unprotected = coseUnprotectedToMap(decoded.unprotected);
+  unprotected.set(HEADER_RECEIPTS, [...receipts]);
+  const unprotectedItem = encodeCborDeterministic(unprotected);
+  const parts = [
+    Uint8Array.of(0x84),
+    envelope.protectedItem,
+    unprotectedItem,
+    envelope.payloadItem,
+    envelope.signatureItem,
+  ];
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let off = 0;
+  for (const p of parts) {
+    out.set(p, off);
+    off += p.length;
+  }
+  return out;
 }

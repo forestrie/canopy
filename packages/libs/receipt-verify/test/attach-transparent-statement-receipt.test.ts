@@ -12,6 +12,7 @@ import {
   HEADER_RECEIPTS,
   attachReceiptsToTransparentStatement,
   decodeEntryIdHex,
+  statementEntryDigest,
   entryIdHexToIdtimestampBe8,
 } from "../src/index.js";
 
@@ -55,6 +56,26 @@ describe("attachReceiptsToTransparentStatement (ADR-0072 D5)", () => {
       decodeCoseSign1(twice)!.unprotected,
     );
     expect(unprotected.get(394)).toEqual([new Uint8Array([2])]);
+  });
+
+  it.each([
+    [
+      "a nil (detached) payload",
+      encodeCoseSign1Raw(
+        protectedBstr,
+        new Map<number, unknown>([[-70000, 1]]),
+        null as unknown as Uint8Array,
+        signature,
+      ),
+    ],
+    ["a tagged input", Uint8Array.from([0xd2, ...statement])],
+  ])("leaves the entry-digest unchanged for %s", async (_name, input) => {
+    const completed = attachReceiptsToTransparentStatement(input, [
+      new Uint8Array([1]),
+    ]);
+    expect(await statementEntryDigest(completed)).toEqual(
+      await statementEntryDigest(input),
+    );
   });
 
   it("refuses no receipts", () => {
