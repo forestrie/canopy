@@ -51,9 +51,10 @@ const INT64_MIN = -9223372036854775808n;
  * @param implementedLabels - The labels the caller reads; `crit` may name
  *   only these
  * @returns Every label with its value decoded as read, in header order.
- *   Text labels decode without a UTF-8 check, so labels that differ only in
- *   invalid bytes share one key (U+FFFD) and the later value replaces the
- *   earlier; key order and duplicates are checked on the raw bytes.
+ *   Text labels decode without a UTF-8 check, each invalid sequence
+ *   becoming U+FFFD, so two distinct labels, invalid or valid (`61 ff` and
+ *   `63 ef bf bd`), can map to one key and the later value replaces the
+ *   earlier; key order and duplicates are still checked on the raw bytes.
  * @throws {@link CborDecodeError} with the reason the shared vectors name
  *   (`label_type`, `key_beyond_int64`, `crit_invalid`, `crit_unsupported`,
  *   or any reason of the map head, label and well-formedness rules)
