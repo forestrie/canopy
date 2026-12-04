@@ -1,0 +1,213 @@
+/**
+ * The shared -01 vectors (protocol `vectors/fixtures/mmr-profile-01.json`
+ * at rules-v3.0.0), every row that applies to a TypeScript verifier: entry
+ * digests (D2, D3), receipts of inclusion, peak receipts (D9) and
+ * transparent statements (D5, ADR-0073).
+ */
+import { describe, expect, it } from "vitest";
+import { indexHeight } from "@forestrie/merklelog";
+import {
+  decodeInclusionReceipt,
+  encodeInclusionReceipt,
+} from "../src/inclusion-receipt.js";
+import {
+  extractLeafEndorsement,
+  grantCommitmentHashFromGrant,
+  statementEntryDigest,
+  ReceiptRefusal,
+  verifyInclusionReceipt,
+  verifyPeakReceipt,
+  verifyTransparentStatement,
+} from "../src/index.js";
+import {
+  grantFromVector,
+  hex,
+  importVectorKey,
+  loadProfile01,
+  toHex,
+  type Entry,
+  type Verdict,
+} from "./helpers/profile-01-vectors.js";
+
+const v = loadProfile01();
+const sealer = await importVectorKey(v.keys.sealer);
+const grantOwner = await importVectorKey(v.keys.grant_owner);
+
+async function entryDigestOf(entry: Entry): Promise<Uint8Array> {
+  return entry.kind === "grant"
+    ? grantCommitmentHashFromGrant(grantFromVector(entry.grant))
+    : statementEntryDigest(hex(entry.statement_hex));
+}
+
+/** A library result as the vectors write a verdict. */
+function verdict(
+  r: { ok: boolean; reason?: string },
+  accept: Record<string, unknown>,
+): Verdict {
+  return r.ok
+    ? { result: "accept", ...accept }
+    : { result: "reject", reason: r.reason! };
+}
+
+const rows = <T extends { name: string }>(xs: T[]) =>
+  xs.map((x) => [x.name, x] as const);
+
+describe("statements: entry-digest (D2, V33)", () => {
+  it.each(rows(v.statements))("%s", async (_n, row) => {
+    let got: Verdict;
+    try {
+      const d = await statementEntryDigest(hex(row.statement_hex));
+      got = { result: "accept", entry_digest_hex: toHex(d) };
+    } catch (err) {
+      if (!(err instanceof ReceiptRefusal)) throw err;
+      got = { result: "reject", reason: err.reason };
+    }
+    expect(got).toEqual(row.expect);
+  });
+
+  it.each(rows(v.statements.filter((r) => r.expect.result === "accept")))(
+    "%s: endorsement extraction leaves the unprotected header undecoded",
+    (_n, row) => {
+      expect(extractLeafEndorsement(hex(row.statement_hex))).toEqual({
+        kind: "missing",
+      });
+    },
+  );
+
+  it("compares text labels by value, a leading BOM included", async () => {
+    // Protected {"\u{feff}a": 1, "a": 2}: two labels, not one twice.
+    const protectedHeader = [
+      0xa2, 0x64, 0xef, 0xbb, 0xbf, 0x61, 0x01, 0x61, 0x61, 0x02,
+    ];
+    const statement = new Uint8Array([
+      0xd2,
+      0x84,
+      0x4a,
+      ...protectedHeader,
+      0xa0,
+      0xf6,
+      0x40,
+    ]);
+    await expect(statementEntryDigest(statement)).resolves.toHaveLength(32);
+  });
+});
+
+describe("log entries: entry-digests and leaves", () => {
+  it.each(v.log.entries.map((e) => [e.mmr_index, e] as const))(
+    "entry at %i",
+    async (_i, e) => {
+      expect(toHex(await entryDigestOf(e))).toBe(e.entry_digest_hex);
+    },
+  );
+});
+
+describe("inclusion_receipts", () => {
+  it.each(rows(v.inclusion_receipts))("%s", async (_n, row) => {
+    const entryDigest = await entryDigestOf(row.entry);
+    expect(toHex(entryDigest)).toBe(row.entry.entry_digest_hex);
+    const r = await verifyInclusionReceipt({
+      receiptCbor: hex(row.receipt_hex),
+      entryDigest,
+      verifyKeys: [sealer],
+    });
+    expect(
+      verdict(r, { peak_hex: r.inclusion && toHex(r.inclusion.peak) }),
+    ).toEqual(row.expect);
+  });
+
+  it.each(rows(v.inclusion_receipts.filter((r) => r.peak_index !== undefined)))(
+    "%s, as the receipt of its peak (D9)",
+    async (_n, row) => {
+      const p = row.peak_index!;
+      const r = await verifyPeakReceipt({
+        receiptCbor: hex(row.receipt_hex),
+        peak: hex(v.log.nodes_hex[p]!),
+        verifyKeys: [sealer],
+        leafEntryDigest:
+          indexHeight(BigInt(p)) === 0
+            ? await entryDigestOf(row.entry)
+            : undefined,
+      });
+      expect(
+        verdict(r, {
+          peak_hex: r.ok ? v.log.nodes_hex[Number(r.mmrIndex)] : "",
+        }),
+      ).toEqual(row.expect);
+    },
+  );
+});
+
+describe("peak_receipts", () => {
+  it.each(rows(v.peak_receipts))("%s", async (_n, row) => {
+    expect(row.peak_hex).toBe(
+      v.log.accumulator.peaks_hex[
+        v.log.accumulator.peak_indices.indexOf(row.peak_index)
+      ],
+    );
+    const leaf = v.log.entries.find((e) => e.mmr_index === row.peak_index);
+    const r = await verifyPeakReceipt({
+      receiptCbor: hex(row.receipt_hex),
+      peak: hex(row.peak_hex),
+      verifyKeys: [sealer],
+      leafEntryDigest: leaf && (await entryDigestOf(leaf)),
+    });
+    expect(r).toMatchObject({ ok: true, mmrIndex: BigInt(row.peak_index) });
+  });
+
+  // V35: index 2^64-1 is refused as path_too_long. The proof is unprotected,
+  // so anyone can rewrite a genuine peak receipt's index to it; with the
+  // entry-digest the leaf cannot even be built.
+  it.each([
+    ["without the entry-digest", false],
+    ["with the entry-digest", true],
+  ] as const)(
+    "refuses a peak receipt at index 2^64-1 as path_too_long, %s",
+    async (_n, withDigest) => {
+      const row = v.peak_receipts.find((r) =>
+        v.log.entries.some((e) => e.mmr_index === r.peak_index),
+      )!;
+      const leaf = v.log.entries.find((e) => e.mmr_index === row.peak_index)!;
+      const receipt = decodeInclusionReceipt(hex(row.receipt_hex));
+      receipt.proofs[0]!.mmrIndex = (1n << 64n) - 1n;
+      const r = await verifyPeakReceipt({
+        receiptCbor: encodeInclusionReceipt(receipt),
+        peak: hex(row.peak_hex),
+        verifyKeys: [sealer],
+        leafEntryDigest: withDigest ? await entryDigestOf(leaf) : undefined,
+      });
+      expect(r).toMatchObject({
+        ok: false,
+        stage: "parse",
+        reason: "path_too_long",
+      });
+    },
+  );
+
+  it("refuses a peak receipt under a key that did not sign it", async () => {
+    const row = v.peak_receipts[0]!;
+    const r = await verifyPeakReceipt({
+      receiptCbor: hex(row.receipt_hex),
+      peak: hex(row.peak_hex),
+      verifyKeys: [grantOwner],
+    });
+    expect(r).toMatchObject({ ok: false, reason: "signature_invalid" });
+  });
+});
+
+describe("transparent_statements (D5, ADR-0073, V32)", () => {
+  it.each(rows(v.transparent_statements))("%s", async (_n, row) => {
+    const r = await verifyTransparentStatement({
+      transparentStatement: hex(row.transparent_statement_hex),
+      kind: row.kind,
+      minted: row.minted ?? false,
+      trustKeys: [sealer],
+      grantOwnerKeys: [grantOwner],
+    });
+    expect(
+      verdict(r, {
+        receipt_index: r.receiptIndex,
+        entry_digest_hex: r.entryDigest && toHex(r.entryDigest),
+      }),
+    ).toEqual(row.expect);
+  });
+});

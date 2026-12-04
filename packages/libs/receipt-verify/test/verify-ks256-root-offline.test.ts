@@ -20,6 +20,8 @@ import {
   verifyGrantReceiptOffline,
   verifyGrantReceiptOfflineWithKeys,
   type Ks256Attestation,
+  decodeInclusionReceipt,
+  encodeInclusionReceipt,
 } from "../src/index.js";
 import {
   KS256_FIXTURE_CHAIN_ID,
@@ -50,7 +52,7 @@ describe("KS256 genesis root, offline", () => {
   it("verifies an EOA-rooted receipt by ecrecover", async () => {
     const fx = await buildKs256DelegatedReceiptFixture();
     const result = await verifyGrantReceiptOffline(fx);
-    expect(result).toEqual({ ok: true, stage: "binding" });
+    expect(result).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("returns ks256_root_not_recovered when ecrecover doesn't match", async () => {
@@ -76,11 +78,9 @@ describe("KS256 genesis root, offline", () => {
   it("refuses a KS256 root with no delegation certificate", async () => {
     const fx = await buildKs256DelegatedReceiptFixture();
     // Re-encode the receipt without its label-1000 certificate.
-    const [p, u, payload, sig] = decodeCborDeterministic(
-      fx.receiptCbor,
-    ) as unknown[];
-    (u as Map<number, unknown>).delete(1000);
-    const receiptCbor = encodeCborDeterministic([p, u, payload, sig]);
+    const decoded = decodeInclusionReceipt(fx.receiptCbor);
+    decoded.extras.delete(1000);
+    const receiptCbor = encodeInclusionReceipt(decoded);
     const result = await verifyGrantReceiptOffline({ ...fx, receiptCbor });
     expect(result).toEqual({
       ok: false,
@@ -108,7 +108,7 @@ describe("KS256 contract root, ERC-1271 attestation", () => {
       ...fx,
       ks256Attestation: attestation,
     });
-    expect(result).toEqual({ ok: true, stage: "binding" });
+    expect(result).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it.each([
@@ -159,7 +159,7 @@ describe("KS256 known log key", () => {
       ...fx,
       trustKeys: [await knownLogKeyFromBytes(fx.rootAddress)],
     });
-    expect(result).toEqual({ ok: true, stage: "binding" });
+    expect(result).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("refuses an attestation without the forest genesis for its chain", async () => {
@@ -182,7 +182,7 @@ describe("KS256 known log key", () => {
       ks256Attestation,
       forestGenesisCbor: fx.genesisCbor,
     });
-    expect(bound).toEqual({ ok: true, stage: "binding" });
+    expect(bound).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("refuses known log key bytes that are neither 64 nor 20 bytes", async () => {
@@ -240,7 +240,7 @@ describe("KS256 roots: constraints, mixed keys and strictness", () => {
         await knownLogKeyFromBytes(fx.rootAddress),
       ],
     });
-    expect(result).toEqual({ ok: true, stage: "binding" });
+    expect(result).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("refuses a KS256 root address that is not 20 bytes", () => {
@@ -312,7 +312,7 @@ describe("KS256 contract root, several attestations (D8)", () => {
       ...fx,
       ks256Attestations: [decoy(fx.rootAddress), right],
     });
-    expect(result).toEqual({ ok: true, stage: "binding" });
+    expect(result).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("combines the list with the singular field", async () => {
@@ -326,7 +326,7 @@ describe("KS256 contract root, several attestations (D8)", () => {
         fx.certSignatureHash,
       ),
     });
-    expect(result).toEqual({ ok: true, stage: "binding" });
+    expect(result).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("a list with no matching attestation fails, naming the mismatch", async () => {
@@ -347,7 +347,6 @@ describe("KS256 contract root, several attestations (D8)", () => {
     const result = await verifyGrantReceiptOfflineWithKeys({
       receiptCbor: fx.receiptCbor,
       grant: fx.grant,
-      idtimestampBe8: fx.idtimestampBe8,
       trustKeys: [await knownLogKeyFromBytes(fx.rootAddress)],
       forestGenesisCbor: fx.genesisCbor,
       ks256Attestations: [
@@ -355,7 +354,7 @@ describe("KS256 contract root, several attestations (D8)", () => {
         attestationFor(fx.rootAddress, fx.certDigest, fx.certSignatureHash),
       ],
     });
-    expect(result).toEqual({ ok: true, stage: "binding" });
+    expect(result).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("a bad copy in the list does not mask a good one, in the list or singular", async () => {
@@ -371,14 +370,14 @@ describe("KS256 contract root, several attestations (D8)", () => {
         ...fx,
         ks256Attestations: [bad, good],
       }),
-    ).toEqual({ ok: true, stage: "binding" });
+    ).toMatchObject({ ok: true, stage: "binding" });
     expect(
       await verifyGrantReceiptOffline({
         ...fx,
         ks256Attestations: [bad],
         ks256Attestation: good,
       }),
-    ).toEqual({ ok: true, stage: "binding" });
+    ).toMatchObject({ ok: true, stage: "binding" });
     expect(
       await verifyGrantReceiptOffline({ ...fx, ks256Attestations: [bad] }),
     ).toEqual({

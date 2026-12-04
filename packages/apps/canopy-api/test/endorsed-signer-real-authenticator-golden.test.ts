@@ -1,16 +1,16 @@
 /**
- * ADR-0065 §4 admission over REAL-authenticator bytes (devdocs plan-2608-14
- * 1.3).
+ * Admission over REAL-authenticator bytes, at the version 3 cutover
+ * (protocol ADR-0071 §2, §4, §6).
  *
  * The golden is a v2 session-key endorsement captured from Safari 26.2 /
  * macOS Touch ID via thinker scribe-ui's /goldens harness, plus one
  * per-turn leaf the endorsed session key signed with the endorsement at
- * unprotected -65801. It is frozen in receipt-verify (the package that owns
- * `verifySessionKeyEndorsement`), and its provenance is recorded there.
- * Here the same bytes go through {@link resolveEndorsedStatementSigner}, the
- * admission resolver register-signed-statement uses, so canopy's enforcement
- * point is pinned to what a real device emits, not only to the synthetic
- * assertions in register-statement-endorsed.test.ts.
+ * unprotected -65801. It is frozen in receipt-verify, with its provenance.
+ * Through {@link resolveEndorsedStatementSigner}, the resolver
+ * register-signed-statement uses, the real leaf is now refused for its
+ * endorsement's placement under every grant and clock, never falling back
+ * to `grantData`. A v3 golden is recaptured from a real authenticator by
+ * thinker.
  */
 
 import { describe, expect, it } from "vitest";
@@ -49,46 +49,23 @@ function uvDataLogGrant(grantData: Uint8Array): Grant {
 const leaf = hexToBytes(golden.leaf.coseSign1);
 const rootXy = hexToBytes(golden.rootX + golden.rootY);
 const sessionXy = hexToBytes(golden.sessionX + golden.sessionY);
-const notBefore = Number(golden.notBefore);
-const notAfter = Number(golden.notAfter);
+const insideV2Window = Number(golden.notBefore) + 60_000;
 
 describe("endorsed-signer: real-authenticator v2 endorsement golden", () => {
-  it("admits the leaf under the passkey root with UV, binding the endorsed session key", async () => {
-    const resolved = await resolveEndorsedStatementSigner(
-      leaf,
-      uvDataLogGrant(rootXy),
-      { nowMs: notBefore + 60_000 },
-    );
-    expect(resolved.kind).toBe("endorsed");
-    if (resolved.kind !== "endorsed") return;
-    expect(Array.from(resolved.sessionPublicKeyXY)).toEqual(
-      Array.from(sessionXy),
-    );
-    expect(resolved.notBefore).toBe(notBefore);
-    expect(resolved.notAfter).toBe(notAfter);
-  });
-
-  it("refuses it after the endorsement window", async () => {
-    const resolved = await resolveEndorsedStatementSigner(
-      leaf,
-      uvDataLogGrant(rootXy),
-      { nowMs: notAfter + 1 },
-    );
-    expect(resolved.kind).toBe("rejected");
-    if (resolved.kind !== "rejected") return;
-    expect(resolved.reason).toBe("endorsement_expired");
-  });
-
-  it("refuses it under a grant rooted at any other key, never falling back", async () => {
-    // The session key itself as grantData: a well-formed 64-byte root that
-    // did not sign the endorsement.
-    const resolved = await resolveEndorsedStatementSigner(
-      leaf,
-      uvDataLogGrant(sessionXy),
-      { nowMs: notBefore + 60_000 },
-    );
-    expect(resolved.kind).toBe("rejected");
-    if (resolved.kind !== "rejected") return;
-    expect(resolved.reason).toBe("endorsement_root_mismatch");
-  });
+  it.each([
+    ["the passkey root", rootXy],
+    ["any other root", sessionXy],
+  ])(
+    "refuses the leaf's -65801 endorsement under %s → endorsement_invalid",
+    async (_name, grantData) => {
+      const resolved = await resolveEndorsedStatementSigner(
+        leaf,
+        uvDataLogGrant(grantData),
+        { nowMs: insideV2Window },
+      );
+      expect(resolved.kind).toBe("rejected");
+      if (resolved.kind !== "rejected") return;
+      expect(resolved.reason).toBe("endorsement_invalid");
+    },
+  );
 });

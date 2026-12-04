@@ -1,0 +1,1898 @@
+{
+  "version": 1,
+  "description": "Forestrie's known answers for draft-ietf-scitt-receipts-mmr-profile-01 (ADR-0072): leaf values, ts-leaf-data, entry-digests under the strict envelope, a log with its checkpoint and peak receipts, receipts of inclusion and their refusals, the 62 bound, inclusion paths against complete sizes, and receipts at 394.",
+  "generator": "scripts/gen-mmr-profile-01-vectors.py",
+  "conventions": {
+    "hex": "unprefixed lowercase",
+    "leaf": "sha256(0x00 || BE8(mmr_index + 1) || sha256(ts-leaf-data) || entry-digest) (draft -01 section 4.3)",
+    "ts_leaf_data": "0x01 || idtimestamp (8 bytes, big-endian) for every Forestrie leaf (D1)",
+    "entry_digest": "a statement's: sha256(0xd2 0x84 || protected || 0xa0 || payload || signature), each element as submitted, head included (D2); a grant's: its inner hash (D3)",
+    "receipt": "tag 18 [bstr(protected), {396: {-1: [bstr .cbor [index, path, ? ts-leaf-data]]}}, nil, bstr(signature)], protected {1: -7, 4: kid, 395: 3}, signed over the peak as the detached payload (D9, D10)",
+    "es256": "ECDSA P-256 over sha256(Sig_structure), r || s, low s, RFC 6979 so the bytes reproduce",
+    "verdict": "accept, or reject with a stable reason string that each language maps to its own error"
+  },
+  "keys": {
+    "sealer": {
+      "label": "protocol vectors mmr-profile-01: sealer",
+      "private_hex": "2f5fc21a1b35e48d27d03d0356afc4356a84028dfbc08bcedd6a331e53a0d068",
+      "public_x_hex": "a147e9a95d20e8bb3575152c1a13ab47d40cebe95a8fadd2eec2b6bbebfeeb7b",
+      "public_y_hex": "e3e578c64b0f1561942ace12701d3a184eca902553b09353b138025a151d4401",
+      "kid_hex": "5b342dbc6841236c8ba13135db640c59"
+    },
+    "statement_signer": {
+      "label": "protocol vectors mmr-profile-01: statement signer",
+      "private_hex": "1b4ca1650900d2130366e96de2445dcb32741e098f59377998902194a446da5d",
+      "public_x_hex": "9d5babacaf77483a6d692dd17c9c46318e52df35aafc24da88ebed1dd36e4465",
+      "public_y_hex": "81cf809bb5e27e65bc25bb35ec2db1c945e082cdd152a74d9d875690ee308bfa",
+      "kid_hex": "2e84ff5d1dacc5b30127287b10d7733f"
+    },
+    "grant_owner": {
+      "label": "protocol vectors mmr-profile-01: grant owner",
+      "private_hex": "850d3a8d8a3bd011ac4f74a3d89e0d830286079f396478c8e6e301efa2dc08ca",
+      "public_x_hex": "9105e0bc745f6d29d569c65af01f8c1239b5efc18724fc584c2cf7e8e28f3ce2",
+      "public_y_hex": "e65ba5a5685f76fb66ed5cd0cc93de9119d22f9eab48a7921826f85b8fc6125f",
+      "kid_hex": "1815c6f8776af1438068ba4e20b8a0e2"
+    },
+    "another_service": {
+      "label": "protocol vectors mmr-profile-01: another transparency service",
+      "private_hex": "9655c9c73d77c86c34930d74f31f135fd17b13464b1ec4ddd9651148c225be72",
+      "public_x_hex": "9b19685aa02892a72a46f8e1623dcbc89c6e034f04dd650f84820519ac83385b",
+      "public_y_hex": "c142ea20d49bd42b1ededb3be3e143cfa2afca2ec6f99e8bc24c59e6c44b07cc",
+      "kid_hex": "a339fd2f7e73c1acad4b63bcbbbe2574"
+    }
+  },
+  "leaf_values": [
+    {
+      "name": "appendix-a/empty/at-0",
+      "source": "draft -01 Appendix A",
+      "mmr_index": 0,
+      "ts_leaf_data_hex": "",
+      "entry_bytes_utf8": "content-1",
+      "entry_digest_hex": "1ef0ae7bbe4ce6c99ab744fe8c27582178d69c660538ef6a4b201cf5a944e17a",
+      "leaf_hex": "60221d6ea9c3744053e7d4d82925dfef8c95e2dc23b89a19000b83a020a34823"
+    },
+    {
+      "name": "appendix-a/empty/at-7",
+      "source": "draft -01 Appendix A",
+      "mmr_index": 7,
+      "ts_leaf_data_hex": "",
+      "entry_bytes_utf8": "content-1",
+      "entry_digest_hex": "1ef0ae7bbe4ce6c99ab744fe8c27582178d69c660538ef6a4b201cf5a944e17a",
+      "leaf_hex": "3c3d7e81366a85002245413041b304e7fa4e9f4b2b1909bed538b85484848293"
+    },
+    {
+      "name": "appendix-a/0x01-0102030405060708/at-0",
+      "source": "draft -01 Appendix A",
+      "mmr_index": 0,
+      "ts_leaf_data_hex": "010102030405060708",
+      "entry_bytes_utf8": "content-1",
+      "entry_digest_hex": "1ef0ae7bbe4ce6c99ab744fe8c27582178d69c660538ef6a4b201cf5a944e17a",
+      "leaf_hex": "a6e76b79ceb889049edbc78abd0b144c9b414759e7d36a6fca6bce9a0a6d7176"
+    },
+    {
+      "name": "appendix-a/0x01-0102030405060708/at-7",
+      "source": "draft -01 Appendix A",
+      "mmr_index": 7,
+      "ts_leaf_data_hex": "010102030405060708",
+      "entry_bytes_utf8": "content-1",
+      "entry_digest_hex": "1ef0ae7bbe4ce6c99ab744fe8c27582178d69c660538ef6a4b201cf5a944e17a",
+      "leaf_hex": "ce6e7a53b94b5a566fc8c006a352b8a3afa69b97d56fd25f4486bd99de18714b"
+    },
+    {
+      "name": "forestrie/at-0",
+      "source": "ADR-0072 D1",
+      "mmr_index": 0,
+      "ts_leaf_data_hex": "01019ad40000000001",
+      "entry_bytes_utf8": "content-1",
+      "entry_digest_hex": "1ef0ae7bbe4ce6c99ab744fe8c27582178d69c660538ef6a4b201cf5a944e17a",
+      "leaf_hex": "e69f64ff3b231c53225bace7a26747c6563555b26f5da6902a27442393806f66"
+    },
+    {
+      "name": "forestrie/at-1",
+      "source": "ADR-0072 D1",
+      "mmr_index": 1,
+      "ts_leaf_data_hex": "01019ad40000000001",
+      "entry_bytes_utf8": "content-1",
+      "entry_digest_hex": "1ef0ae7bbe4ce6c99ab744fe8c27582178d69c660538ef6a4b201cf5a944e17a",
+      "leaf_hex": "def755399ff3db5dbddfdd3a910abbce7d86732e2dca47924068db63b9e2db13"
+    },
+    {
+      "name": "forestrie/at-7",
+      "source": "ADR-0072 D1",
+      "mmr_index": 7,
+      "ts_leaf_data_hex": "01019ad40000000001",
+      "entry_bytes_utf8": "content-1",
+      "entry_digest_hex": "1ef0ae7bbe4ce6c99ab744fe8c27582178d69c660538ef6a4b201cf5a944e17a",
+      "leaf_hex": "10778e65951ccaccaebfbe009158a0b46550fc790191f14ffefb34d2427c9670"
+    },
+    {
+      "name": "forestrie/at-38",
+      "source": "ADR-0072 D1",
+      "mmr_index": 38,
+      "ts_leaf_data_hex": "01019ad40000000001",
+      "entry_bytes_utf8": "content-1",
+      "entry_digest_hex": "1ef0ae7bbe4ce6c99ab744fe8c27582178d69c660538ef6a4b201cf5a944e17a",
+      "leaf_hex": "3214a96bfcee1930683f2b878c91f649c19b90c3b42fc59c3706cbb92d2b1af6"
+    },
+    {
+      "name": "forestrie/at-4294967295",
+      "source": "ADR-0072 D1",
+      "mmr_index": 4294967295,
+      "ts_leaf_data_hex": "01019ad40000000001",
+      "entry_bytes_utf8": "content-1",
+      "entry_digest_hex": "1ef0ae7bbe4ce6c99ab744fe8c27582178d69c660538ef6a4b201cf5a944e17a",
+      "leaf_hex": "1f8f789978cd064fadd50c4ea8b0105578e07568036a9259cfb1aeeb5c13b8ec"
+    }
+  ],
+  "ts_leaf_data": [
+    {
+      "name": "accept/version-1",
+      "ts_leaf_data_hex": "010102030405060708",
+      "expect": {
+        "result": "accept",
+        "idtimestamp_hex": "0102030405060708"
+      },
+      "note": "0x01 then the 8-byte idtimestamp, big-endian"
+    },
+    {
+      "name": "reject/empty",
+      "ts_leaf_data_hex": "",
+      "expect": {
+        "result": "reject",
+        "reason": "ts_leaf_data_unsupported"
+      },
+      "note": "a proof without ts-leaf-data; a generic -01 verifier reads it as empty"
+    },
+    {
+      "name": "reject/version-2",
+      "ts_leaf_data_hex": "020102030405060708",
+      "expect": {
+        "result": "reject",
+        "reason": "ts_leaf_data_unsupported"
+      },
+      "note": "a later version byte is a new massif format"
+    },
+    {
+      "name": "reject/8-bytes",
+      "ts_leaf_data_hex": "0101020304050607",
+      "expect": {
+        "result": "reject",
+        "reason": "ts_leaf_data_unsupported"
+      },
+      "note": "one byte short"
+    },
+    {
+      "name": "reject/10-bytes",
+      "ts_leaf_data_hex": "01010203040506070800",
+      "expect": {
+        "result": "reject",
+        "reason": "ts_leaf_data_unsupported"
+      },
+      "note": "one byte long; nothing else belongs in version 1"
+    }
+  ],
+  "statements": [
+    {
+      "name": "accept/untagged",
+      "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "accept",
+        "entry_digest_hex": "06898578f608b42579538d4d1120d6b2b2b0d94cfd474e8a133f90d7b209c06b"
+      },
+      "note": "the statement as most clients submit it"
+    },
+    {
+      "name": "accept/tagged",
+      "statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "accept",
+        "entry_digest_hex": "06898578f608b42579538d4d1120d6b2b2b0d94cfd474e8a133f90d7b209c06b"
+      },
+      "note": "the same statement with tag 18: one statement, one entry-digest"
+    },
+    {
+      "name": "accept/unprotected-label",
+      "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa13a0001116f41014b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "accept",
+        "entry_digest_hex": "06898578f608b42579538d4d1120d6b2b2b0d94cfd474e8a133f90d7b209c06b"
+      },
+      "note": "the same statement with a label in its unprotected header, which is not committed (D4)"
+    },
+    {
+      "name": "accept/unprotected-label-deeply-nested",
+      "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa13a0001116f8181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181004b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "accept",
+        "entry_digest_hex": "06898578f608b42579538d4d1120d6b2b2b0d94cfd474e8a133f90d7b209c06b"
+      },
+      "note": "a label in the unprotected header whose value is 2000 arrays nested in one another: the header is not committed (D4), so however it is nested it changes nothing, and a verifier must not fail on it"
+    },
+    {
+      "name": "accept/nil-payload",
+      "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa0f658407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "accept",
+        "entry_digest_hex": "9014f57c18497a31aa93fd20d32fb7ff608aadf83cf9cfb3d2b4b6b36c78dc1c"
+      },
+      "note": "a detached payload: the data-hash input carries f6"
+    },
+    {
+      "name": "accept/empty-payload",
+      "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa040584059456040ea38bcc3f49fa883b0222bd0fec42e0ca4e57d18626adc17c02553ba40cd9f2b8665cf5bfc7aea1ae6a1de4d833e651ac85eaacb9d6a5f9377601679",
+      "expect": {
+        "result": "accept",
+        "entry_digest_hex": "b7621a538623eb187261a5b815991187eebe8c75c24b2fcfeaff9eee998c41dd"
+      },
+      "note": "an empty attached payload: the input carries 40, so its digest differs from the nil payload's"
+    },
+    {
+      "name": "accept/protected-header-not-deterministic",
+      "statement_hex": "8455a204502e84ff5d1dacc5b30127287b10d7733f0126a04b6c6f6720656e74727920315840d911e8178ce36ad104445fc2c9eb03a3ef5a86a978513d979091631db42587191c02de2cc0d0577cd73c208ce71406f5e7ad24d009ea51f7ec60cb921aa975e3",
+      "expect": {
+        "result": "accept",
+        "entry_digest_hex": "0b45db0b9025c7b2f9390c9c5f71e163a364c3d6dfe8f13169b93a6f46cf7df4"
+      },
+      "note": "{4: kid, 1: -7}: admission does not require key order inside a submitted protected header; it is hashed as submitted"
+    },
+    {
+      "name": "reject/array-head-not-shortest",
+      "statement_hex": "980455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_not_shortest_form"
+      },
+      "note": "the outer array head as 98 04"
+    },
+    {
+      "name": "reject/tag-head-not-shortest",
+      "statement_hex": "d8128455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_not_shortest_form"
+      },
+      "note": "tag 18 as d8 12"
+    },
+    {
+      "name": "reject/protected-head-not-shortest",
+      "statement_hex": "845815a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_not_shortest_form"
+      },
+      "note": "the protected byte string's length as a 1-byte argument"
+    },
+    {
+      "name": "reject/indefinite-array",
+      "statement_hex": "9f55a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155ff",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_not_shortest_form"
+      },
+      "note": "the outer array indefinite-length"
+    },
+    {
+      "name": "reject/indefinite-payload",
+      "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa05f456c6f672065466e7472792031ff58407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_not_shortest_form"
+      },
+      "note": "the payload an indefinite-length byte string of two chunks"
+    },
+    {
+      "name": "reject/three-elements",
+      "statement_hex": "8355a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e7472792031",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_malformed"
+      },
+      "note": "no signature"
+    },
+    {
+      "name": "reject/five-elements",
+      "statement_hex": "8555a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af15540",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_malformed"
+      },
+      "note": "a fifth element"
+    },
+    {
+      "name": "reject/protected-not-a-byte-string",
+      "statement_hex": "84a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_malformed"
+      },
+      "note": "the protected header as a bare map"
+    },
+    {
+      "name": "reject/unprotected-not-a-map",
+      "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733f804b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_malformed"
+      },
+      "note": "the unprotected header as an array"
+    },
+    {
+      "name": "reject/payload-not-a-byte-string",
+      "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa00058407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_malformed"
+      },
+      "note": "the payload as an integer"
+    },
+    {
+      "name": "reject/tag-98",
+      "statement_hex": "d8628455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_malformed"
+      },
+      "note": "a COSE_Sign tag, not tag 18"
+    },
+    {
+      "name": "reject/trailing-byte",
+      "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af15500",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_malformed"
+      },
+      "note": "one byte after the statement"
+    },
+    {
+      "name": "reject/truncated",
+      "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af1",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_malformed"
+      },
+      "note": "the last byte of the signature missing"
+    },
+    {
+      "name": "reject/protected-not-well-formed",
+      "statement_hex": "8444a2012604a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "a map of two pairs whose second value is missing"
+    },
+    {
+      "name": "reject/protected-nested-odd-indefinite-map",
+      "statement_hex": "84581da3012604502e84ff5d1dacc5b30127287b10d7733f3a0001116fbf01ffa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "a value of an unread label that is an indefinite-length map holding a key and no value: not well-formed"
+    },
+    {
+      "name": "reject/protected-nested-simple-below-32",
+      "statement_hex": "84581ca3012604502e84ff5d1dacc5b30127287b10d7733f3a0001116ff810a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "a value of an unread label that is the two-byte simple value 16: not well-formed (RFC 8949 section 3.3)"
+    },
+    {
+      "name": "reject/protected-not-a-map",
+      "statement_hex": "84428101a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "the protected header is an array"
+    },
+    {
+      "name": "reject/protected-duplicate-label",
+      "statement_hex": "8457a3012604502e84ff5d1dacc5b30127287b10d7733f0126a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "label 1 twice"
+    },
+    {
+      "name": "reject/protected-duplicate-label-long-head",
+      "statement_hex": "84581ca3012604502e84ff5d1dacc5b30127287b10d7733f18013a00010107a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "{01: -7, 04: kid, 18 01: -65800}: label 1 twice, the second time with a one-byte argument. Labels compare by value, and head lengths are the signer's, so this is a duplicate; a check that compares raw key bytes misses it and leaves alg ambiguous between -7 and -65800"
+    },
+    {
+      "name": "reject/protected-trailing-bytes",
+      "statement_hex": "8456a2012604502e84ff5d1dacc5b30127287b10d7733f00a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "a byte after the protected map, inside its byte string"
+    },
+    {
+      "name": "reject/protected-invalid-utf8",
+      "statement_hex": "84581da3012604502e84ff5d1dacc5b30127287b10d7733f3a0001116f62fffea04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "a value of an unread label that is a text string not valid UTF-8: a protected header is valid CBOR"
+    },
+    {
+      "name": "accept/protected-nesting-16",
+      "statement_hex": "84582ba3012604502e84ff5d1dacc5b30127287b10d7733f3a0001116f8181818181818181818181818181818100a04b6c6f6720656e74727920315840ffd8e67b267887cc4f5ec531994b695c58dc36474d1ae659ac136926417bc1f2275e3b06757b46da708e145242749adc8a4bd6a65d62ccbc42df16cc32893f54",
+      "expect": {
+        "result": "accept",
+        "entry_digest_hex": "42e66adc2f07f9c291333a862f8fa309f6e999119761d16f7e491a2f78171ab9"
+      },
+      "note": "a value of an unread label that is 16 arrays nested in one another, the integer 0 innermost: the label's value is depth 0, so the 0 is at depth 16, the limit, as KAT-39's skip/depth-16-arrays counts it"
+    },
+    {
+      "name": "reject/protected-nesting-17",
+      "statement_hex": "84582ca3012604502e84ff5d1dacc5b30127287b10d7733f3a0001116f818181818181818181818181818181818100a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "the same with 17 arrays, the 0 at depth 17, one past the limit"
+    },
+    {
+      "name": "accept/protected-nesting-16-mixed",
+      "statement_hex": "845830a3012604502e84ff5d1dacc5b30127287b10d7733f3a0001116f81a100c181a100c181a100c181a100c181a100c18100a04b6c6f6720656e74727920315840c865a32ebab2de14ea8304f09fc20a1b37e01c4ac5298fc5ea0d6212b81d3ec55a6ad06c60dd8a947f6d962111bad6b7d18977d183fa05629763a6f3b2e636c2",
+      "expect": {
+        "result": "accept",
+        "entry_digest_hex": "40233307113b5247a2e0e7e06ae5e5e96e6c110229dd9ef2443e8da47a7815b9"
+      },
+      "note": "a value of an unread label that is 16 arrays, maps and tags in turn, nested in one another, the 0 at depth 16: a map or a tag counts as a level as an array does"
+    },
+    {
+      "name": "reject/protected-nesting-17-mixed",
+      "statement_hex": "845832a3012604502e84ff5d1dacc5b30127287b10d7733f3a0001116f81a100c181a100c181a100c181a100c181a100c181a10000a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "the same with 17 levels, the 0 at depth 17"
+    },
+    {
+      "name": "accept/protected-text-label",
+      "statement_hex": "845818a3012604502e84ff5d1dacc5b30127287b10d7733f617801a04b6c6f6720656e74727920315840fda29626271802163dc99cd9f23ea7af543bc2b385824efb81d2e39d0a75d7367b3f9030b5fac71b68521bb131fd0d6ed1d43b62e86dea7637d5659bff31db66",
+      "expect": {
+        "result": "accept",
+        "entry_digest_hex": "1e601357968f99229ac0ad1cc4edb06f24babd66e61e0268b2ec422b8c9c3569"
+      },
+      "note": "a label that is the text string \"x\", with the integer 1 as its value: labels are integers or text strings, so a valid text label is admitted"
+    },
+    {
+      "name": "accept/protected-chunked-text-label",
+      "statement_hex": "84581da3012604502e84ff5d1dacc5b30127287b10d7733f7f62c3a96161ff01a04b6c6f6720656e7472792031584084e0df6cb643dcb8375ef1af3f9af5807956db9e201c214c76c9c91814fa364b75d0a5fe84283758f3d64651abb39065e8ee3a04cb2c6edcc0d8e4e14d7c9529",
+      "expect": {
+        "result": "accept",
+        "entry_digest_hex": "908146640443e3c738b31a77e36db0de1776b112277296aabce55f3391793584"
+      },
+      "note": "a label that is an indefinite-length text string of two chunks, c3 a9 and a, each valid UTF-8 on its own: admitted, so refusing every text label or every chunked string fails here"
+    },
+    {
+      "name": "reject/protected-text-label-invalid-utf8",
+      "statement_hex": "845819a3012604502e84ff5d1dacc5b30127287b10d7733f62fffe01a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "a label that is a text string not valid UTF-8: the check holds for a label, not only for a value"
+    },
+    {
+      "name": "reject/protected-simple-label",
+      "statement_hex": "8457a3012604502e84ff5d1dacc5b30127287b10d7733ff501a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "the label true (f5): labels are integers or text strings, so a simple value is refused as a label, not as a duplicate of another simple value"
+    },
+    {
+      "name": "reject/protected-float-label",
+      "statement_hex": "845819a3012604502e84ff5d1dacc5b30127287b10d7733ff93e0001a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "the label 1.5 (f9 3e00): a float is not a label"
+    },
+    {
+      "name": "reject/protected-bstr-label",
+      "statement_hex": "845818a3012604502e84ff5d1dacc5b30127287b10d7733f410001a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "the label h'00', a byte string: labels are integers or text strings, so a byte string is not a label"
+    },
+    {
+      "name": "reject/protected-tag-label",
+      "statement_hex": "845818a3012604502e84ff5d1dacc5b30127287b10d7733fc10501a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "the label 1(5), the integer 5 under tag 1: a tagged item is not a label, and the tag is not stripped"
+    },
+    {
+      "name": "reject/protected-chunked-text-split-code-point",
+      "statement_hex": "84581ca3012604502e84ff5d1dacc5b30127287b10d7733f7f61c361a9ff01a04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+      "expect": {
+        "result": "reject",
+        "reason": "protected_header_invalid"
+      },
+      "note": "a label that is an indefinite-length text string of two chunks, c3 and a9, which join to a valid code point (U+00E9) that neither chunk holds: each chunk is a text string and is checked on its own"
+    },
+    {
+      "name": "reject/webauthn-alg",
+      "statement_hex": "845819a2013a0001010704502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920315840dc3c71ae55c9c07507472a635475d0f049edd29421ecfa7ffb3d3c989978c6c31a2ea6b923b5b7cefbe421df24c3ec4a44a4ec65fdcecb87e9d932e71e1955ab",
+      "expect": {
+        "result": "reject",
+        "reason": "webauthn_entry_unsupported"
+      },
+      "note": "an entry whose own alg is -65800: its signer could not be verified from committed bytes (D4)"
+    }
+  ],
+  "log": {
+    "note": "seven leaves: a grant, then six statements signed by statement_signer; MMR(11), peaks 6, 9 and 10, the last a leaf",
+    "entries": [
+      {
+        "leaf_ordinal": 0,
+        "mmr_index": 0,
+        "kind": "grant",
+        "grant": {
+          "log_id_hex": "000102030405060708090a0b0c0d0e0f",
+          "grant_flags_hex": "0000000000000001",
+          "max_height": 1000,
+          "min_growth": 1,
+          "owner_log_id_hex": "101112131415161718191a1b1c1d1e1f",
+          "grant_data_hex": "abcd"
+        },
+        "idtimestamp_hex": "019ad40000000000",
+        "ts_leaf_data_hex": "01019ad40000000000",
+        "entry_digest_hex": "37ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553",
+        "leaf_hex": "009aa76cf4e815150616d94475bc7462ec0732863c27c49f2b0fcbddfee6e2c5"
+      },
+      {
+        "leaf_ordinal": 1,
+        "mmr_index": 1,
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203158407fad6298dbef73f925555c71bae3b81d8f507b3e5814508538b150426ba6b3c1361cc339f9501dd9758a315ab5ed500b31cceb7a0ff4d717952fd3e60d2af155",
+        "idtimestamp_hex": "019ad40000000001",
+        "ts_leaf_data_hex": "01019ad40000000001",
+        "entry_digest_hex": "06898578f608b42579538d4d1120d6b2b2b0d94cfd474e8a133f90d7b209c06b",
+        "leaf_hex": "877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f7"
+      },
+      {
+        "leaf_ordinal": 2,
+        "mmr_index": 3,
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "idtimestamp_hex": "019ad40000000002",
+        "ts_leaf_data_hex": "01019ad40000000002",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502",
+        "leaf_hex": "2f88f530cd2c0b8a75905c787377cb4771b0a3710166381e2a4a1eba0b016b6c"
+      },
+      {
+        "leaf_ordinal": 3,
+        "mmr_index": 4,
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920335840146cb6b5bff676a7fe5f7ac23e3c5d410f11d3b5f053f83f5ca7b7e297bfe43236412ecadb2031248ee96cf4a220145bb515082cebcce99bcba29cdd75eedd61",
+        "idtimestamp_hex": "019ad40000000003",
+        "ts_leaf_data_hex": "01019ad40000000003",
+        "entry_digest_hex": "2143e5caa710a725bbad0931a895eab3f9f06aa67737f48ac0909ae3f8589ff4",
+        "leaf_hex": "892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d"
+      },
+      {
+        "leaf_ordinal": 4,
+        "mmr_index": 7,
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920345840639925e4bf25b933e8a1ed99e9f0afc8ec633093ddeff280e2e586349645ddf57067c30a7f74f12c9cb94f2d7b865bdb0c90a6bcf5520baa47399744652e24f1",
+        "idtimestamp_hex": "019ad40000000004",
+        "ts_leaf_data_hex": "01019ad40000000004",
+        "entry_digest_hex": "86b56f07cea124d108b6f94dfa5e5fe58ed513b43e65e295f15c725d2b683802",
+        "leaf_hex": "e59ad54f292ba767961127b764dbfad8b6818ee8a6690a7b805b0fc1923c848f"
+      },
+      {
+        "leaf_ordinal": 5,
+        "mmr_index": 8,
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e747279203558408303d4540dd07383ad2d276f2e0dd8e3b2996fea5d92301d2c2722451c99be2b29a79f34978505a0f6adef6b4d71001537a32c2b212007b752ccb6d16cc65e5f",
+        "idtimestamp_hex": "019ad40000000005",
+        "ts_leaf_data_hex": "01019ad40000000005",
+        "entry_digest_hex": "84a0eaa23b29f9537facd4901a9378a51ebd64a44a29a084ad6659df76c6bde0",
+        "leaf_hex": "dfffe371ff63067d6f382adb61b7edf7a2c1d38e77701ff48d99c5a1bad54281"
+      },
+      {
+        "leaf_ordinal": 6,
+        "mmr_index": 10,
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920365840ae25cc84d9bafed1322ed682e74dda9afc931b8a4211e6c6784abbc1ffda72af4844094bc642f41a801302bd40d3a951e964f9a470140d21cc55899fa94c7538",
+        "idtimestamp_hex": "019ad40000000006",
+        "ts_leaf_data_hex": "01019ad40000000006",
+        "entry_digest_hex": "6f542607933c82fa7a99af634060b7337bda0a93eeaab8988204872f46486bea",
+        "leaf_hex": "ca73374e3d4070474e0944761eb814bd794d7711239f70b84558ee96be2fcd0d"
+      }
+    ],
+    "size": 11,
+    "nodes_hex": [
+      "009aa76cf4e815150616d94475bc7462ec0732863c27c49f2b0fcbddfee6e2c5",
+      "877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f7",
+      "4a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff041",
+      "2f88f530cd2c0b8a75905c787377cb4771b0a3710166381e2a4a1eba0b016b6c",
+      "892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d",
+      "846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d224810",
+      "00a48a92a08e317db832baed893d308fa43313cef6c312929fc0a40609f0dca4",
+      "e59ad54f292ba767961127b764dbfad8b6818ee8a6690a7b805b0fc1923c848f",
+      "dfffe371ff63067d6f382adb61b7edf7a2c1d38e77701ff48d99c5a1bad54281",
+      "8ca976bdb23b2c22bed096fb6d7db15d40c49550c5a2f35abe6f88aa9909b245",
+      "ca73374e3d4070474e0944761eb814bd794d7711239f70b84558ee96be2fcd0d"
+    ],
+    "accumulator": {
+      "peak_indices": [
+        6,
+        9,
+        10
+      ],
+      "peaks_hex": [
+        "00a48a92a08e317db832baed893d308fa43313cef6c312929fc0a40609f0dca4",
+        "8ca976bdb23b2c22bed096fb6d7db15d40c49550c5a2f35abe6f88aa9909b245",
+        "ca73374e3d4070474e0944761eb814bd794d7711239f70b84558ee96be2fcd0d"
+      ]
+    }
+  },
+  "checkpoint": {
+    "note": "the receipt of consistency from the empty tree to size 11, carrying the peak receipts at -65931 in accumulator order",
+    "receipt_hex": "d2844da3012619018b033a0001018c0ba219018ca12181586b84000b8083582000a48a92a08e317db832baed893d308fa43313cef6c312929fc0a40609f0dca458208ca976bdb23b2c22bed096fb6d7db15d40c49550c5a2f35abe6f88aa9909b2455820ca73374e3d4070474e0944761eb814bd794d7711239f70b84558ee96be2fcd0d3a0001018a83586bd2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208143820680f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261586bd2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208143820980f658409e65d1ad7d3a41cc4d0c4b98c28be23f3cea5c833065ced33e31750b0561742806d03073d57f82eb1487124012e6d5003d7955c5f3bc47807423ab1095baf6405875d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca120814d830a804901019ad40000000006f6584009aa866f57497995a8963be205f4b29df83ee8eb74d7c7e73dd73e35f3c23aa655d9f919062f5fa5b3f8d04bfaa87c8cbf219fb407a378bf9dedd34c693fc66bf65840b5267468a59b29e86fa8afd7adab9d644a3860c1289b20caa8d318e85ed7349120abfe4fbf7f15ff0d0c16e6af0d171c9e95b88c62dafb3362d84cb862dce93e"
+  },
+  "peak_receipts": [
+    {
+      "name": "peak/6",
+      "peak_index": 6,
+      "peak_hex": "00a48a92a08e317db832baed893d308fa43313cef6c312929fc0a40609f0dca4",
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208143820680f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261"
+    },
+    {
+      "name": "peak/9",
+      "peak_index": 9,
+      "peak_hex": "8ca976bdb23b2c22bed096fb6d7db15d40c49550c5a2f35abe6f88aa9909b245",
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208143820980f658409e65d1ad7d3a41cc4d0c4b98c28be23f3cea5c833065ced33e31750b0561742806d03073d57f82eb1487124012e6d5003d7955c5f3bc47807423ab1095baf640"
+    },
+    {
+      "name": "peak/10",
+      "peak_index": 10,
+      "peak_hex": "ca73374e3d4070474e0944761eb814bd794d7711239f70b84558ee96be2fcd0d",
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca120814d830a804901019ad40000000006f6584009aa866f57497995a8963be205f4b29df83ee8eb74d7c7e73dd73e35f3c23aa655d9f919062f5fa5b3f8d04bfaa87c8cbf219fb407a378bf9dedd34c693fc66b"
+    }
+  ],
+  "inclusion_receipts": [
+    {
+      "name": "accept/grant-at-0",
+      "entry": {
+        "kind": "grant",
+        "grant": {
+          "log_id_hex": "000102030405060708090a0b0c0d0e0f",
+          "grant_flags_hex": "0000000000000001",
+          "max_height": 1000,
+          "min_growth": 1,
+          "owner_log_id_hex": "101112131415161718191a1b1c1d1e1f",
+          "grant_data_hex": "abcd"
+        },
+        "entry_digest_hex": "37ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "accept",
+        "peak_hex": "00a48a92a08e317db832baed893d308fa43313cef6c312929fc0a40609f0dca4"
+      },
+      "note": "a grant's leaf (D3) under peak 6"
+    },
+    {
+      "name": "accept/statement-at-3",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "accept",
+        "peak_hex": "00a48a92a08e317db832baed893d308fa43313cef6c312929fc0a40609f0dca4"
+      },
+      "note": "path [4, 2] to peak 6"
+    },
+    {
+      "name": "accept/statement-at-3-entry-tagged",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "accept",
+        "peak_hex": "00a48a92a08e317db832baed893d308fa43313cef6c312929fc0a40609f0dca4"
+      },
+      "note": "the entry supplied with tag 18: the same entry-digest (D2)"
+    },
+    {
+      "name": "accept/statement-at-3-entry-with-unprotected-label",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa13a0001116f41014b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "accept",
+        "peak_hex": "00a48a92a08e317db832baed893d308fa43313cef6c312929fc0a40609f0dca4"
+      },
+      "note": "the entry supplied with an unprotected label: not committed (D4)"
+    },
+    {
+      "name": "accept/statement-at-7",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920345840639925e4bf25b933e8a1ed99e9f0afc8ec633093ddeff280e2e586349645ddf57067c30a7f74f12c9cb94f2d7b865bdb0c90a6bcf5520baa47399744652e24f1",
+        "entry_digest_hex": "86b56f07cea124d108b6f94dfa5e5fe58ed513b43e65e295f15c725d2b683802"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca12081582f8307815820dfffe371ff63067d6f382adb61b7edf7a2c1d38e77701ff48d99c5a1bad542814901019ad40000000004f658409e65d1ad7d3a41cc4d0c4b98c28be23f3cea5c833065ced33e31750b0561742806d03073d57f82eb1487124012e6d5003d7955c5f3bc47807423ab1095baf640",
+      "expect": {
+        "result": "accept",
+        "peak_hex": "8ca976bdb23b2c22bed096fb6d7db15d40c49550c5a2f35abe6f88aa9909b245"
+      },
+      "note": "path [8] to peak 9"
+    },
+    {
+      "name": "accept/statement-at-10-peak-receipt",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920365840ae25cc84d9bafed1322ed682e74dda9afc931b8a4211e6c6784abbc1ffda72af4844094bc642f41a801302bd40d3a951e964f9a470140d21cc55899fa94c7538",
+        "entry_digest_hex": "6f542607933c82fa7a99af634060b7337bda0a93eeaab8988204872f46486bea"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca120814d830a804901019ad40000000006f6584009aa866f57497995a8963be205f4b29df83ee8eb74d7c7e73dd73e35f3c23aa655d9f919062f5fa5b3f8d04bfaa87c8cbf219fb407a378bf9dedd34c693fc66b",
+      "expect": {
+        "result": "accept",
+        "peak_hex": "ca73374e3d4070474e0944761eb814bd794d7711239f70b84558ee96be2fcd0d"
+      },
+      "note": "a leaf that is a peak: its peak receipt verifies as it is (D9)",
+      "peak_index": 10
+    },
+    {
+      "name": "accept/path-bound-62",
+      "entry": {
+        "kind": "grant",
+        "grant": {
+          "log_id_hex": "000102030405060708090a0b0c0d0e0f",
+          "grant_flags_hex": "0000000000000001",
+          "max_height": 1000,
+          "min_growth": 1,
+          "owner_log_id_hex": "101112131415161718191a1b1c1d1e1f",
+          "grant_data_hex": "abcd"
+        },
+        "entry_digest_hex": "37ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208159084a8300983e582070f5dd515a7493dd084e27e0b243d4c6dfd458f783831bbc54a3bd954f3c8b505820559fa7b453e3533de4f84bfbc1172e67183533458fdecd6bf34cfdbbbeed9134582013fb62b93dead1710642e6769b6068dc64736c3076bf4cbbc3f68c5c50eb1a3058202e5a22557d6de4b1f7f649080b2fe43e9a5958418c02856ea5aabdd79f81893f58201417e14afaca90f72a133a83f60daa9e68cbb9cb4ff3b556d4b31d3b76b6f6bd58205d9b9af6f877736cb4ffcc6415e8e978e0099626ee9059573ca47d5b8d3816355820e47d49c3f7ab50ffcf047ac7bb0eb1c4191b9a41bf498f9661f41c071849971c5820ac24662d9da0c1ecca582e620abd2d8e87257721eb1d6b43b1c7aafb2a2cc0ed5820628ebe1c92ee848a1271e83b2ddef509e10951cf2c3f2a5dfbce6e50f2b16f3858202d5724ae85f0e8aed6dda20c00299643d5bd96b601ce3d524bb8335dd8af216d5820e7a150530e14cac61c941fc236d2835fab301d8db7f2212ec8ad74819989bf61582086fc4f0c8f3c823d898a05bcfb4499156cc591c951ff99f7777d1a38083296a05820b4525472164906afb2f98d1dcc03b9da78cd9d896c9c341231106a73c8dc8db45820ef46c33451d2cd3d2b03a77d78a6ba676071476cb22133b35b15df96bea790dd58205ebafe3385a254654b5291020f169a1a1e21a466f99ea57afb1f51241d2bc4e75820f509b3a2498819ffa020d4d881cc820c5279251999c6599ba5a4545aa3e26ca358205b5e53203ec4d319a3bd59257c4fe1892e2a9c7047792def9dda7f4e64fd354b5820f4ce61a2c9a058fba7d74727731bb0f91aeeaef636d1618fc7acc546f3ee9cf65820543d01dcb64af7038c82f7e4890e16a867738a251d8e67d3926b23d51f3fa2a3582005f505a116e75c253fc3bcf859b737ae3b45c39056a19cb6a968178b07d2be6c5820182087a408f48bb3ca5acd0644c21f9d5364ae087f411e755ffe93bc3b61740b5820daf56885294080e69e05de9be5c9df420f0d3c074cbe01c52444ab63ec40b02e58202193ad3a184f72123726162bb7d594f79addc11825c55bf65b81607f1f0b58945820158b7819c08e5293aa44a91087bf100c70988724aff1b5af691cde5649a0d825582057abaa137c60aa33af388e6bc11db62be2dee91ffdf752c0cefbb01a925672f25820c645555d5e651ff0203acb7e02fc10c61d1a3177dae4117eacb5a1cce2b028575820cda8366361e2a6186796c37f3be9bd58b8f7c693cd265e0fc76a20557e07d663582050333e44733ca3204cb04fdf7c22599302fd449eed53b261f4e3b0e38ed9ce455820c9025702e6fe5632e9cd22df5f380d1857e1d2dcfbf0fb11838f075f7d8eac5b5820447b9186fb436646ed6c40614a27c1766939619ca1986f043519af68deaa9dee5820c4b3a56bbb923bb35bc0261571bcfcb1f1b9bb278bd852920e3375229933938458202101b1212a9b54b102be59a2917b94413dca4e28e6d9b9d5d2343c8a285fb31b5820f227a1ce7a0dcf34b8afbedd6a24d6258cc36f496fb26863104c200aa58f4ffe5820df36129fe1a404fdbd94cbb0bc34e4bdcaa05e3775c1e481c84d2b030e1318d258203511c3ab05eb5e8355b2297dc3c580c921a2172a3323a2c2aa4b0936602ab3085820d4c1fe4507efd41fa0e53b017c5ede2c15fd8122e54852f07679a52a57b9f3f95820f3719d51225c5abaad8c3ad39da41121ba68e004967d5ce85de3f2d7d6b6852a582035c19e3d9e704161ac7ce5df3f04042de2061236d6e7f7cf21a8609f0d2028645820d28d8ddc288c50c7578f02047e5e8a20893efd236fe846d5289ca782b9a5f81c5820516e1886d330191c7d99e6b8551c36ab7b6ed5d0d014fbf3f66216e1055189ec58208ee6994cbb177c6306ce012d54d01cea8d7817faf6d8aabce1896734e0c5b08a5820fa39aa9c66d71c574ffb695a7ce25fca36fd120dc8b004355e80c8b30ca080eb58200091768045042687decbf409b31eab2e92f4cf26b79df375912927fdfabeb2ea5820a78e877820bc923b648059f8f84501583fd38f70c06d1cbd73dd88400e6d6d8258206f1aab37bff32fb79db782abfa40a5990863f0ae4e7ce235c0415eb0aaf0b1d05820e0fa8022fc4c4b014ca489da3864ee99fac0375f133647730e06a2787e55c12a5820d481a056489b71ae83abcf9d0404fd51026e49232c5ddb3b356ad3309dcac40c58208382408f1ee7c7b5e5fbba351da69e1609016b9f74d376dcd0ac5662db43595858209e734ca6a821140eb3e710ebe510f1b952caf21eb0b26660464a3036e982a4505820967302bf65623c50a33faff82a2a5cf59afdc27b9bd64f4f798974cf1ee959755820668549b96a2ef218f6f0106757bc9603a82b70e556899e3b6c240ff05c22b80b5820d80fa21c798884276ce163c52c561e390dbbb01ab2e6cf8fc737f282a23709585820bbc9fba0985064e99183b45454986c7028970816e6c07a4839e382ca94526cda58201d2709d663bf6cb91b6ff1733871d9ab653cd11e66e1842632c61c51d5ae89305820dcbf65ade34d631119ce4edd2dfc3bcfa390bc6757b43d35717f14f2c52f39345820919aa8cb3999c538adcde9e8a066c87e70bdd8dcd1783c89a38c50e9f84849ea58203e8bb3f2bd599d22e9396435f48030d3e7c734a2b323e91a111216f3fc4755ea582009263d4c544021e5317c7a74612cd8e655583a1b49ec5a56451733c66a472e1758204712e8241f973d21090a37b53a5b70011c074feb9f38130017693d9bcfed42d458200ec07f6df6bd8e0f9cc4d7ca8f534cc3022a4f3f7629072f36025471e10dbcd65820b35e1535fc049e56ae5ea595d97170a6fe38d8cde9437cbafd788418a92f8d315820978fa57eee13fd7d25cd1ba42569ede55fa4635c3c7e54e8476907d5b9fcfb2b4901019ad40000000000f65840311fe4755701b103669d2e61745bff007111620ded15593145961173746ced73709f8b23369dd44353d950b8c6f7635023660dae43115d0d90bd2568a05b3774",
+      "expect": {
+        "result": "accept",
+        "peak_hex": "b563cd29c5b0a1b54a24935aa5fd1747cd73ff45811af154959778cb48591112"
+      },
+      "note": "index_height(0) + 62 = 62, the bound; the peak at height 62 is signed"
+    },
+    {
+      "name": "reject/path-bound-63",
+      "entry": {
+        "kind": "grant",
+        "grant": {
+          "log_id_hex": "000102030405060708090a0b0c0d0e0f",
+          "grant_flags_hex": "0000000000000001",
+          "max_height": 1000,
+          "min_growth": 1,
+          "owner_log_id_hex": "101112131415161718191a1b1c1d1e1f",
+          "grant_data_hex": "abcd"
+        },
+        "entry_digest_hex": "37ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208159086c8300983f582070f5dd515a7493dd084e27e0b243d4c6dfd458f783831bbc54a3bd954f3c8b505820559fa7b453e3533de4f84bfbc1172e67183533458fdecd6bf34cfdbbbeed9134582013fb62b93dead1710642e6769b6068dc64736c3076bf4cbbc3f68c5c50eb1a3058202e5a22557d6de4b1f7f649080b2fe43e9a5958418c02856ea5aabdd79f81893f58201417e14afaca90f72a133a83f60daa9e68cbb9cb4ff3b556d4b31d3b76b6f6bd58205d9b9af6f877736cb4ffcc6415e8e978e0099626ee9059573ca47d5b8d3816355820e47d49c3f7ab50ffcf047ac7bb0eb1c4191b9a41bf498f9661f41c071849971c5820ac24662d9da0c1ecca582e620abd2d8e87257721eb1d6b43b1c7aafb2a2cc0ed5820628ebe1c92ee848a1271e83b2ddef509e10951cf2c3f2a5dfbce6e50f2b16f3858202d5724ae85f0e8aed6dda20c00299643d5bd96b601ce3d524bb8335dd8af216d5820e7a150530e14cac61c941fc236d2835fab301d8db7f2212ec8ad74819989bf61582086fc4f0c8f3c823d898a05bcfb4499156cc591c951ff99f7777d1a38083296a05820b4525472164906afb2f98d1dcc03b9da78cd9d896c9c341231106a73c8dc8db45820ef46c33451d2cd3d2b03a77d78a6ba676071476cb22133b35b15df96bea790dd58205ebafe3385a254654b5291020f169a1a1e21a466f99ea57afb1f51241d2bc4e75820f509b3a2498819ffa020d4d881cc820c5279251999c6599ba5a4545aa3e26ca358205b5e53203ec4d319a3bd59257c4fe1892e2a9c7047792def9dda7f4e64fd354b5820f4ce61a2c9a058fba7d74727731bb0f91aeeaef636d1618fc7acc546f3ee9cf65820543d01dcb64af7038c82f7e4890e16a867738a251d8e67d3926b23d51f3fa2a3582005f505a116e75c253fc3bcf859b737ae3b45c39056a19cb6a968178b07d2be6c5820182087a408f48bb3ca5acd0644c21f9d5364ae087f411e755ffe93bc3b61740b5820daf56885294080e69e05de9be5c9df420f0d3c074cbe01c52444ab63ec40b02e58202193ad3a184f72123726162bb7d594f79addc11825c55bf65b81607f1f0b58945820158b7819c08e5293aa44a91087bf100c70988724aff1b5af691cde5649a0d825582057abaa137c60aa33af388e6bc11db62be2dee91ffdf752c0cefbb01a925672f25820c645555d5e651ff0203acb7e02fc10c61d1a3177dae4117eacb5a1cce2b028575820cda8366361e2a6186796c37f3be9bd58b8f7c693cd265e0fc76a20557e07d663582050333e44733ca3204cb04fdf7c22599302fd449eed53b261f4e3b0e38ed9ce455820c9025702e6fe5632e9cd22df5f380d1857e1d2dcfbf0fb11838f075f7d8eac5b5820447b9186fb436646ed6c40614a27c1766939619ca1986f043519af68deaa9dee5820c4b3a56bbb923bb35bc0261571bcfcb1f1b9bb278bd852920e3375229933938458202101b1212a9b54b102be59a2917b94413dca4e28e6d9b9d5d2343c8a285fb31b5820f227a1ce7a0dcf34b8afbedd6a24d6258cc36f496fb26863104c200aa58f4ffe5820df36129fe1a404fdbd94cbb0bc34e4bdcaa05e3775c1e481c84d2b030e1318d258203511c3ab05eb5e8355b2297dc3c580c921a2172a3323a2c2aa4b0936602ab3085820d4c1fe4507efd41fa0e53b017c5ede2c15fd8122e54852f07679a52a57b9f3f95820f3719d51225c5abaad8c3ad39da41121ba68e004967d5ce85de3f2d7d6b6852a582035c19e3d9e704161ac7ce5df3f04042de2061236d6e7f7cf21a8609f0d2028645820d28d8ddc288c50c7578f02047e5e8a20893efd236fe846d5289ca782b9a5f81c5820516e1886d330191c7d99e6b8551c36ab7b6ed5d0d014fbf3f66216e1055189ec58208ee6994cbb177c6306ce012d54d01cea8d7817faf6d8aabce1896734e0c5b08a5820fa39aa9c66d71c574ffb695a7ce25fca36fd120dc8b004355e80c8b30ca080eb58200091768045042687decbf409b31eab2e92f4cf26b79df375912927fdfabeb2ea5820a78e877820bc923b648059f8f84501583fd38f70c06d1cbd73dd88400e6d6d8258206f1aab37bff32fb79db782abfa40a5990863f0ae4e7ce235c0415eb0aaf0b1d05820e0fa8022fc4c4b014ca489da3864ee99fac0375f133647730e06a2787e55c12a5820d481a056489b71ae83abcf9d0404fd51026e49232c5ddb3b356ad3309dcac40c58208382408f1ee7c7b5e5fbba351da69e1609016b9f74d376dcd0ac5662db43595858209e734ca6a821140eb3e710ebe510f1b952caf21eb0b26660464a3036e982a4505820967302bf65623c50a33faff82a2a5cf59afdc27b9bd64f4f798974cf1ee959755820668549b96a2ef218f6f0106757bc9603a82b70e556899e3b6c240ff05c22b80b5820d80fa21c798884276ce163c52c561e390dbbb01ab2e6cf8fc737f282a23709585820bbc9fba0985064e99183b45454986c7028970816e6c07a4839e382ca94526cda58201d2709d663bf6cb91b6ff1733871d9ab653cd11e66e1842632c61c51d5ae89305820dcbf65ade34d631119ce4edd2dfc3bcfa390bc6757b43d35717f14f2c52f39345820919aa8cb3999c538adcde9e8a066c87e70bdd8dcd1783c89a38c50e9f84849ea58203e8bb3f2bd599d22e9396435f48030d3e7c734a2b323e91a111216f3fc4755ea582009263d4c544021e5317c7a74612cd8e655583a1b49ec5a56451733c66a472e1758204712e8241f973d21090a37b53a5b70011c074feb9f38130017693d9bcfed42d458200ec07f6df6bd8e0f9cc4d7ca8f534cc3022a4f3f7629072f36025471e10dbcd65820b35e1535fc049e56ae5ea595d97170a6fe38d8cde9437cbafd788418a92f8d315820978fa57eee13fd7d25cd1ba42569ede55fa4635c3c7e54e8476907d5b9fcfb2b582078f7524c3a219c45849703eb4f7d2e6666ef568eb90d255225bc4975a6b2472f4901019ad40000000000f65840311fe4755701b103669d2e61745bff007111620ded15593145961173746ced73709f8b23369dd44353d950b8c6f7635023660dae43115d0d90bd2568a05b3774",
+      "expect": {
+        "result": "reject",
+        "reason": "path_too_long"
+      },
+      "note": "index_height(0) + 63 = 63"
+    },
+    {
+      "name": "reject/ts-leaf-data-absent",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158478203825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff041f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "ts_leaf_data_unsupported"
+      },
+      "note": "the proof [3, path] without ts-leaf-data"
+    },
+    {
+      "name": "reject/entry-at-leaf-index-with-empty-ts-leaf-data",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158488303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff04140f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the proof [3, path, h''] for the entry at leaf index 3: a transparency service omits an empty ts-leaf-data so that a proof has one encoding (-01 §5), so h'' is malformed at any index, refused when the proof is decoded, before the D1 read"
+    },
+    {
+      "name": "reject/ts-leaf-data-version-2",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414902019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "ts_leaf_data_unsupported"
+      },
+      "note": "version byte 0x02"
+    },
+    {
+      "name": "reject/ts-leaf-data-8-bytes",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158508303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414801019ad400000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "ts_leaf_data_unsupported"
+      },
+      "note": "one byte short"
+    },
+    {
+      "name": "reject/ts-leaf-data-10-bytes",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158528303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414a01019ad4000000000200f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "ts_leaf_data_unsupported"
+      },
+      "note": "one byte long"
+    },
+    {
+      "name": "reject/ts-leaf-data-tampered",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000003f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "signature_invalid"
+      },
+      "note": "a well-formed ts-leaf-data with another idtimestamp: the leaf, and so the peak, differ"
+    },
+    {
+      "name": "reject/another-entry",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920335840146cb6b5bff676a7fe5f7ac23e3c5d410f11d3b5f053f83f5ca7b7e297bfe43236412ecadb2031248ee96cf4a220145bb515082cebcce99bcba29cdd75eedd61",
+        "entry_digest_hex": "2143e5caa710a725bbad0931a895eab3f9f06aa67737f48ac0909ae3f8589ff4"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "signature_invalid"
+      },
+      "note": "the receipt for index 3 with the entry at index 4"
+    },
+    {
+      "name": "reject/attached-payload",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002582000a48a92a08e317db832baed893d308fa43313cef6c312929fc0a40609f0dca458405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the peak attached as the payload; the payload is always detached (D10.2)"
+    },
+    {
+      "name": "reject/payload-uint-22",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad400000000021658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the unsigned integer 22 (0x16) as the payload, where nil is simple value 22 (0xf6): the payload is always nil (D10.2), and an integer is not nil"
+    },
+    {
+      "name": "reject/two-inclusion-proofs",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208258518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002585183048258202f88f530cd2c0b8a75905c787377cb4771b0a3710166381e2a4a1eba0b016b6c58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000003f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "proofs for indexes 3 and 4 under one peak; a Forestrie receipt carries one (D10.3)"
+    },
+    {
+      "name": "reject/no-inclusion-proofs",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca12080f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "396 -> {-1: []}: a decoder may carry zero or several inclusion proofs, but a Forestrie verifier requires exactly one (D10.3), so none is malformed"
+    },
+    {
+      "name": "reject/no-verifiable-data-proofs",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a0f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "no 396 label in the unprotected header, so no inclusion proof: a Forestrie verifier requires exactly one (D10.3)"
+    },
+    {
+      "name": "reject/map-form-proof",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca12081a2010302825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff041f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the -00 inclusion proof, a {1: index, 2: path} map"
+    },
+    {
+      "name": "reject/unprotected-array-of-tag-396",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b0381d9018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the unprotected header an array holding tag 396 over the proofs map, not the map {396: ...}: a tagged item is not a key and a value (D10.1)"
+    },
+    {
+      "name": "reject/path-empty-map",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920365840ae25cc84d9bafed1322ed682e74dda9afc931b8a4211e6c6784abbc1ffda72af4844094bc642f41a801302bd40d3a951e964f9a470140d21cc55899fa94c7538",
+        "entry_digest_hex": "6f542607933c82fa7a99af634060b7337bda0a93eeaab8988204872f46486bea"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca120814d830aa04901019ad40000000006f6584009aa866f57497995a8963be205f4b29df83ee8eb74d7c7e73dd73e35f3c23aa655d9f919062f5fa5b3f8d04bfaa87c8cbf219fb407a378bf9dedd34c693fc66b",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the peak receipt of the leaf at index 10 with its empty path written as the empty map (0xa0), not the empty array (0x80): the path is an array (D10.3), and a decoder that reads both as an empty list accepts it"
+    },
+    {
+      "name": "reject/interior-peak-receipt-with-ts-leaf-data",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca120814d8306804901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the peak receipt of interior peak 6 with the ts-leaf-data of the leaf at index 3 copied into its proof: ts-leaf-data is present for every Forestrie leaf and absent for an interior node (D10.1), so it is malformed whichever way it is verified",
+      "peak_index": 6
+    },
+    {
+      "name": "reject/interior-peak-receipt-with-empty-ts-leaf-data",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca120814483068040f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the peak receipt of interior peak 6 with a present but zero-length ts-leaf-data (h''): present, whatever its shape, is malformed on an interior node (D10.1); an empty value is not absent",
+      "peak_index": 6
+    },
+    {
+      "name": "reject/leaf-peak-receipt-without-ts-leaf-data",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920365840ae25cc84d9bafed1322ed682e74dda9afc931b8a4211e6c6784abbc1ffda72af4844094bc642f41a801302bd40d3a951e964f9a470140d21cc55899fa94c7538",
+        "entry_digest_hex": "6f542607933c82fa7a99af634060b7337bda0a93eeaab8988204872f46486bea"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208143820a80f6584009aa866f57497995a8963be205f4b29df83ee8eb74d7c7e73dd73e35f3c23aa655d9f919062f5fa5b3f8d04bfaa87c8cbf219fb407a378bf9dedd34c693fc66b",
+      "expect": {
+        "result": "reject",
+        "reason": "ts_leaf_data_unsupported"
+      },
+      "note": "the peak receipt of leaf peak 10 with its ts-leaf-data left out: a peak receipt of a leaf peak is held to the leaf rule, so the absent ts-leaf-data is unsupported (D1), as for any leaf",
+      "peak_index": 10
+    },
+    {
+      "name": "reject/leaf-peak-receipt-with-empty-ts-leaf-data",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920365840ae25cc84d9bafed1322ed682e74dda9afc931b8a4211e6c6784abbc1ffda72af4844094bc642f41a801302bd40d3a951e964f9a470140d21cc55899fa94c7538",
+        "entry_digest_hex": "6f542607933c82fa7a99af634060b7337bda0a93eeaab8988204872f46486bea"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208144830a8040f6584009aa866f57497995a8963be205f4b29df83ee8eb74d7c7e73dd73e35f3c23aa655d9f919062f5fa5b3f8d04bfaa87c8cbf219fb407a378bf9dedd34c693fc66b",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the peak receipt of leaf peak 10 with a present but zero-length ts-leaf-data (h''): an empty ts-leaf-data is never encoded (-01 §5), so it is malformed at any index, before the D1 read",
+      "peak_index": 10
+    },
+    {
+      "name": "reject/leaf-peak-receipt-with-tampered-ts-leaf-data",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920365840ae25cc84d9bafed1322ed682e74dda9afc931b8a4211e6c6784abbc1ffda72af4844094bc642f41a801302bd40d3a951e964f9a470140d21cc55899fa94c7538",
+        "entry_digest_hex": "6f542607933c82fa7a99af634060b7337bda0a93eeaab8988204872f46486bea"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca120814d830a804901019ad400000000fff6584009aa866f57497995a8963be205f4b29df83ee8eb74d7c7e73dd73e35f3c23aa655d9f919062f5fa5b3f8d04bfaa87c8cbf219fb407a378bf9dedd34c693fc66b",
+      "expect": {
+        "result": "reject",
+        "reason": "signature_invalid"
+      },
+      "note": "the peak receipt of leaf peak 10 with the last byte of its ts-leaf-data changed to a well-formed but different idtimestamp: the unsigned ts-leaf-data no longer rebuilds the signed peak from the entry's entry-digest, so a verifier that reads it without binding it to the peak accepts",
+      "peak_index": 10
+    },
+    {
+      "name": "reject/entry-at-interior-index-with-ts-leaf-data",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca12081582f83058158204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the entry at index 3 checked against a proof at interior index 5, its parent, carrying the entry's own ts-leaf-data: ts-leaf-data on an interior-node proof is malformed (D10.1), whatever its shape, before it is read"
+    },
+    {
+      "name": "reject/entry-at-interior-index-with-version-2-ts-leaf-data",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca12081582f83058158204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414902019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the entry at index 3 checked against a proof at interior index 5 carrying a version 0x02 ts-leaf-data, which the leaf rule would refuse as unsupported (D1): the interior-node refusal comes first (D10.1), before the value is read, so a verifier that reads first or refuses only a Forestrie-shaped value fails"
+    },
+    {
+      "name": "reject/entry-at-interior-index-with-empty-ts-leaf-data",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca12081582683058158204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff04140f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "the entry at index 3 checked against a proof at interior index 5 carrying a present but zero-length ts-leaf-data (h''): present is malformed on an interior-node proof (D10.1), empty or not"
+    },
+    {
+      "name": "reject/entry-at-interior-index-without-ts-leaf-data",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca12081582582058158204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff041f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "ts_leaf_data_unsupported"
+      },
+      "note": "the entry at index 3 checked against a proof at interior index 5 with no ts-leaf-data: an entry is a leaf, so its check reads ts-leaf-data and the absent value is unsupported (D1); no separate leaf-index check is needed"
+    },
+    {
+      "name": "reject/short-path-element",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158508303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d581f4a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff04901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "a 31-byte path element"
+    },
+    {
+      "name": "reject/long-path-element",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158528303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58214a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff041004901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "a 33-byte path element: a node is hashed with its sibling unframed, BE8(pos) ‖ left ‖ right, so a 33-byte sibling beside a 31-byte value could re-split an honest parent's preimage; a path element is exactly 32 bytes, so a verifier that refuses only short elements is not enough"
+    },
+    {
+      "name": "reject/empty-path-element",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158308303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d404901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_malformed"
+      },
+      "note": "a 0-byte path element"
+    },
+    {
+      "name": "reject/high-s",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f65e42cb31de37effcb26bcd20885cd0c8c8faa879cf351c9330b943631239ed2f0",
+      "expect": {
+        "result": "reject",
+        "reason": "signature_malleable"
+      },
+      "note": "the receipt for index 3 with its signature's high-s twin (r, n - s): it verifies as ECDSA, and a verifier must refuse it (checkpoint-receipt-format.md: s <= n/2)"
+    },
+    {
+      "name": "reject/vds-2",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d2845819a3012604505b342dbc6841236c8ba13135db640c5919018b02a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f65840a88753ce87858b375b04c7b9e0890d39669d9c53c96b97ac39cf7ffdef9302f42bc463f6257f95b7db68dbdc8278c0dcf18f9d917042d6df079d5a5b596d60fa",
+      "expect": {
+        "result": "reject",
+        "reason": "vds_unsupported"
+      },
+      "note": "signed with vds 2"
+    },
+    {
+      "name": "reject/vds-absent",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d28455a2012604505b342dbc6841236c8ba13135db640c59a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658409c1e087b5f58aa6292110e033df5f2c9713e5fe602be5308eff22e9b1b7a769612a0b2674877b6e92ec1cea3399d93b726c884591d05ce71ec721984bcd09023",
+      "expect": {
+        "result": "reject",
+        "reason": "vds_unsupported"
+      },
+      "note": "signed without vds (D7)"
+    },
+    {
+      "name": "accept/alg-1-byte-arg",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d284581aa301380604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f6584062bae097501a3c8f9333ae852245631aa1ec101097b9632af0a8b4db85a6c9e33036a5ee539910235a304cb4141b369b498882de2a3e1087f3affc69b604e2d5",
+      "expect": {
+        "result": "accept",
+        "peak_hex": "00a48a92a08e317db832baed893d308fa43313cef6c312929fc0a40609f0dca4"
+      },
+      "note": "signed with alg -7 written with a 1-byte argument (38 06): alg is read by value (ADR-0075 D3), so it is ES256, and a verifier that picks the algorithm by matching alg's bytes against 26 refuses it"
+    },
+    {
+      "name": "reject/alg-half-float",
+      "entry": {
+        "kind": "statement",
+        "statement_hex": "8455a2012604502e84ff5d1dacc5b30127287b10d7733fa04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "receipt_hex": "d284581ba301f9c70004505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f65840acc181d9b6263cc9aca870e2c3d087408c4463f51ae6babc3572c1764e1350847b5b1908b760d3f10f0d43ba14393f89ad5c561f5051101d8e128b0722601b47",
+      "expect": {
+        "result": "reject",
+        "reason": "signature_invalid"
+      },
+      "note": "signed with alg -7.0 as a half float (f9 c700): alg is an integer (ADR-0075 D3), so a float equal to -7 is not ES256, and the receipt is refused as one of any other alg is"
+    }
+  ],
+  "inclusion_paths": [
+    {
+      "name": "index-0-size-11",
+      "index": 0,
+      "tree_size": 11,
+      "expect": {
+        "result": "accept",
+        "path_indices": [
+          1,
+          5
+        ]
+      }
+    },
+    {
+      "name": "index-3-size-11",
+      "index": 3,
+      "tree_size": 11,
+      "expect": {
+        "result": "accept",
+        "path_indices": [
+          4,
+          2
+        ]
+      }
+    },
+    {
+      "name": "index-7-size-11",
+      "index": 7,
+      "tree_size": 11,
+      "expect": {
+        "result": "accept",
+        "path_indices": [
+          8
+        ]
+      }
+    },
+    {
+      "name": "index-10-size-11",
+      "index": 10,
+      "tree_size": 11,
+      "expect": {
+        "result": "accept",
+        "path_indices": []
+      }
+    },
+    {
+      "name": "index-7-size-9",
+      "index": 7,
+      "tree_size": 9,
+      "expect": {
+        "result": "reject",
+        "reason": "incomplete_tree_size"
+      }
+    },
+    {
+      "name": "index-3-size-6",
+      "index": 3,
+      "tree_size": 6,
+      "expect": {
+        "result": "reject",
+        "reason": "incomplete_tree_size"
+      }
+    }
+  ],
+  "path_bounds": [
+    {
+      "name": "index-0-path-62",
+      "index": 0,
+      "height_plus_path": 62,
+      "node_hex": "009aa76cf4e815150616d94475bc7462ec0732863c27c49f2b0fcbddfee6e2c5",
+      "path_hex": [
+        "70f5dd515a7493dd084e27e0b243d4c6dfd458f783831bbc54a3bd954f3c8b50",
+        "559fa7b453e3533de4f84bfbc1172e67183533458fdecd6bf34cfdbbbeed9134",
+        "13fb62b93dead1710642e6769b6068dc64736c3076bf4cbbc3f68c5c50eb1a30",
+        "2e5a22557d6de4b1f7f649080b2fe43e9a5958418c02856ea5aabdd79f81893f",
+        "1417e14afaca90f72a133a83f60daa9e68cbb9cb4ff3b556d4b31d3b76b6f6bd",
+        "5d9b9af6f877736cb4ffcc6415e8e978e0099626ee9059573ca47d5b8d381635",
+        "e47d49c3f7ab50ffcf047ac7bb0eb1c4191b9a41bf498f9661f41c071849971c",
+        "ac24662d9da0c1ecca582e620abd2d8e87257721eb1d6b43b1c7aafb2a2cc0ed",
+        "628ebe1c92ee848a1271e83b2ddef509e10951cf2c3f2a5dfbce6e50f2b16f38",
+        "2d5724ae85f0e8aed6dda20c00299643d5bd96b601ce3d524bb8335dd8af216d",
+        "e7a150530e14cac61c941fc236d2835fab301d8db7f2212ec8ad74819989bf61",
+        "86fc4f0c8f3c823d898a05bcfb4499156cc591c951ff99f7777d1a38083296a0",
+        "b4525472164906afb2f98d1dcc03b9da78cd9d896c9c341231106a73c8dc8db4",
+        "ef46c33451d2cd3d2b03a77d78a6ba676071476cb22133b35b15df96bea790dd",
+        "5ebafe3385a254654b5291020f169a1a1e21a466f99ea57afb1f51241d2bc4e7",
+        "f509b3a2498819ffa020d4d881cc820c5279251999c6599ba5a4545aa3e26ca3",
+        "5b5e53203ec4d319a3bd59257c4fe1892e2a9c7047792def9dda7f4e64fd354b",
+        "f4ce61a2c9a058fba7d74727731bb0f91aeeaef636d1618fc7acc546f3ee9cf6",
+        "543d01dcb64af7038c82f7e4890e16a867738a251d8e67d3926b23d51f3fa2a3",
+        "05f505a116e75c253fc3bcf859b737ae3b45c39056a19cb6a968178b07d2be6c",
+        "182087a408f48bb3ca5acd0644c21f9d5364ae087f411e755ffe93bc3b61740b",
+        "daf56885294080e69e05de9be5c9df420f0d3c074cbe01c52444ab63ec40b02e",
+        "2193ad3a184f72123726162bb7d594f79addc11825c55bf65b81607f1f0b5894",
+        "158b7819c08e5293aa44a91087bf100c70988724aff1b5af691cde5649a0d825",
+        "57abaa137c60aa33af388e6bc11db62be2dee91ffdf752c0cefbb01a925672f2",
+        "c645555d5e651ff0203acb7e02fc10c61d1a3177dae4117eacb5a1cce2b02857",
+        "cda8366361e2a6186796c37f3be9bd58b8f7c693cd265e0fc76a20557e07d663",
+        "50333e44733ca3204cb04fdf7c22599302fd449eed53b261f4e3b0e38ed9ce45",
+        "c9025702e6fe5632e9cd22df5f380d1857e1d2dcfbf0fb11838f075f7d8eac5b",
+        "447b9186fb436646ed6c40614a27c1766939619ca1986f043519af68deaa9dee",
+        "c4b3a56bbb923bb35bc0261571bcfcb1f1b9bb278bd852920e33752299339384",
+        "2101b1212a9b54b102be59a2917b94413dca4e28e6d9b9d5d2343c8a285fb31b",
+        "f227a1ce7a0dcf34b8afbedd6a24d6258cc36f496fb26863104c200aa58f4ffe",
+        "df36129fe1a404fdbd94cbb0bc34e4bdcaa05e3775c1e481c84d2b030e1318d2",
+        "3511c3ab05eb5e8355b2297dc3c580c921a2172a3323a2c2aa4b0936602ab308",
+        "d4c1fe4507efd41fa0e53b017c5ede2c15fd8122e54852f07679a52a57b9f3f9",
+        "f3719d51225c5abaad8c3ad39da41121ba68e004967d5ce85de3f2d7d6b6852a",
+        "35c19e3d9e704161ac7ce5df3f04042de2061236d6e7f7cf21a8609f0d202864",
+        "d28d8ddc288c50c7578f02047e5e8a20893efd236fe846d5289ca782b9a5f81c",
+        "516e1886d330191c7d99e6b8551c36ab7b6ed5d0d014fbf3f66216e1055189ec",
+        "8ee6994cbb177c6306ce012d54d01cea8d7817faf6d8aabce1896734e0c5b08a",
+        "fa39aa9c66d71c574ffb695a7ce25fca36fd120dc8b004355e80c8b30ca080eb",
+        "0091768045042687decbf409b31eab2e92f4cf26b79df375912927fdfabeb2ea",
+        "a78e877820bc923b648059f8f84501583fd38f70c06d1cbd73dd88400e6d6d82",
+        "6f1aab37bff32fb79db782abfa40a5990863f0ae4e7ce235c0415eb0aaf0b1d0",
+        "e0fa8022fc4c4b014ca489da3864ee99fac0375f133647730e06a2787e55c12a",
+        "d481a056489b71ae83abcf9d0404fd51026e49232c5ddb3b356ad3309dcac40c",
+        "8382408f1ee7c7b5e5fbba351da69e1609016b9f74d376dcd0ac5662db435958",
+        "9e734ca6a821140eb3e710ebe510f1b952caf21eb0b26660464a3036e982a450",
+        "967302bf65623c50a33faff82a2a5cf59afdc27b9bd64f4f798974cf1ee95975",
+        "668549b96a2ef218f6f0106757bc9603a82b70e556899e3b6c240ff05c22b80b",
+        "d80fa21c798884276ce163c52c561e390dbbb01ab2e6cf8fc737f282a2370958",
+        "bbc9fba0985064e99183b45454986c7028970816e6c07a4839e382ca94526cda",
+        "1d2709d663bf6cb91b6ff1733871d9ab653cd11e66e1842632c61c51d5ae8930",
+        "dcbf65ade34d631119ce4edd2dfc3bcfa390bc6757b43d35717f14f2c52f3934",
+        "919aa8cb3999c538adcde9e8a066c87e70bdd8dcd1783c89a38c50e9f84849ea",
+        "3e8bb3f2bd599d22e9396435f48030d3e7c734a2b323e91a111216f3fc4755ea",
+        "09263d4c544021e5317c7a74612cd8e655583a1b49ec5a56451733c66a472e17",
+        "4712e8241f973d21090a37b53a5b70011c074feb9f38130017693d9bcfed42d4",
+        "0ec07f6df6bd8e0f9cc4d7ca8f534cc3022a4f3f7629072f36025471e10dbcd6",
+        "b35e1535fc049e56ae5ea595d97170a6fe38d8cde9437cbafd788418a92f8d31",
+        "978fa57eee13fd7d25cd1ba42569ede55fa4635c3c7e54e8476907d5b9fcfb2b"
+      ],
+      "expect": {
+        "result": "accept",
+        "root_hex": "b563cd29c5b0a1b54a24935aa5fd1747cd73ff45811af154959778cb48591112"
+      }
+    },
+    {
+      "name": "index-0-path-63",
+      "index": 0,
+      "height_plus_path": 63,
+      "node_hex": "009aa76cf4e815150616d94475bc7462ec0732863c27c49f2b0fcbddfee6e2c5",
+      "path_hex": [
+        "70f5dd515a7493dd084e27e0b243d4c6dfd458f783831bbc54a3bd954f3c8b50",
+        "559fa7b453e3533de4f84bfbc1172e67183533458fdecd6bf34cfdbbbeed9134",
+        "13fb62b93dead1710642e6769b6068dc64736c3076bf4cbbc3f68c5c50eb1a30",
+        "2e5a22557d6de4b1f7f649080b2fe43e9a5958418c02856ea5aabdd79f81893f",
+        "1417e14afaca90f72a133a83f60daa9e68cbb9cb4ff3b556d4b31d3b76b6f6bd",
+        "5d9b9af6f877736cb4ffcc6415e8e978e0099626ee9059573ca47d5b8d381635",
+        "e47d49c3f7ab50ffcf047ac7bb0eb1c4191b9a41bf498f9661f41c071849971c",
+        "ac24662d9da0c1ecca582e620abd2d8e87257721eb1d6b43b1c7aafb2a2cc0ed",
+        "628ebe1c92ee848a1271e83b2ddef509e10951cf2c3f2a5dfbce6e50f2b16f38",
+        "2d5724ae85f0e8aed6dda20c00299643d5bd96b601ce3d524bb8335dd8af216d",
+        "e7a150530e14cac61c941fc236d2835fab301d8db7f2212ec8ad74819989bf61",
+        "86fc4f0c8f3c823d898a05bcfb4499156cc591c951ff99f7777d1a38083296a0",
+        "b4525472164906afb2f98d1dcc03b9da78cd9d896c9c341231106a73c8dc8db4",
+        "ef46c33451d2cd3d2b03a77d78a6ba676071476cb22133b35b15df96bea790dd",
+        "5ebafe3385a254654b5291020f169a1a1e21a466f99ea57afb1f51241d2bc4e7",
+        "f509b3a2498819ffa020d4d881cc820c5279251999c6599ba5a4545aa3e26ca3",
+        "5b5e53203ec4d319a3bd59257c4fe1892e2a9c7047792def9dda7f4e64fd354b",
+        "f4ce61a2c9a058fba7d74727731bb0f91aeeaef636d1618fc7acc546f3ee9cf6",
+        "543d01dcb64af7038c82f7e4890e16a867738a251d8e67d3926b23d51f3fa2a3",
+        "05f505a116e75c253fc3bcf859b737ae3b45c39056a19cb6a968178b07d2be6c",
+        "182087a408f48bb3ca5acd0644c21f9d5364ae087f411e755ffe93bc3b61740b",
+        "daf56885294080e69e05de9be5c9df420f0d3c074cbe01c52444ab63ec40b02e",
+        "2193ad3a184f72123726162bb7d594f79addc11825c55bf65b81607f1f0b5894",
+        "158b7819c08e5293aa44a91087bf100c70988724aff1b5af691cde5649a0d825",
+        "57abaa137c60aa33af388e6bc11db62be2dee91ffdf752c0cefbb01a925672f2",
+        "c645555d5e651ff0203acb7e02fc10c61d1a3177dae4117eacb5a1cce2b02857",
+        "cda8366361e2a6186796c37f3be9bd58b8f7c693cd265e0fc76a20557e07d663",
+        "50333e44733ca3204cb04fdf7c22599302fd449eed53b261f4e3b0e38ed9ce45",
+        "c9025702e6fe5632e9cd22df5f380d1857e1d2dcfbf0fb11838f075f7d8eac5b",
+        "447b9186fb436646ed6c40614a27c1766939619ca1986f043519af68deaa9dee",
+        "c4b3a56bbb923bb35bc0261571bcfcb1f1b9bb278bd852920e33752299339384",
+        "2101b1212a9b54b102be59a2917b94413dca4e28e6d9b9d5d2343c8a285fb31b",
+        "f227a1ce7a0dcf34b8afbedd6a24d6258cc36f496fb26863104c200aa58f4ffe",
+        "df36129fe1a404fdbd94cbb0bc34e4bdcaa05e3775c1e481c84d2b030e1318d2",
+        "3511c3ab05eb5e8355b2297dc3c580c921a2172a3323a2c2aa4b0936602ab308",
+        "d4c1fe4507efd41fa0e53b017c5ede2c15fd8122e54852f07679a52a57b9f3f9",
+        "f3719d51225c5abaad8c3ad39da41121ba68e004967d5ce85de3f2d7d6b6852a",
+        "35c19e3d9e704161ac7ce5df3f04042de2061236d6e7f7cf21a8609f0d202864",
+        "d28d8ddc288c50c7578f02047e5e8a20893efd236fe846d5289ca782b9a5f81c",
+        "516e1886d330191c7d99e6b8551c36ab7b6ed5d0d014fbf3f66216e1055189ec",
+        "8ee6994cbb177c6306ce012d54d01cea8d7817faf6d8aabce1896734e0c5b08a",
+        "fa39aa9c66d71c574ffb695a7ce25fca36fd120dc8b004355e80c8b30ca080eb",
+        "0091768045042687decbf409b31eab2e92f4cf26b79df375912927fdfabeb2ea",
+        "a78e877820bc923b648059f8f84501583fd38f70c06d1cbd73dd88400e6d6d82",
+        "6f1aab37bff32fb79db782abfa40a5990863f0ae4e7ce235c0415eb0aaf0b1d0",
+        "e0fa8022fc4c4b014ca489da3864ee99fac0375f133647730e06a2787e55c12a",
+        "d481a056489b71ae83abcf9d0404fd51026e49232c5ddb3b356ad3309dcac40c",
+        "8382408f1ee7c7b5e5fbba351da69e1609016b9f74d376dcd0ac5662db435958",
+        "9e734ca6a821140eb3e710ebe510f1b952caf21eb0b26660464a3036e982a450",
+        "967302bf65623c50a33faff82a2a5cf59afdc27b9bd64f4f798974cf1ee95975",
+        "668549b96a2ef218f6f0106757bc9603a82b70e556899e3b6c240ff05c22b80b",
+        "d80fa21c798884276ce163c52c561e390dbbb01ab2e6cf8fc737f282a2370958",
+        "bbc9fba0985064e99183b45454986c7028970816e6c07a4839e382ca94526cda",
+        "1d2709d663bf6cb91b6ff1733871d9ab653cd11e66e1842632c61c51d5ae8930",
+        "dcbf65ade34d631119ce4edd2dfc3bcfa390bc6757b43d35717f14f2c52f3934",
+        "919aa8cb3999c538adcde9e8a066c87e70bdd8dcd1783c89a38c50e9f84849ea",
+        "3e8bb3f2bd599d22e9396435f48030d3e7c734a2b323e91a111216f3fc4755ea",
+        "09263d4c544021e5317c7a74612cd8e655583a1b49ec5a56451733c66a472e17",
+        "4712e8241f973d21090a37b53a5b70011c074feb9f38130017693d9bcfed42d4",
+        "0ec07f6df6bd8e0f9cc4d7ca8f534cc3022a4f3f7629072f36025471e10dbcd6",
+        "b35e1535fc049e56ae5ea595d97170a6fe38d8cde9437cbafd788418a92f8d31",
+        "978fa57eee13fd7d25cd1ba42569ede55fa4635c3c7e54e8476907d5b9fcfb2b",
+        "78f7524c3a219c45849703eb4f7d2e6666ef568eb90d255225bc4975a6b2472f"
+      ],
+      "expect": {
+        "result": "reject",
+        "reason": "path_too_long"
+      }
+    },
+    {
+      "name": "index-2-path-61",
+      "index": 2,
+      "height_plus_path": 62,
+      "node_hex": "4a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff041",
+      "path_hex": [
+        "70f5dd515a7493dd084e27e0b243d4c6dfd458f783831bbc54a3bd954f3c8b50",
+        "559fa7b453e3533de4f84bfbc1172e67183533458fdecd6bf34cfdbbbeed9134",
+        "13fb62b93dead1710642e6769b6068dc64736c3076bf4cbbc3f68c5c50eb1a30",
+        "2e5a22557d6de4b1f7f649080b2fe43e9a5958418c02856ea5aabdd79f81893f",
+        "1417e14afaca90f72a133a83f60daa9e68cbb9cb4ff3b556d4b31d3b76b6f6bd",
+        "5d9b9af6f877736cb4ffcc6415e8e978e0099626ee9059573ca47d5b8d381635",
+        "e47d49c3f7ab50ffcf047ac7bb0eb1c4191b9a41bf498f9661f41c071849971c",
+        "ac24662d9da0c1ecca582e620abd2d8e87257721eb1d6b43b1c7aafb2a2cc0ed",
+        "628ebe1c92ee848a1271e83b2ddef509e10951cf2c3f2a5dfbce6e50f2b16f38",
+        "2d5724ae85f0e8aed6dda20c00299643d5bd96b601ce3d524bb8335dd8af216d",
+        "e7a150530e14cac61c941fc236d2835fab301d8db7f2212ec8ad74819989bf61",
+        "86fc4f0c8f3c823d898a05bcfb4499156cc591c951ff99f7777d1a38083296a0",
+        "b4525472164906afb2f98d1dcc03b9da78cd9d896c9c341231106a73c8dc8db4",
+        "ef46c33451d2cd3d2b03a77d78a6ba676071476cb22133b35b15df96bea790dd",
+        "5ebafe3385a254654b5291020f169a1a1e21a466f99ea57afb1f51241d2bc4e7",
+        "f509b3a2498819ffa020d4d881cc820c5279251999c6599ba5a4545aa3e26ca3",
+        "5b5e53203ec4d319a3bd59257c4fe1892e2a9c7047792def9dda7f4e64fd354b",
+        "f4ce61a2c9a058fba7d74727731bb0f91aeeaef636d1618fc7acc546f3ee9cf6",
+        "543d01dcb64af7038c82f7e4890e16a867738a251d8e67d3926b23d51f3fa2a3",
+        "05f505a116e75c253fc3bcf859b737ae3b45c39056a19cb6a968178b07d2be6c",
+        "182087a408f48bb3ca5acd0644c21f9d5364ae087f411e755ffe93bc3b61740b",
+        "daf56885294080e69e05de9be5c9df420f0d3c074cbe01c52444ab63ec40b02e",
+        "2193ad3a184f72123726162bb7d594f79addc11825c55bf65b81607f1f0b5894",
+        "158b7819c08e5293aa44a91087bf100c70988724aff1b5af691cde5649a0d825",
+        "57abaa137c60aa33af388e6bc11db62be2dee91ffdf752c0cefbb01a925672f2",
+        "c645555d5e651ff0203acb7e02fc10c61d1a3177dae4117eacb5a1cce2b02857",
+        "cda8366361e2a6186796c37f3be9bd58b8f7c693cd265e0fc76a20557e07d663",
+        "50333e44733ca3204cb04fdf7c22599302fd449eed53b261f4e3b0e38ed9ce45",
+        "c9025702e6fe5632e9cd22df5f380d1857e1d2dcfbf0fb11838f075f7d8eac5b",
+        "447b9186fb436646ed6c40614a27c1766939619ca1986f043519af68deaa9dee",
+        "c4b3a56bbb923bb35bc0261571bcfcb1f1b9bb278bd852920e33752299339384",
+        "2101b1212a9b54b102be59a2917b94413dca4e28e6d9b9d5d2343c8a285fb31b",
+        "f227a1ce7a0dcf34b8afbedd6a24d6258cc36f496fb26863104c200aa58f4ffe",
+        "df36129fe1a404fdbd94cbb0bc34e4bdcaa05e3775c1e481c84d2b030e1318d2",
+        "3511c3ab05eb5e8355b2297dc3c580c921a2172a3323a2c2aa4b0936602ab308",
+        "d4c1fe4507efd41fa0e53b017c5ede2c15fd8122e54852f07679a52a57b9f3f9",
+        "f3719d51225c5abaad8c3ad39da41121ba68e004967d5ce85de3f2d7d6b6852a",
+        "35c19e3d9e704161ac7ce5df3f04042de2061236d6e7f7cf21a8609f0d202864",
+        "d28d8ddc288c50c7578f02047e5e8a20893efd236fe846d5289ca782b9a5f81c",
+        "516e1886d330191c7d99e6b8551c36ab7b6ed5d0d014fbf3f66216e1055189ec",
+        "8ee6994cbb177c6306ce012d54d01cea8d7817faf6d8aabce1896734e0c5b08a",
+        "fa39aa9c66d71c574ffb695a7ce25fca36fd120dc8b004355e80c8b30ca080eb",
+        "0091768045042687decbf409b31eab2e92f4cf26b79df375912927fdfabeb2ea",
+        "a78e877820bc923b648059f8f84501583fd38f70c06d1cbd73dd88400e6d6d82",
+        "6f1aab37bff32fb79db782abfa40a5990863f0ae4e7ce235c0415eb0aaf0b1d0",
+        "e0fa8022fc4c4b014ca489da3864ee99fac0375f133647730e06a2787e55c12a",
+        "d481a056489b71ae83abcf9d0404fd51026e49232c5ddb3b356ad3309dcac40c",
+        "8382408f1ee7c7b5e5fbba351da69e1609016b9f74d376dcd0ac5662db435958",
+        "9e734ca6a821140eb3e710ebe510f1b952caf21eb0b26660464a3036e982a450",
+        "967302bf65623c50a33faff82a2a5cf59afdc27b9bd64f4f798974cf1ee95975",
+        "668549b96a2ef218f6f0106757bc9603a82b70e556899e3b6c240ff05c22b80b",
+        "d80fa21c798884276ce163c52c561e390dbbb01ab2e6cf8fc737f282a2370958",
+        "bbc9fba0985064e99183b45454986c7028970816e6c07a4839e382ca94526cda",
+        "1d2709d663bf6cb91b6ff1733871d9ab653cd11e66e1842632c61c51d5ae8930",
+        "dcbf65ade34d631119ce4edd2dfc3bcfa390bc6757b43d35717f14f2c52f3934",
+        "919aa8cb3999c538adcde9e8a066c87e70bdd8dcd1783c89a38c50e9f84849ea",
+        "3e8bb3f2bd599d22e9396435f48030d3e7c734a2b323e91a111216f3fc4755ea",
+        "09263d4c544021e5317c7a74612cd8e655583a1b49ec5a56451733c66a472e17",
+        "4712e8241f973d21090a37b53a5b70011c074feb9f38130017693d9bcfed42d4",
+        "0ec07f6df6bd8e0f9cc4d7ca8f534cc3022a4f3f7629072f36025471e10dbcd6",
+        "b35e1535fc049e56ae5ea595d97170a6fe38d8cde9437cbafd788418a92f8d31"
+      ],
+      "expect": {
+        "result": "accept",
+        "root_hex": "5f865a258dfe440a13674aef25acd4a1b275303f473321fa5b02c756d925fd0a"
+      }
+    },
+    {
+      "name": "index-2-path-62",
+      "index": 2,
+      "height_plus_path": 63,
+      "node_hex": "4a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff041",
+      "path_hex": [
+        "70f5dd515a7493dd084e27e0b243d4c6dfd458f783831bbc54a3bd954f3c8b50",
+        "559fa7b453e3533de4f84bfbc1172e67183533458fdecd6bf34cfdbbbeed9134",
+        "13fb62b93dead1710642e6769b6068dc64736c3076bf4cbbc3f68c5c50eb1a30",
+        "2e5a22557d6de4b1f7f649080b2fe43e9a5958418c02856ea5aabdd79f81893f",
+        "1417e14afaca90f72a133a83f60daa9e68cbb9cb4ff3b556d4b31d3b76b6f6bd",
+        "5d9b9af6f877736cb4ffcc6415e8e978e0099626ee9059573ca47d5b8d381635",
+        "e47d49c3f7ab50ffcf047ac7bb0eb1c4191b9a41bf498f9661f41c071849971c",
+        "ac24662d9da0c1ecca582e620abd2d8e87257721eb1d6b43b1c7aafb2a2cc0ed",
+        "628ebe1c92ee848a1271e83b2ddef509e10951cf2c3f2a5dfbce6e50f2b16f38",
+        "2d5724ae85f0e8aed6dda20c00299643d5bd96b601ce3d524bb8335dd8af216d",
+        "e7a150530e14cac61c941fc236d2835fab301d8db7f2212ec8ad74819989bf61",
+        "86fc4f0c8f3c823d898a05bcfb4499156cc591c951ff99f7777d1a38083296a0",
+        "b4525472164906afb2f98d1dcc03b9da78cd9d896c9c341231106a73c8dc8db4",
+        "ef46c33451d2cd3d2b03a77d78a6ba676071476cb22133b35b15df96bea790dd",
+        "5ebafe3385a254654b5291020f169a1a1e21a466f99ea57afb1f51241d2bc4e7",
+        "f509b3a2498819ffa020d4d881cc820c5279251999c6599ba5a4545aa3e26ca3",
+        "5b5e53203ec4d319a3bd59257c4fe1892e2a9c7047792def9dda7f4e64fd354b",
+        "f4ce61a2c9a058fba7d74727731bb0f91aeeaef636d1618fc7acc546f3ee9cf6",
+        "543d01dcb64af7038c82f7e4890e16a867738a251d8e67d3926b23d51f3fa2a3",
+        "05f505a116e75c253fc3bcf859b737ae3b45c39056a19cb6a968178b07d2be6c",
+        "182087a408f48bb3ca5acd0644c21f9d5364ae087f411e755ffe93bc3b61740b",
+        "daf56885294080e69e05de9be5c9df420f0d3c074cbe01c52444ab63ec40b02e",
+        "2193ad3a184f72123726162bb7d594f79addc11825c55bf65b81607f1f0b5894",
+        "158b7819c08e5293aa44a91087bf100c70988724aff1b5af691cde5649a0d825",
+        "57abaa137c60aa33af388e6bc11db62be2dee91ffdf752c0cefbb01a925672f2",
+        "c645555d5e651ff0203acb7e02fc10c61d1a3177dae4117eacb5a1cce2b02857",
+        "cda8366361e2a6186796c37f3be9bd58b8f7c693cd265e0fc76a20557e07d663",
+        "50333e44733ca3204cb04fdf7c22599302fd449eed53b261f4e3b0e38ed9ce45",
+        "c9025702e6fe5632e9cd22df5f380d1857e1d2dcfbf0fb11838f075f7d8eac5b",
+        "447b9186fb436646ed6c40614a27c1766939619ca1986f043519af68deaa9dee",
+        "c4b3a56bbb923bb35bc0261571bcfcb1f1b9bb278bd852920e33752299339384",
+        "2101b1212a9b54b102be59a2917b94413dca4e28e6d9b9d5d2343c8a285fb31b",
+        "f227a1ce7a0dcf34b8afbedd6a24d6258cc36f496fb26863104c200aa58f4ffe",
+        "df36129fe1a404fdbd94cbb0bc34e4bdcaa05e3775c1e481c84d2b030e1318d2",
+        "3511c3ab05eb5e8355b2297dc3c580c921a2172a3323a2c2aa4b0936602ab308",
+        "d4c1fe4507efd41fa0e53b017c5ede2c15fd8122e54852f07679a52a57b9f3f9",
+        "f3719d51225c5abaad8c3ad39da41121ba68e004967d5ce85de3f2d7d6b6852a",
+        "35c19e3d9e704161ac7ce5df3f04042de2061236d6e7f7cf21a8609f0d202864",
+        "d28d8ddc288c50c7578f02047e5e8a20893efd236fe846d5289ca782b9a5f81c",
+        "516e1886d330191c7d99e6b8551c36ab7b6ed5d0d014fbf3f66216e1055189ec",
+        "8ee6994cbb177c6306ce012d54d01cea8d7817faf6d8aabce1896734e0c5b08a",
+        "fa39aa9c66d71c574ffb695a7ce25fca36fd120dc8b004355e80c8b30ca080eb",
+        "0091768045042687decbf409b31eab2e92f4cf26b79df375912927fdfabeb2ea",
+        "a78e877820bc923b648059f8f84501583fd38f70c06d1cbd73dd88400e6d6d82",
+        "6f1aab37bff32fb79db782abfa40a5990863f0ae4e7ce235c0415eb0aaf0b1d0",
+        "e0fa8022fc4c4b014ca489da3864ee99fac0375f133647730e06a2787e55c12a",
+        "d481a056489b71ae83abcf9d0404fd51026e49232c5ddb3b356ad3309dcac40c",
+        "8382408f1ee7c7b5e5fbba351da69e1609016b9f74d376dcd0ac5662db435958",
+        "9e734ca6a821140eb3e710ebe510f1b952caf21eb0b26660464a3036e982a450",
+        "967302bf65623c50a33faff82a2a5cf59afdc27b9bd64f4f798974cf1ee95975",
+        "668549b96a2ef218f6f0106757bc9603a82b70e556899e3b6c240ff05c22b80b",
+        "d80fa21c798884276ce163c52c561e390dbbb01ab2e6cf8fc737f282a2370958",
+        "bbc9fba0985064e99183b45454986c7028970816e6c07a4839e382ca94526cda",
+        "1d2709d663bf6cb91b6ff1733871d9ab653cd11e66e1842632c61c51d5ae8930",
+        "dcbf65ade34d631119ce4edd2dfc3bcfa390bc6757b43d35717f14f2c52f3934",
+        "919aa8cb3999c538adcde9e8a066c87e70bdd8dcd1783c89a38c50e9f84849ea",
+        "3e8bb3f2bd599d22e9396435f48030d3e7c734a2b323e91a111216f3fc4755ea",
+        "09263d4c544021e5317c7a74612cd8e655583a1b49ec5a56451733c66a472e17",
+        "4712e8241f973d21090a37b53a5b70011c074feb9f38130017693d9bcfed42d4",
+        "0ec07f6df6bd8e0f9cc4d7ca8f534cc3022a4f3f7629072f36025471e10dbcd6",
+        "b35e1535fc049e56ae5ea595d97170a6fe38d8cde9437cbafd788418a92f8d31",
+        "978fa57eee13fd7d25cd1ba42569ede55fa4635c3c7e54e8476907d5b9fcfb2b"
+      ],
+      "expect": {
+        "result": "reject",
+        "reason": "path_too_long"
+      }
+    }
+  ],
+  "transparent_statements": [
+    {
+      "name": "accept/statement-one-receipt",
+      "kind": "statement",
+      "minted": false,
+      "transparent_statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa119018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452614b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+      "expect": {
+        "result": "accept",
+        "receipt_index": 0,
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "note": "the statement at index 3, tagged, with its receipt at 394; the entry-digest is the data-hash, which replaces the unprotected header (D2)"
+    },
+    {
+      "name": "accept/statement-foreign-receipt-first",
+      "kind": "statement",
+      "minted": false,
+      "transparent_statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa119018a82586bd2845819a301260450a339fd2f7e73c1acad4b63bcbbbe257419018b02a119018ca1208143820080f65840e0ef1fe44e22b90849f42a92e210cadd46715a8b6820dc1f5dd3e020d6c00b921448fc605a88526130c3bb47239a69b7e3a07b91791d0b5cf9d519148c7b955358bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452614b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+      "expect": {
+        "result": "accept",
+        "receipt_index": 1,
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "note": "another service's receipt (vds 2, its own key id) first, the Forestrie receipt second: a statement that is neither a Forestrie-Grant nor minted by a Forestrie registration service may carry several receipts; the verifier verifies each under the trust root it holds, exactly one must verify, and receipts that do not verify are ignored (ADR-0073, amending ADR-0072 D5)"
+    },
+    {
+      "name": "accept/statement-foreign-receipt-with-sealer-kid",
+      "kind": "statement",
+      "minted": false,
+      "transparent_statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa119018a8258bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f6584033a72d047816049a09906da975a9d5c8348926e903c257ecec28754a330e0d2c70e7ddf8560b75750ec068d9bf1b11aabaab84757ecd49354ec5a1f0abdc229858bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452614b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+      "expect": {
+        "result": "accept",
+        "receipt_index": 1,
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "note": "another service's receipt carrying the Forestrie sealer's kid, with the protected header, proof and peak of the Forestrie receipt but signed by its own key, first; the Forestrie receipt second: the kid decides nothing, the first does not verify under the trust root and is ignored (ADR-0073)"
+    },
+    {
+      "name": "accept/statement-malformed-foreign-receipt-first",
+      "kind": "statement",
+      "minted": false,
+      "transparent_statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa119018a825864d2845819a301260450a339fd2f7e73c1acad4b63bcbbbe257419018b02a1810100f65840e0ef1fe44e22b90849f42a92e210cadd46715a8b6820dc1f5dd3e020d6c00b921448fc605a88526130c3bb47239a69b7e3a07b91791d0b5cf9d519148c7b955358bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452614b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+      "expect": {
+        "result": "accept",
+        "receipt_index": 1,
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "note": "a receipt that cannot be decoded (a map key that is an array in its unprotected header) first, the Forestrie receipt second: it does not verify, so it is ignored, and a verifier that fails closed on it can be griefed by whoever appends one to the unsigned array (ADR-0073)"
+    },
+    {
+      "name": "accept/statement-overflow-index-receipt-first",
+      "kind": "statement",
+      "minted": false,
+      "transparent_statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa119018a82587dd2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208155831bffffffffffffffff804901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c4526158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452614b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+      "expect": {
+        "result": "accept",
+        "receipt_index": 1,
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "note": "a receipt with the Forestrie header whose inclusion proof names index 2^64-1, which does not fit the 8 bytes of a leaf's position, first; the Forestrie receipt second: it does not verify and is ignored (ADR-0073)"
+    },
+    {
+      "name": "accept/statement-receipt-and-its-high-s-twin",
+      "kind": "statement",
+      "minted": false,
+      "transparent_statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa119018a8258bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c4526158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f65e42cb31de37effcb26bcd20885cd0c8c8faa879cf351c9330b943631239ed2f04b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+      "expect": {
+        "result": "accept",
+        "receipt_index": 0,
+        "entry_digest_hex": "3a6c97f0dfc69a45832b3bb730014b558ea28442dcf0dfb4dfb43dd497a3b502"
+      },
+      "note": "the Forestrie receipt and, second, the same receipt with its signature's high-s twin, which anyone can compute and append to the unsigned array: the twin is refused as signature_malleable and so ignored, exactly one receipt verifies, and a verifier that checks only 0 < s < n counts two"
+    },
+    {
+      "name": "reject/statement-foreign-receipt-only",
+      "kind": "statement",
+      "minted": false,
+      "transparent_statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa119018a81586bd2845819a301260450a339fd2f7e73c1acad4b63bcbbbe257419018b02a119018ca1208143820080f65840e0ef1fe44e22b90849f42a92e210cadd46715a8b6820dc1f5dd3e020d6c00b921448fc605a88526130c3bb47239a69b7e3a07b91791d0b5cf9d519148c7b95534b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_count"
+      },
+      "note": "another service's receipt alone: no receipt verifies under the trust root (ADR-0073)"
+    },
+    {
+      "name": "reject/statement-two-receipts-verify",
+      "kind": "statement",
+      "minted": false,
+      "transparent_statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa119018a8258bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c4526158a7d28447a2012619018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f65840601fd714bec3dfc9cd2febb3f756dc58da309818969a7abf8b103237054e82cf2184901ba55c1f19b3c2a0ed7ac9bf87e492a61f15f5e8c8e9b7addee747fe004b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_count"
+      },
+      "note": "two receipts of the statement at index 3, both signed by the trusted sealer, the second without a kid: both verify under the trust root, and exactly one must (ADR-0073)"
+    },
+    {
+      "name": "reject/statement-minted-two-receipts",
+      "kind": "statement",
+      "minted": true,
+      "transparent_statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa119018a8258bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261586bd2845819a301260450a339fd2f7e73c1acad4b63bcbbbe257419018b02a119018ca1208143820080f65840e0ef1fe44e22b90849f42a92e210cadd46715a8b6820dc1f5dd3e020d6c00b921448fc605a88526130c3bb47239a69b7e3a07b91791d0b5cf9d519148c7b95534b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_count"
+      },
+      "note": "the statement at index 3 as an artifact a Forestrie registration service minted, carrying the Forestrie receipt and another service's: a minted artifact carries exactly one receipt, so it is refused although exactly one receipt verifies, which would accept it were it a third-party statement (ADR-0073 points 1 and 2)"
+    },
+    {
+      "name": "accept/grant-one-receipt",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a00010001585ba601582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f02582000000000000000000000000000000000101112131415161718191a1b1c1d1e1f03480000000000000001041903e805010642abcd582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "accept",
+        "receipt_index": 0,
+        "entry_digest_hex": "37ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553"
+      },
+      "note": "a Forestrie-Grant: the grant's payload form at -65538, its one receipt at 394, no -65537; the entry-digest is the inner hash (D3)"
+    },
+    {
+      "name": "reject/grant-two-receipts",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8258bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261586bd2845819a301260450a339fd2f7e73c1acad4b63bcbbbe257419018b02a119018ca1208143820080f65840e0ef1fe44e22b90849f42a92e210cadd46715a8b6820dc1f5dd3e020d6c00b921448fc605a88526130c3bb47239a69b7e3a07b91791d0b5cf9d519148c7b95533a00010001585ba601582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f02582000000000000000000000000000000000101112131415161718191a1b1c1d1e1f03480000000000000001041903e805010642abcd582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "reject",
+        "reason": "receipt_count"
+      },
+      "note": "a Forestrie-Grant carrying a second receipt: a Forestrie-Grant carries exactly one (D5, ADR-0073)"
+    },
+    {
+      "name": "reject/grant-receipt-high-s",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f65e42cb31de37effcb26bcd20885cd0c8c8faa879cf351c9330b943631239ed2f03a00010001585ba601582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f02582000000000000000000000000000000000101112131415161718191a1b1c1d1e1f03480000000000000001041903e805010642abcd582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "reject",
+        "reason": "signature_malleable"
+      },
+      "note": "a Forestrie-Grant whose one receipt carries its signature's high-s twin: the count is one, so it passes, and the receipt's own reason is reported. Unlike the owner's signature, a receipt's is held to low-s (ADR-0045, amendment of 2026-11-10)"
+    },
+    {
+      "name": "reject/grant-fields-substituted",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a00010001585ba601582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f02582000000000000000000000000000000000101112131415161718191a1b1c1d1e1f03480000000000000001041903e905010642abcd582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "reject",
+        "reason": "grant_payload_mismatch"
+      },
+      "note": "the -65538 fields changed (max_height 1001), the payload, owner signature and receipt as they were: the fields do not hash to the signed payload, so a verifier that takes the entry-digest from the payload would accept grant fields the owner never signed"
+    },
+    {
+      "name": "reject/grant-owner-log-id-31-bytes",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a00010001585ba601582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f02581f00000000000000000000000000000000101112131415161718191a1b1c1d1e03480000000000000001041903e8050106431fabcd582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "reject",
+        "reason": "grant_payload_mismatch"
+      },
+      "note": "ownerLogId (key 2) of 31 bytes, its last byte moved to the front of grantData (key 6): the fields concatenate to the same inner preimage, so the inner hash, the payload and the owner's signature are unchanged; key 2 must be exactly 32 bytes, or a verifier accepts grant fields the owner never signed"
+    },
+    {
+      "name": "reject/grant-flags-9-bytes",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a00010001585ca601582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f02582000000000000000000000000000000000101112131415161718191a1b1c1d1e1f0349ff0000000000000001041903e805010642abcd582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "reject",
+        "reason": "grant_payload_mismatch"
+      },
+      "note": "grant flags (key 3) of 9 bytes, 0xff before the 8 signed: a verifier that keeps the last 8 when it pads to 32 reproduces the inner hash; key 3 must be exactly 8 bytes, and padding never truncates"
+    },
+    {
+      "name": "reject/grant-flags-7-bytes",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a00010001585aa601582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f02582000000000000000000000000000000000101112131415161718191a1b1c1d1e1f034700000000000001041903e805010642abcd582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "reject",
+        "reason": "grant_payload_mismatch"
+      },
+      "note": "grant flags (key 3) of 7 bytes, the leading zero dropped: left-padding to 32 reproduces the inner hash, but key 3 must be exactly 8 bytes"
+    },
+    {
+      "name": "reject/grant-65538-absent",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a119018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c45261582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "reject",
+        "reason": "grant_payload_mismatch"
+      },
+      "note": "no -65538 at all: the fields the entry-digest is recomputed from are missing, so there is no verdict to compute from them; refused, not an error"
+    },
+    {
+      "name": "reject/grant-65538-not-a-byte-string",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a00010001a601582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f02582000000000000000000000000000000000101112131415161718191a1b1c1d1e1f03480000000000000001041903e805010642abcd582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "reject",
+        "reason": "grant_payload_mismatch"
+      },
+      "note": "-65538 holds the grant map itself, not a byte string wrapping it: the container must be a byte string"
+    },
+    {
+      "name": "reject/grant-65538-array-of-integers",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a00010001985b18a6011858182000000000000000000000000000000000000102030405060708090a0b0c0d0e0f021858182000000000000000000000000000000000101112131415161718181819181a181b181c181d181e181f03184800000000000000010418190318e8050106184218ab18cd582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "reject",
+        "reason": "grant_payload_mismatch"
+      },
+      "note": "-65538 written as an array of the map bytes' values, which bytes() turns back into the same bytes: a verifier that converts the value instead of requiring a byte string accepts it"
+    },
+    {
+      "name": "reject/grant-65538-keys-out-of-order",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a00010001585ba60642abcd0501041903e80348000000000000000102582000000000000000000000000000000000101112131415161718191a1b1c1d1e1f01582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "reject",
+        "reason": "grant_payload_mismatch"
+      },
+      "note": "-65538 a byte string whose map holds the right fields with keys 6 to 1, not in deterministic order: it does not decode as the strict form the grant payload is written in"
+    },
+    {
+      "name": "reject/grant-65538-deeply-nested",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a000100015907d1818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818100582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d61bee086be5d24785801029c79bb9996f8098745853b07ff8578bc84f0fbc7cdc",
+      "expect": {
+        "result": "reject",
+        "reason": "grant_payload_mismatch"
+      },
+      "note": "-65538 a byte string holding 2000 arrays nested in one another, which admission accepts as it never reads inside it: it does not decode as the grant payload, and the verdict refuses it rather than failing on it"
+    },
+    {
+      "name": "reject/statement-unprotected-label-invalid-utf8",
+      "kind": "statement",
+      "minted": false,
+      "transparent_statement_hex": "d28455a2012604502e84ff5d1dacc5b30127287b10d7733fa219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518303825820892f2295afa3a0139fb6519b646906e80960141f558f13f66717fbe2dfaa295d58204a55799098913093cc6467e71710945eaf3af70b4e5e9db6d9fb7258d5aff0414901019ad40000000002f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a0001116f62fffe4b6c6f6720656e74727920325840806af52ffa36acf461cf5552c6f3362cd744832040a59334decbe1d27395d89f77b048a8d98420dbf67cacb235a1ee0a5e69ce34292d95b9a3219a8e61772fb2",
+      "expect": {
+        "result": "reject",
+        "reason": "envelope_malformed"
+      },
+      "note": "the statement at index 3 with its receipt at 394 and, beside it, a text string that is not UTF-8 under -70000: admission accepts the header, as it never decodes its text; a verifier reading the header for 394 refuses what it cannot read rather than failing on it"
+    },
+    {
+      "name": "reject/grant-payload-not-inner-hash",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a00010001585ba601582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f02582000000000000000000000000000000000101112131415161718191a1b1c1d1e1f03480000000000000001041903e805010642abcd5820a020239c1ffbd08f4ce12e91219e3f01cd1758c795f6b06a654db81649de78fd5840c65bb632dbb103e46960fad2b8b4e26187cc2d3a15f145139670558bfecbfbb61c4d67b7fc67b9c4f679ad490241e2d11402488b0ce1bd6bce431117668e3e7e",
+      "expect": {
+        "result": "reject",
+        "reason": "grant_payload_mismatch"
+      },
+      "note": "a payload that is not the inner hash of the -65538 fields, validly signed by the owner: a verifier that recomputes the digest from the fields and never compares the payload would accept it"
+    },
+    {
+      "name": "accept/grant-owner-signature-high-s",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a00010001585ba601582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f02582000000000000000000000000000000000101112131415161718191a1b1c1d1e1f03480000000000000001041903e805010642abcd582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553584018ebc3fec42d1dd9911847d005b2c896448ffd03edd9ddc07237e2b0bd9068d6e411f7931a2db87b7fefd638644666903c4e865553671e8c9c2e0273eca6a875",
+      "expect": {
+        "result": "accept",
+        "receipt_index": 0,
+        "entry_digest_hex": "37ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553"
+      },
+      "note": "the owner's signature replaced by its high-s twin (r, n - s), which verifies as ECDSA: accepted, as a grant's leaf binds its fields (the inner hash), not the owner's signature, so the twin changes neither the leaf nor any receipt count; the low-s rule is the receipts' (ADR-0045, amendment of 2026-11-10; checkpoints-and-receipts.md section 4)"
+    },
+    {
+      "name": "reject/grant-owner-signature",
+      "kind": "grant",
+      "transparent_statement_hex": "d28455a2012604501815c6f8776af1438068ba4e20b8a0e2a219018a8158bad2845819a3012604505b342dbc6841236c8ba13135db640c5919018b03a119018ca1208158518300825820877a7f3208fa70ed930e5f508f503d0b0f6684b09a1656178215e263295a27f75820846eed53236f8f501e584f2eed8bd2a7607be8f7953acd38bab662bf0d2248104901019ad40000000000f658405fda16827e4840bff2f4ad9b3979bbf4eba0443bbb7c5b040fb264e4ff2a6f651bd34ce11c810035d9432df77a32f3732d3c7310b3c5d551e8259491d8c452613a00010001585ba601582000000000000000000000000000000000000102030405060708090a0b0c0d0e0f02582000000000000000000000000000000000101112131415161718191a1b1c1d1e1f03480000000000000001041903e805010642abcd582037ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea5535840c65bb632dbb103e46960fad2b8b4e26187cc2d3a15f145139670558bfecbfbb61c4d67b7fc67b9c4f679ad490241e2d11402488b0ce1bd6bce431117668e3e7e",
+      "expect": {
+        "result": "reject",
+        "reason": "signature_invalid"
+      },
+      "note": "the fields hash to the payload, but the owner's signature is over another payload"
+    }
+  ]
+}

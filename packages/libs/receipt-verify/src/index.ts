@@ -6,7 +6,51 @@ export type {
 export type { Grant } from "@forestrie/encoding";
 export type { VerifyGrantReceiptOfflineInput } from "./verify-grant-receipt-offline.js";
 export type { VerifyReceiptOfflineInput } from "./verify-grant-receipt-offline.js";
-export { parseReceipt } from "./parse-receipt.js";
+/**
+ * Receipts of inclusion in the draft -01 form (protocol ADR-0072 D1, D9,
+ * D10): decode, encode, and the ts-leaf-data rule.
+ */
+export {
+  decodeInclusionProof,
+  decodeInclusionReceipt,
+  encodeInclusionProof,
+  encodeInclusionReceipt,
+  encodeTsLeafData,
+  readTsLeafData,
+  TS_LEAF_DATA_LENGTH,
+  TS_LEAF_DATA_VERSION,
+} from "./inclusion-receipt.js";
+export type { InclusionProof, InclusionReceipt } from "./inclusion-receipt.js";
+export { ReceiptRefusal } from "./receipt-refusal.js";
+/**
+ * Verifying -01 receipts: the entry-digests a verifier computes from the
+ * entry it holds (D2, D3), receipts of inclusion and peak receipts in the
+ * shared verify order, and transparent statements (D5, ADR-0073).
+ */
+export {
+  byteStringContent,
+  dataHashInput,
+  protectedByteStringContent,
+  protectedHeaderItem,
+  readStatementEnvelope,
+  statementEntryDigest,
+} from "./statement-entry-digest.js";
+export type { StatementEnvelope } from "./statement-entry-digest.js";
+export { grantFieldsInnerHash } from "./grant-fields-inner-hash.js";
+export {
+  checkInclusionReceipt,
+  includedPeak,
+  verifyInclusionReceipt,
+  verifyPeakReceipt,
+  verifyReceiptSignature,
+} from "./verify-inclusion-receipt.js";
+export type { CheckedInclusionReceipt } from "./verify-inclusion-receipt.js";
+export type { VerifiedInclusion } from "./verified-inclusion.js";
+export { verifyTransparentStatement } from "./verify-transparent-statement.js";
+export type {
+  TransparentStatementResult,
+  VerifyTransparentStatementInput,
+} from "./verify-transparent-statement.js";
 export type {
   BuildReceiptOfflineInput,
   ComputedAccumulatorPeak,
@@ -70,6 +114,8 @@ export { verifyReceiptOffline } from "./verify-grant-receipt-offline.js";
  * See the trust-ladder notes on verifyReceiptOfflineWithKeys.
  */
 export {
+  verifyEntryReceiptOffline,
+  verifyEntryReceiptOfflineWithKeys,
   verifyGrantReceiptOfflineWithKeys,
   verifyReceiptOfflineWithKeys,
 } from "./verify-grant-receipt-offline.js";
@@ -113,22 +159,18 @@ export {
 export type { Ks256DelegationEvidence } from "./verify-ks256-delegation.js";
 export type { Ks256CertificateDigest } from "@forestrie/delegation-cose";
 /**
- * Passkey session-key endorsement v2 (ADR-0064 as amended by ADR-0065):
- * build, assemble, and verify the artifact chaining a passkey log root to the
- * plain-ES256 per-turn session key for a validity window. The endorsement
- * rides inside every endorsed leaf at unprotected label -65801
- * (`COSE_LABEL_SESSION_KEY_ENDORSEMENT`, @forestrie/encoding).
+ * Passkey session-key endorsement v3 (protocol ADR-0071): build, assemble,
+ * and verify the CWT chaining a passkey log root to the plain-ES256
+ * per-turn session key for a validity window. The token rides in every
+ * endorsed entry's protected header at `kcwt` (`COSE_LABEL_KCWT`,
+ * @forestrie/encoding).
  */
 export {
   assembleSessionKeyEndorsement,
   buildSessionKeyEndorsementTbs,
   checkEndorsementWindow,
-  DEFAULT_ENDORSEMENT_WINDOW_MS,
-  NOT_AFTER_PAYLOAD_KEY,
-  NOT_BEFORE_PAYLOAD_KEY,
-  SESSION_KEY_ENDORSEMENT_CONTENT_TYPE,
-  SESSION_KEY_ENDORSEMENT_V1_CONTENT_TYPE,
-  SESSION_KEY_PAYLOAD_KEY,
+  DEFAULT_ENDORSEMENT_WINDOW_SECONDS,
+  SESSION_KEY_ENDORSEMENT_TYP,
   verifySessionKeyEndorsement,
 } from "./session-key-endorsement.js";
 export type {
@@ -140,13 +182,14 @@ export type {
   VerifySessionKeyEndorsementOptions,
 } from "./session-key-endorsement.js";
 /**
- * The single offline rung for a passkey-rooted log (ADR-0065 §5): root →
- * endorsement (inside the leaf) → session key → leaf → receipt + window.
+ * The single offline rung for a passkey-rooted log (ADR-0071 §4): root →
+ * endorsement (protected kcwt) → session key → leaf → window → receipt.
  */
 export {
   endorsementAdmissionReason,
   extractLeafEndorsement,
   verifyEndorsedLeaf,
+  verifyEntrySignature,
 } from "./verify-endorsed-leaf.js";
 export type {
   EndorsementAdmissionReason,
@@ -158,11 +201,12 @@ export type {
 export { decodeForestrieGrantCose } from "./decode-forestrie-grant-cose.js";
 export { decodeGrantPayload, decodeGrantResponse } from "./grant-codec.js";
 
-/** Deterministic receipt construction (plan-2607-12 Phase 2, FOR-353). */
+/** Transparent statements: receipts at 394 (ADR-0072 D5; FOR-353). */
+export { attachReceiptsToTransparentStatement } from "./attach-transparent-statement-receipt.js";
 export {
-  HEADER_RECEIPT,
-  attachReceiptAndIdtimestampToTransparentStatement,
-} from "./attach-transparent-statement-receipt.js";
+  HEADER_FORESTRIE_GRANT_V0,
+  HEADER_RECEIPTS,
+} from "./forest-genesis-labels.js";
 export { decodeEntryIdHex, entryIdHexToIdtimestampBe8 } from "./entry-id.js";
 export type { DecodedEntryId } from "./entry-id.js";
 
@@ -180,7 +224,9 @@ export {
   verifyCheckpointChain,
   CheckpointHighSSignatureError,
   CheckpointProtectedHeaderAlgError,
+  CheckpointAlgUnsupportedError,
   CheckpointSignedSizeMismatchError,
+  CheckpointVdsError,
   ConsistencyChainNotContiguousError,
   EmptyConsistencyProofsError,
   type CheckpointChainLink,
@@ -190,13 +236,6 @@ export {
 /** One relayed consistency proof; `CheckpointConsistencyProof.proofs` holds
  * the chain of them a checkpoint carries (ADR-0066 D2). */
 export type { DecodedConsistencyProof } from "./decode-checkpoint-consistency-proof.js";
-/**
- * Univocity leaf commitment hash. Was CLI-private (forestrie-cli's own
- * mirror, "hoist to the library when the FOR-297 multi-hop resolver lands");
- * exported here as of plan-2607-34 slice 02 Part B so consumers stop
- * duplicating it.
- */
-export { univocityLeafHash } from "./leaf-commitment.js";
 /**
  * Known-accumulator snapshot (FOR-297 D5): verify a receipt against a
  * caller-supplied on-chain accumulator read, fully offline. Hoisted from

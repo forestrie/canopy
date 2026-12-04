@@ -10,19 +10,19 @@ import {
   encodeSigStructure,
   WEBAUTHN_ENVELOPE_LABEL,
 } from "@forestrie/encoding";
-import { calculateRoot, type Proof } from "@forestrie/merklelog";
 import type { Grant } from "@forestrie/encoding";
 import { grantCommitmentHashFromGrant } from "../../src/grant-commitment.js";
-import { univocityLeafHash } from "../../src/leaf-commitment.js";
-import { SubtleHasher } from "../../src/subtle-hasher.js";
-import { inclusionProofForIndex } from "./mmr-inclusion-proof.js";
+import {
+  idtimestampBe8,
+  signedInclusionReceipt,
+  twoLeafLog,
+} from "./inclusion-receipt-fixture.js";
 import {
   buildGenesisCbor,
   generateP256KeyPair,
   grantWithData,
 } from "./grant-receipt-fixture.js";
 
-const VDS_COSE_RECEIPT_PROOFS_TAG = 396;
 const DELEGATION_CERT_LABEL = 1000;
 
 function cborBytes(value: unknown): Uint8Array {
@@ -182,34 +182,25 @@ export function idtimestampBe8ToUnixSeconds(be8: Uint8Array): number {
   return Number(ms / 1000n);
 }
 
-/** Detached-peak receipt signed by `signer`, with delegation cert at label 1000. */
+/** A receipt of inclusion signed by `signer`, with a delegation cert at label 1000. */
 export async function buildDelegatedPeakReceipt(opts: {
   signer: CryptoKeyPair;
   peak: Uint8Array;
-  proof: Proof;
+  mmrIndex: bigint;
+  path: Uint8Array[];
+  idtimestamp: bigint;
   delegationCert: Uint8Array | null;
 }): Promise<Uint8Array> {
-  const protectedInner = cborBytes(new Map<number, unknown>([[1, -7]]));
-  const sig = await es256Sign(
-    opts.signer.privateKey,
-    protectedInner,
-    opts.peak,
-  );
-  const mmrIndex = opts.proof.mmrIndex ?? opts.proof.leafIndex ?? 0n;
-  const inclusionProofEntry = new Map<number, unknown>([
-    [1, mmrIndex],
-    [2, opts.proof.path],
-  ]);
-  const unprot = new Map<number, unknown>([
-    [
-      VDS_COSE_RECEIPT_PROOFS_TAG,
-      new Map<number, unknown>([[-1, [inclusionProofEntry]]]),
-    ],
-  ]);
-  if (opts.delegationCert) {
-    unprot.set(DELEGATION_CERT_LABEL, opts.delegationCert);
-  }
-  return cborBytes([protectedInner, unprot, null, sig]);
+  return signedInclusionReceipt({
+    signer: opts.signer.privateKey,
+    peak: opts.peak,
+    mmrIndex: opts.mmrIndex,
+    path: opts.path,
+    idtimestamp: opts.idtimestamp,
+    extras: opts.delegationCert
+      ? new Map<number, unknown>([[DELEGATION_CERT_LABEL, opts.delegationCert]])
+      : new Map(),
+  });
 }
 
 export async function buildDelegatedGrantReceiptFixture(opts?: {
@@ -233,7 +224,7 @@ export async function buildDelegatedGrantReceiptFixture(opts?: {
   genesisCbor: Uint8Array;
   receiptCbor: Uint8Array;
   grant: Grant;
-  idtimestampBe8: Uint8Array;
+  idtimestamp: bigint;
   /** The log owner (cert issuer) public key, raw 64-byte x||y — the value a
    * caller would supply as a known log key (FOR-297 WithKeys entry). */
   ownerPublicKeyXy: Uint8Array;
@@ -250,28 +241,12 @@ export async function buildDelegatedGrantReceiptFixture(opts?: {
 
   const logId = "660e8400-e29b-41d4-a716-446655440001";
   const grant = grantWithData(logId, bootstrapKey);
-  const idtimestampBe8 = new Uint8Array(8).fill(0x02);
-
-  const inner0 = await grantCommitmentHashFromGrant(
-    grantWithData(logId, new Uint8Array(64).fill(0xaa)),
-  );
-  const inner1 = await grantCommitmentHashFromGrant(grant);
-  const id0 = new Uint8Array(8).fill(0x01);
-  const leaf0Hash = await univocityLeafHash(id0, inner0);
-  const leaf1Hash = await univocityLeafHash(idtimestampBe8, inner1);
-
-  const getHash = (i: bigint) => (i === 0n ? leaf0Hash : leaf1Hash);
-  const proof: Proof = {
-    path: inclusionProofForIndex(getHash, 1n, 1n),
-    mmrIndex: 1n,
-  };
-  const hasher = new SubtleHasher();
-  const peak = await calculateRoot(hasher, leaf1Hash, proof, 1n);
+  const log = await twoLeafLog(await grantCommitmentHashFromGrant(grant));
 
   const certRoot = opts?.wrongRoot ? await generateP256KeyPair() : rootKeyPair;
   // Derive the cert's validity window from the leaf's own idtimestamp so the
   // positive case is self-consistent (expiry-at-issuance, not wall-clock).
-  const leafTime = idtimestampBe8ToUnixSeconds(idtimestampBe8);
+  const leafTime = idtimestampBe8ToUnixSeconds(idtimestampBe8(log.idtimestamp));
   // Leaf is at mmrIndex 1. A non-covering cert sets mmrEnd below the leaf so the
   // leaf (a lower bound on the checkpoint's treeSize-1) is beyond the authorized
   // horizon; a covering cert is wide (mmrStart=0, the lane norm).
@@ -294,8 +269,10 @@ export async function buildDelegatedGrantReceiptFixture(opts?: {
 
   const receiptCbor = await buildDelegatedPeakReceipt({
     signer: delegatedKeyPair,
-    peak,
-    proof,
+    peak: log.peak,
+    mmrIndex: log.mmrIndex,
+    path: log.path,
+    idtimestamp: log.idtimestamp,
     delegationCert,
   });
 
@@ -303,7 +280,7 @@ export async function buildDelegatedGrantReceiptFixture(opts?: {
     genesisCbor: buildGenesisCbor(bootstrapKey, logId),
     receiptCbor,
     grant,
-    idtimestampBe8,
+    idtimestamp: log.idtimestamp,
     ownerPublicKeyXy: bootstrapKey,
   };
 }

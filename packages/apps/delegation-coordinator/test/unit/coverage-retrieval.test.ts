@@ -18,9 +18,10 @@ import {
 import { describe, expect, it } from "vitest";
 import { signOnchainDelegationEs256 } from "@forestrie/delegation-cose";
 import {
+  encodeInclusionReceipt,
+  encodeTsLeafData,
   resolveDelegatedVerifyKey,
-  univocityLeafHash,
-  verifyReceiptOfflineWithKeys,
+  verifyEntryReceiptOfflineWithKeys,
 } from "@forestrie/receipt-verify";
 import { bytesToBase64 } from "../../src/encoding.js";
 import { sha256Hex } from "../../src/certificate-key.js";
@@ -670,56 +671,54 @@ describe("FOR-421 hermetic positive advance-delegation", () => {
     // FOR-423 (Tier 2): a full delegated RECEIPT built over the coordinator-SERVED
     // advance cert offline-verifies end-to-end. Sign a minimal single-leaf
     // checkpoint (peak = leaf) with the delegated PRIVATE key, attach the served
-    // cert at label 1000 + a size-1 inclusion proof at header 396, and confirm
-    // verifyReceiptOfflineWithKeys chains cert->delegated-key, checks the
-    // signature + inclusion, and enforces the FOR-420 coverage/expiry window.
-    const idtimestampBe8 = new Uint8Array(8).fill(0x02); // within the cert window
-    const statement = new TextEncoder().encode(`for-423 tier2 ${logUuid}`);
-    const inner = new Uint8Array(
-      await crypto.subtle.digest("SHA-256", statement),
+    // cert at label 1000 + a size-1 receipt of inclusion at header 396, and
+    // confirm verifyEntryReceiptOfflineWithKeys chains cert->delegated-key,
+    // checks the signature + inclusion, and enforces the FOR-420
+    // coverage/expiry window against the receipt's idtimestamp.
+    const idtimestamp = 0x0202020202020202n; // within the cert window
+    const entryDigest = await sha256(
+      new TextEncoder().encode(`for-423 tier2 ${logUuid}`),
     );
-    const leaf = await univocityLeafHash(idtimestampBe8, inner); // = peak (size 1)
+    const tsLeafData = encodeTsLeafData(idtimestamp);
+    // The -01 leaf at index 0 (protocol ADR-0072 D1), = peak (size 1):
+    // SHA-256(0x00 || BE8(1) || SHA-256(ts-leaf-data) || entry-digest).
+    const leaf = await sha256(
+      new Uint8Array([
+        0x00,
+        ...[0, 0, 0, 0, 0, 0, 0, 1],
+        ...(await sha256(tsLeafData)),
+        ...entryDigest,
+      ]),
+    );
 
     const protectedHdr = encodeCborDeterministic(
-      new Map<number, unknown>([[1, -7]]),
-    );
-    const sig = new Uint8Array(
-      await crypto.subtle.sign(
-        { name: "ECDSA", hash: "SHA-256" },
-        delegatedPair.privateKey,
-        encodeSigStructure(protectedHdr, new Uint8Array(0), leaf),
-      ),
-    );
-    const receiptCbor = encodeCborDeterministic([
-      protectedHdr,
       new Map<number, unknown>([
-        [
-          396,
-          new Map<number, unknown>([
-            [
-              -1,
-              [
-                new Map<number, unknown>([
-                  [1, 0],
-                  [2, []],
-                ]),
-              ],
-            ],
-          ]),
-        ],
-        [1000, served.certificate!],
+        [1, -7],
+        [395, 3],
       ]),
-      null,
-      sig,
-    ]);
+    );
+    const receiptSignedBy = async (signer: CryptoKey) =>
+      encodeInclusionReceipt({
+        protectedHeader: protectedHdr,
+        extras: new Map<number, unknown>([[1000, served.certificate!]]),
+        proofs: [{ mmrIndex: 0n, path: [], tsLeafData }],
+        signature: toLowS(
+          new Uint8Array(
+            await crypto.subtle.sign(
+              { name: "ECDSA", hash: "SHA-256" },
+              signer,
+              encodeSigStructure(protectedHdr, new Uint8Array(0), leaf),
+            ),
+          ),
+        ),
+      });
 
-    const receiptResult = await verifyReceiptOfflineWithKeys({
+    const receiptResult = await verifyEntryReceiptOfflineWithKeys({
       trustKeys: [rootVerifyKey],
-      receiptCbor,
-      payload: statement,
-      idtimestampBe8,
+      receiptCbor: await receiptSignedBy(delegatedPair.privateKey),
+      entryDigest,
     });
-    expect(receiptResult).toEqual({ ok: true, stage: "binding" });
+    expect(receiptResult).toMatchObject({ ok: true, stage: "binding" });
 
     // A receipt whose delegation cert is served but signed by a DIFFERENT key
     // (tampered delegated signature) must fail at the signature stage.
@@ -728,42 +727,32 @@ describe("FOR-421 hermetic positive advance-delegation", () => {
       true,
       ["sign", "verify"],
     )) as CryptoKeyPair;
-    const badSig = new Uint8Array(
-      await crypto.subtle.sign(
-        { name: "ECDSA", hash: "SHA-256" },
-        otherDelegated.privateKey,
-        encodeSigStructure(protectedHdr, new Uint8Array(0), leaf),
-      ),
-    );
-    const tamperedReceipt = encodeCborDeterministic([
-      protectedHdr,
-      new Map<number, unknown>([
-        [
-          396,
-          new Map<number, unknown>([
-            [
-              -1,
-              [
-                new Map<number, unknown>([
-                  [1, 0],
-                  [2, []],
-                ]),
-              ],
-            ],
-          ]),
-        ],
-        [1000, served.certificate!],
-      ]),
-      null,
-      badSig,
-    ]);
-    const tamperedResult = await verifyReceiptOfflineWithKeys({
+    const tamperedResult = await verifyEntryReceiptOfflineWithKeys({
       trustKeys: [rootVerifyKey],
-      receiptCbor: tamperedReceipt,
-      payload: statement,
-      idtimestampBe8,
+      receiptCbor: await receiptSignedBy(otherDelegated.privateKey),
+      entryDigest,
     });
     expect(tamperedResult.ok).toBe(false);
     expect(tamperedResult.stage).toBe("signature");
   });
 });
+
+async function sha256(data: Uint8Array): Promise<Uint8Array> {
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", data));
+}
+
+const P256_N = BigInt(
+  "0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551",
+);
+
+/** The low-s twin of a P1363 r||s signature (receipts are held to low-s). */
+function toLowS(signature: Uint8Array): Uint8Array {
+  let s = 0n;
+  for (let i = 32; i < 64; i++) s = (s << 8n) | BigInt(signature[i]!);
+  if (s <= P256_N >> 1n) return signature;
+  s = P256_N - s;
+  const out = signature.slice();
+  for (let i = 0; i < 32; i++)
+    out[63 - i] = Number((s >> BigInt(8 * i)) & 0xffn);
+  return out;
+}

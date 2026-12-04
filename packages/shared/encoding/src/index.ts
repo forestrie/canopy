@@ -23,7 +23,9 @@ export {
 } from "./decode-cbor-deterministic.js";
 export {
   type CoseLabel,
+  checkProtectedHeaderCrit,
   decodeProtectedHeader,
+  walkProtectedHeader,
 } from "./decode-protected-header.js";
 export { encodeSigStructure } from "./encode-sig-structure.js";
 export {

@@ -1,37 +1,53 @@
 /**
- * Attach resolve-receipt bytes and idtimestamp to SCITT transparent statement
- * unprotected headers (Plan 0005). Deterministic receipt construction moved
- * from @forestrie/canopy-e2e-kit (plan-2607-12 Phase 2, FOR-353).
- *
- * Golden vectors for receipt construction/verification are tracked by
- * FOR-289.
+ * Attach receipts to a Signed Statement, making it a transparent statement:
+ * the receipts ride at unprotected label 394 as an array (protocol
+ * ADR-0072 D5). The idtimestamp is no longer attached beside them: it rides
+ * in each receipt's ts-leaf-data (D1). Moved from @forestrie/canopy-e2e-kit
+ * (plan-2607-12 Phase 2, FOR-353).
  */
 import {
-  COSE_LABEL_VDP,
-  mergeUnprotectedIntoCoseSign1,
+  coseUnprotectedToMap,
+  decodeCoseSign1,
+  encodeCborDeterministic,
 } from "@forestrie/encoding";
-import { HEADER_IDTIMESTAMP } from "./forest-genesis-labels.js";
+import { HEADER_RECEIPTS } from "./forest-genesis-labels.js";
+import { readStatementEnvelope } from "./statement-entry-digest.js";
 
 /**
- * SCITT transparent statement unprotected receipt label (grants.md §3.2).
- * Alias of {@link COSE_LABEL_VDP} — kept exported under this name for
- * existing callers.
+ * Set the statement's receipts (label 394) to `receipts`, replacing any it
+ * carries. The signed bytes are unchanged: the protected header, payload
+ * and signature items are copied as submitted, so a nil (detached)
+ * payload stays nil and the D2 entry-digest does not move.
+ *
+ * @throws {ReceiptRefusal} when the statement is not a strict envelope
  */
-export const HEADER_RECEIPT = COSE_LABEL_VDP;
-
-export function attachReceiptAndIdtimestampToTransparentStatement(
+export function attachReceiptsToTransparentStatement(
   statementBytes: Uint8Array,
-  receiptCborBytes: Uint8Array,
-  idtimestampBe8: Uint8Array,
+  receipts: readonly Uint8Array[],
 ): Uint8Array {
-  if (idtimestampBe8.length !== 8) {
-    throw new Error("idtimestamp must be 8 bytes (big-endian)");
+  if (receipts.length === 0) {
+    throw new Error("a transparent statement carries at least one receipt");
   }
-  return mergeUnprotectedIntoCoseSign1(
-    statementBytes,
-    new Map<number, unknown>([
-      [HEADER_RECEIPT, receiptCborBytes],
-      [HEADER_IDTIMESTAMP, idtimestampBe8],
-    ]),
-  );
+  const envelope = readStatementEnvelope(statementBytes);
+  const decoded = decodeCoseSign1(statementBytes);
+  if (!decoded) {
+    throw new Error("attachReceiptsToTransparentStatement: invalid COSE Sign1");
+  }
+  const unprotected = coseUnprotectedToMap(decoded.unprotected);
+  unprotected.set(HEADER_RECEIPTS, [...receipts]);
+  const unprotectedItem = encodeCborDeterministic(unprotected);
+  const parts = [
+    Uint8Array.of(0x84),
+    envelope.protectedItem,
+    unprotectedItem,
+    envelope.payloadItem,
+    envelope.signatureItem,
+  ];
+  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let off = 0;
+  for (const p of parts) {
+    out.set(p, off);
+    off += p.length;
+  }
+  return out;
 }

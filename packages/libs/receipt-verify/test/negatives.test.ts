@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { encodeCborDeterministic as encodeCbor } from "@forestrie/encoding";
+import {
+  COSE_LABEL_VDS,
+  encodeCborDeterministic as encodeCbor,
+} from "@forestrie/encoding";
 import { verifyGrantReceiptOffline } from "../src/verify-grant-receipt-offline.js";
+import {
+  decodeInclusionReceipt,
+  encodeInclusionReceipt,
+  encodeTsLeafData,
+} from "../src/inclusion-receipt.js";
+import { RECEIPT_PROTECTED_HEADER } from "./helpers/inclusion-receipt-fixture.js";
 import {
   buildGrantReceiptFixture,
   generateP256KeyPair,
@@ -22,7 +31,6 @@ describe("verifyGrantReceiptOffline negatives", () => {
       genesisCbor: fx.genesisCbor,
       receiptCbor: tampered,
       grant: fx.grant,
-      idtimestampBe8: fx.idtimestampBe8,
     });
     expect(result.ok).toBe(false);
     expect(result.stage).toBe("signature");
@@ -47,7 +55,6 @@ describe("verifyGrantReceiptOffline negatives", () => {
       genesisCbor: wrongGenesis,
       receiptCbor: fx.receiptCbor,
       grant: fx.grant,
-      idtimestampBe8: fx.idtimestampBe8,
     });
     expect(result).toMatchObject({
       ok: false,
@@ -57,13 +64,15 @@ describe("verifyGrantReceiptOffline negatives", () => {
   });
 
   it("rejects_wrong_idtimestamp", async () => {
+    // The idtimestamp rides in the receipt's ts-leaf-data (ADR-0072 D1), and
+    // the leaf commits it: another one rebuilds another peak.
     const fx = await buildGrantReceiptFixture();
-    const wrongTs = new Uint8Array(8).fill(0x99);
+    const receipt = decodeInclusionReceipt(fx.receiptCbor);
+    receipt.proofs[0]!.tsLeafData = encodeTsLeafData(0x9999999999999999n);
     const result = await verifyGrantReceiptOffline({
       genesisCbor: fx.genesisCbor,
-      receiptCbor: fx.receiptCbor,
+      receiptCbor: encodeInclusionReceipt(receipt),
       grant: fx.grant,
-      idtimestampBe8: wrongTs,
     });
     expect(result).toMatchObject({
       ok: false,
@@ -74,18 +83,17 @@ describe("verifyGrantReceiptOffline negatives", () => {
 
   it("rejects_truncated_proof_396", async () => {
     const fx = await buildGrantReceiptFixture();
-    const decoded = encodeCbor([
-      new Uint8Array(encodeCbor(new Map([[1, -7]]))),
-      new Map<number, unknown>(),
-      null,
-      new Uint8Array(64).fill(1),
-    ]);
-    const badReceipt = new Uint8Array(decoded);
+    // No label 396: the receipt decodes (V37) but carries no proof.
+    const badReceipt = encodeInclusionReceipt({
+      protectedHeader: RECEIPT_PROTECTED_HEADER,
+      extras: new Map(),
+      proofs: [],
+      signature: new Uint8Array(64).fill(1),
+    });
     const result = await verifyGrantReceiptOffline({
       genesisCbor: fx.genesisCbor,
       receiptCbor: badReceipt,
       grant: fx.grant,
-      idtimestampBe8: fx.idtimestampBe8,
     });
     expect(result).toMatchObject({
       ok: false,
@@ -104,13 +112,55 @@ describe("verifyGrantReceiptOffline negatives", () => {
       genesisCbor: fx.genesisCbor,
       receiptCbor: fx.receiptCbor,
       grant: wrongGrant,
-      idtimestampBe8: fx.idtimestampBe8,
     });
     expect(result).toMatchObject({
       ok: false,
       stage: "signature",
       reason: "signature_invalid",
     });
+  });
+
+  // ADR-0072's amendment of ADR-0045 section 5: these controls all fail at
+  // the parse stage with a stable reason. An attached payload and more than
+  // one proof need a hand-built receipt: known-accumulator.test.ts and
+  // checkpoint-multi-proof.test.ts.
+  it.each([
+    ["path_too_long", "a path over the 62 bound"],
+    ["ts_leaf_data_unsupported", "a leaf without ts-leaf-data"],
+    ["vds_unsupported", "vds 2"],
+    ["vds_unsupported", "vds 2 with an unsupported crit"],
+  ] as const)("rejects %s (%s) at the parse stage", async (reason, what) => {
+    const fx = await buildGrantReceiptFixture();
+    const receipt = decodeInclusionReceipt(fx.receiptCbor);
+    const proof = receipt.proofs[0]!;
+    if (what === "a path over the 62 bound") {
+      proof.path = Array.from({ length: 63 }, () => new Uint8Array(32));
+    } else if (what === "a leaf without ts-leaf-data") {
+      proof.tsLeafData = null;
+    } else if (what === "vds 2") {
+      receipt.protectedHeader = encodeCbor(
+        new Map<number, unknown>([
+          [1, -7],
+          [COSE_LABEL_VDS, 2],
+        ]),
+      );
+    } else {
+      // The reference and go-merklelog refuse vds before crit.
+      receipt.protectedHeader = encodeCbor(
+        new Map<number, unknown>([
+          [1, -7],
+          [2, [10]],
+          [10, 0],
+          [COSE_LABEL_VDS, 2],
+        ]),
+      );
+    }
+    const result = await verifyGrantReceiptOffline({
+      genesisCbor: fx.genesisCbor,
+      receiptCbor: encodeInclusionReceipt(receipt),
+      grant: fx.grant,
+    });
+    expect(result).toMatchObject({ ok: false, stage: "parse", reason });
   });
 
   it("detached_peak_sig_failure_not_inclusion_ok", async () => {
@@ -132,7 +182,6 @@ describe("verifyGrantReceiptOffline negatives", () => {
       genesisCbor: wrongGenesis,
       receiptCbor: fx.receiptCbor,
       grant: fx.grant,
-      idtimestampBe8: fx.idtimestampBe8,
     });
     expect(result).toMatchObject({
       ok: false,

@@ -2,13 +2,13 @@
  * Self-created SCITT receipts from local artifacts.
  *
  * Mirrors canopy-api resolve-receipt receipt assembly, but over local massif
- * (`.log`) and checkpoint (`.sth`) bytes instead of R2 objects. The checkpoint
- * signature covers only the accumulator, so the inclusion path is free to
- * rebuild client-side: read massif nodes, build the leaf→peak path, attach it
- * at header 396 to the checkpoint's pre-signed peak receipt. The result is
- * verify-equivalent with an API-issued receipt (FOR-334 AC: both pass
- * verifyGrantReceiptOffline identically; byte-equality is intentionally not
- * claimed — encoder-level variation is known-benign, see plan-2607-15 §2).
+ * (`.log`) and checkpoint (`.sth`) bytes instead of R2 objects. The peak
+ * receipt's signature covers only the peak, so the inclusion proof is free
+ * to rebuild client-side: read massif nodes, build the leaf→peak path, and
+ * give the checkpoint's pre-signed peak receipt the leaf's proof
+ * `[index, path, ts-leaf-data]` at header 396 (protocol ADR-0072 D1, D9,
+ * D10). The result is verify-equivalent with an API-issued receipt (FOR-334
+ * AC: both pass verifyGrantReceiptOffline identically).
  *
  * `computeAccumulatorPeak` supports the chain-anchored variant: build the path
  * at an externally attested tree size (e.g. Univocity `logState` on Base
@@ -17,26 +17,28 @@
 
 import {
   COSE_LABEL_PEAK_RECEIPTS,
-  COSE_LABEL_VDP,
   decodeCborDeterministic,
-  encodeCborDeterministic,
   readProtectedTreeSize2,
 } from "@forestrie/encoding";
 import {
-  calculateRoot,
+  includedRootChecked,
   inclusionProof,
   massifIndexFromMMRIndex,
   openMassifNodeStore,
   peakIndexForLeafProof,
   type MassifNodeStore,
-  type Proof,
 } from "@forestrie/merklelog";
 import {
   requireCoseSign1,
   toHeaderMap,
   unwrapCoseSign1Tag,
   type CoseSign1,
-} from "./parse-receipt.js";
+} from "./cose-sign1.js";
+import {
+  decodeInclusionReceipt,
+  encodeInclusionReceipt,
+  encodeTsLeafData,
+} from "./inclusion-receipt.js";
 import { decodeConsistencyProofsFromUnprotected } from "./decode-checkpoint-consistency-proof.js";
 import { SubtleHasher } from "./subtle-hasher.js";
 
@@ -100,6 +102,11 @@ export type BuildReceiptOfflineInput = {
   massifBytes: Uint8Array;
   checkpointBytes: Uint8Array;
   mmrIndex: bigint;
+  /**
+   * The entry's idtimestamp, the first half of its entry id: the receipt
+   * carries it as the leaf's ts-leaf-data (ADR-0072 D1).
+   */
+  idtimestamp: bigint;
 };
 
 /**
@@ -150,22 +157,32 @@ export function buildReceiptOffline(
   }
 
   const proof = inclusionProof(store.get, mmrLastIndex, mmrIndex);
-  return assembleReceiptFromProof(checkpoint, mmrIndex, proof);
+  return assembleReceiptFromProof(
+    checkpoint,
+    mmrIndex,
+    proof,
+    encodeTsLeafData(input.idtimestamp),
+  );
 }
 
 /**
  * Assemble a receipt from a checkpoint's pre-signed peak receipt and a
  * caller-supplied inclusion `proof` for `mmrIndex`: pick the peak receipt the
- * proof roots to, attach the proof at header 396 and copy the label-1000
- * delegation cert. The checkpoint signature covers only the accumulator (peak),
- * so the unprotected 396 header is free to carry the path — this is why a path
- * from ANY source (massif tiles here; a tile-free consistency-proof extension in
- * `freshenReceipt`) yields a `verify --genesis`-equivalent native receipt.
+ * proof roots to, give it the one proof `[mmrIndex, proof, tsLeafData]` at
+ * header 396 in place of any it carries, and copy the label-1000
+ * delegation cert. The signature covers only the peak, so the 396 header is
+ * free to carry the path — this is why a path from ANY source (massif tiles
+ * here; a tile-free consistency-proof extension in `freshenReceipt`) yields
+ * a `verify --genesis`-equivalent native receipt.
+ *
+ * @param tsLeafData - the leaf's ts-leaf-data (D1); `null` only for an
+ *   interior node
  */
 export function assembleReceiptFromProof(
   checkpoint: ParsedCheckpoint,
   mmrIndex: bigint,
   proof: Uint8Array[],
+  tsLeafData: Uint8Array | null,
 ): Uint8Array {
   if (checkpoint.mmrSize === null || checkpoint.mmrSize <= 0n) {
     throw new Error("checkpoint carries no sealed size");
@@ -183,33 +200,19 @@ export function assembleReceiptFromProof(
     );
   }
 
-  const receiptSign1 = requireCoseSign1(
-    unwrapCoseSign1Tag(decodeCborDeterministic(receiptBytes)),
-  );
-  const receiptUnprotected = toHeaderMap(receiptSign1[1]);
-
+  const peakReceipt = decodeInclusionReceipt(receiptBytes);
+  const extras = new Map(peakReceipt.extras);
   if (checkpoint.delegationCert) {
-    receiptUnprotected.set(DELEGATION_CERT_LABEL, checkpoint.delegationCert);
+    extras.set(DELEGATION_CERT_LABEL, checkpoint.delegationCert);
   }
-
-  const inclusionProofEntry = new Map<number, unknown>([
-    [1, mmrIndex],
-    [2, proof],
-  ]);
-  const verifiableProofs = new Map<number, unknown>([
-    [-1, [inclusionProofEntry]],
-  ]);
-  receiptUnprotected.set(COSE_LABEL_VDP, verifiableProofs);
-
-  // Peak receipts are signed with detached payload; emit nil so verify uses
-  // the peak derived from the inclusion proof.
-  const assembled: CoseSign1 = [
-    receiptSign1[0],
-    receiptUnprotected,
-    null,
-    receiptSign1[3],
-  ];
-  return cborBytes(assembled);
+  // Peak receipts are signed over a detached peak; the receipt stays
+  // detached, so verify derives the peak from the inclusion proof (D10.2).
+  return encodeInclusionReceipt({
+    protectedHeader: peakReceipt.protectedHeader,
+    extras,
+    proofs: [{ mmrIndex, path: proof, tsLeafData }],
+    signature: peakReceipt.signature,
+  });
 }
 
 export type ComputedAccumulatorPeak = {
@@ -243,12 +246,11 @@ export async function computeAccumulatorPeak(opts: {
   const store = openMassifNodeStore(opts.massifBytes);
   const leafValue = store.get(mmrIndex);
   const path = inclusionProof(store.get, mmrSize - 1n, mmrIndex);
-  const proof: Proof = { path, mmrIndex };
-  const peak = await calculateRoot(
+  const peak = await includedRootChecked(
     new SubtleHasher(),
-    leafValue,
-    proof,
     mmrIndex,
+    leafValue,
+    path,
   );
   return {
     peak,
@@ -259,10 +261,6 @@ export async function computeAccumulatorPeak(opts: {
 }
 
 // --- helpers ---
-
-function cborBytes(value: unknown): Uint8Array {
-  return encodeCborDeterministic(value);
-}
 
 /**
  * Sealed mmr size from a format-v3 checkpoint: the SIGNED `tree-size-2`

@@ -5,16 +5,16 @@
  * sth(0→3) → sth(3→7) → sth(7→10) → sth(10→15) (ADR-0056 entry-boundary
  * bases for 2-leaf massifs; 3→10 exercises a genuine right-peak link).
  *
- * Leaves are the KAT-39 rule `H(BE8(mmrIndex))`, so the tree is fully
- * deterministic; only the signing key is generated (its public half is
- * frozen in the golden manifest).
+ * Leaf n is the -01 leaf (protocol ADR-0072 D1) of entry-digest
+ * `H(BE8(n))` and idtimestamp `BURIAL_IDTIMESTAMP_BASE + n`, so the tree is
+ * fully deterministic; only the signing key is generated (its public half
+ * is frozen in the golden manifest).
  */
 import {
   COSE_LABEL_TREE_SIZE_2,
   COSE_LABEL_VDP,
   COSE_LABEL_VDS,
   VDP_CONSISTENCY_PROOF_KEY,
-  VDP_INCLUSION_PROOF_KEY,
   VDS_MMR_CONSISTENCY,
   encodeCborDeterministic,
   encodeSigStructure,
@@ -29,6 +29,10 @@ import {
 import { accumulatorPayload } from "../../src/checkpoint-chain.js";
 import { toLowS } from "./to-low-s.js";
 import { SubtleHasher } from "../../src/subtle-hasher.js";
+import { leafAt, signedInclusionReceipt } from "./inclusion-receipt-fixture.js";
+
+/** Leaf n's idtimestamp is this plus n. */
+export const BURIAL_IDTIMESTAMP_BASE = 0x0190000000000000n;
 
 async function sha256(...parts: Uint8Array[]): Promise<Uint8Array> {
   const total = parts.reduce((s, p) => s + p.length, 0);
@@ -84,9 +88,12 @@ async function sign(
 export type BurialBundleFixture = {
   /** Retained chain in ascending order: 0→3, 3→7, 7→10, 10→15. */
   checkpoints: Uint8Array[];
-  /** Old-era peak receipt: leaf mmrIndex 1, detached peak = node 2. */
+  /** Old-era receipt of inclusion: leaf mmrIndex 1, detached peak = node 2. */
   receiptCbor: Uint8Array;
-  /** Leaf value the receipt's proof path starts from: H(BE8(1)). */
+  /** The leaf's entry-digest, H(BE8(1)), and its idtimestamp. */
+  entryDigest: Uint8Array;
+  idtimestamp: bigint;
+  /** Leaf value the receipt's proof path starts from. */
   leafHash: Uint8Array;
   leafMmrIndex: bigint;
   /** The buried peak the receipt commits to (node 2). */
@@ -111,19 +118,25 @@ export async function buildBurialBundleFixture(): Promise<BurialBundleFixture> {
 
   const nodes: Uint8Array[] = [];
   for (let leaf = 0n; leaf < 8n; leaf++) {
-    await addLeaf(nodes, await sha256(be8(mmrIndex(leaf))));
+    await addLeaf(
+      nodes,
+      await leafAt(
+        mmrIndex(leaf),
+        BURIAL_IDTIMESTAMP_BASE + leaf,
+        await sha256(be8(leaf)),
+      ),
+    );
   }
   const getHash = (i: bigint) => nodes[Number(i)]!;
   const peaksAt = (lastIndex: bigint) => peakMMRIndexes(lastIndex).map(getHash);
 
   const hasher = new SubtleHasher();
-  // The old-era RECEIPT (built below) is signed with a plain protected
-  // header — receipts do not carry the tree-size label (ADR-0066 D3
-  // reserves it for checkpoints). Each CHECKPOINT gets its own protected
+  // The old-era RECEIPT (built below) carries a receipt of inclusion's
+  // protected header — receipts do not carry the tree-size label (ADR-0066
+  // D3 reserves it for checkpoints). Each CHECKPOINT gets its own protected
   // header carrying the SIGNED tree-size-2 for that link (ADR-0066 D1 as
   // amended), built per-call in `buildCheckpoint` below; tree-size-1 is not
   // signed.
-  const protectedBstr = encodeCborDeterministic(new Map([[1, -7]]));
 
   const buildCheckpoint = async (
     sizeFrom: bigint,
@@ -187,32 +200,20 @@ export async function buildBurialBundleFixture(): Promise<BurialBundleFixture> {
   const leafMmrIndex = 1n;
   const leafHash = nodes[1]!;
   const buriedPeak = nodes[2]!;
-  const receiptSig = await sign(keyPair, protectedBstr, buriedPeak);
-  const receiptCbor = encodeCborDeterministic([
-    protectedBstr,
-    new Map<number, unknown>([
-      [
-        COSE_LABEL_VDP,
-        new Map<number, unknown>([
-          [
-            VDP_INCLUSION_PROOF_KEY,
-            [
-              new Map<number, unknown>([
-                [1, leafMmrIndex],
-                [2, [nodes[0]!]],
-              ]),
-            ],
-          ],
-        ]),
-      ],
-    ]),
-    null,
-    receiptSig,
-  ]);
+  const idtimestamp = BURIAL_IDTIMESTAMP_BASE + 1n;
+  const receiptCbor = await signedInclusionReceipt({
+    signer: keyPair.privateKey,
+    peak: buriedPeak,
+    mmrIndex: leafMmrIndex,
+    path: [nodes[0]!],
+    idtimestamp,
+  });
 
   return {
     checkpoints,
     receiptCbor,
+    entryDigest: await sha256(be8(1n)),
+    idtimestamp,
     leafHash,
     leafMmrIndex,
     buriedPeak,

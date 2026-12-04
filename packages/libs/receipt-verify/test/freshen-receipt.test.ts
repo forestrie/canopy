@@ -10,10 +10,10 @@ import { freshenReceipt } from "../src/freshen-receipt.js";
 import { CheckpointSignedSizeMismatchError } from "../src/checkpoint-chain.js";
 import { EmptyConsistencyProofsError } from "../src/decode-checkpoint-consistency-proof.js";
 import { buildReceiptOffline } from "../src/build-receipt-offline.js";
-import { parseReceipt } from "../src/parse-receipt.js";
+import { decodeInclusionReceipt } from "../src/inclusion-receipt.js";
 import { verifyGrantReceiptOffline } from "../src/verify-grant-receipt-offline.js";
 import { grantCommitmentHashFromGrant } from "../src/grant-commitment.js";
-import { univocityLeafHash } from "../src/leaf-commitment.js";
+import { leafAt } from "./helpers/inclusion-receipt-fixture.js";
 import {
   buildGenesisCbor,
   generateP256KeyPair,
@@ -41,12 +41,16 @@ const MASSIF_HEIGHT = 3; // 4 leaves per massif (size 7)
  *   nodes: 0=leaf0 1=leaf1 2=H(3|n0|n1) 3=leaf2 4=leaf3 5=H(6|n3|n4) 6=H(7|n2|n5)
  *   peaks: size 3 -> [n2]; size 4 -> [n2, n3]; size 7 -> [n6]
  */
-async function grantLeaf(grantData: Uint8Array, idFill: number) {
+async function grantLeaf(
+  grantData: Uint8Array,
+  mmrIndex: bigint,
+  idFill: number,
+) {
   const grant = grantWithData(LOG_ID, grantData);
-  const idtimestampBe8 = new Uint8Array(8).fill(idFill);
-  const inner = await grantCommitmentHashFromGrant(grant);
-  const leafHash = await univocityLeafHash(idtimestampBe8, inner);
-  return { grant, idtimestampBe8, leafHash };
+  const idtimestamp = BigInt(idFill) * 0x0101010101010101n;
+  const entryDigest = await grantCommitmentHashFromGrant(grant);
+  const leafHash = await leafAt(mmrIndex, idtimestamp, entryDigest);
+  return { grant, idtimestamp, entryDigest, leafHash };
 }
 
 async function buildFixture() {
@@ -60,10 +64,10 @@ async function buildFixture() {
   const bootstrapKey = rootRaw.slice(1);
   const genesisCbor = buildGenesisCbor(bootstrapKey, LOG_ID);
 
-  const leaf0 = await grantLeaf(new Uint8Array(64).fill(0xaa), 0x01);
-  const leaf1 = await grantLeaf(bootstrapKey, 0x02);
-  const leaf2 = await grantLeaf(new Uint8Array(64).fill(0xbb), 0x03);
-  const leaf3 = await grantLeaf(new Uint8Array(64).fill(0xcc), 0x04);
+  const leaf0 = await grantLeaf(new Uint8Array(64).fill(0xaa), 0n, 0x01);
+  const leaf1 = await grantLeaf(bootstrapKey, 1n, 0x02);
+  const leaf2 = await grantLeaf(new Uint8Array(64).fill(0xbb), 3n, 0x03);
+  const leaf3 = await grantLeaf(new Uint8Array(64).fill(0xcc), 4n, 0x04);
 
   const n0 = leaf0.leafHash;
   const n1 = leaf1.leafHash;
@@ -102,10 +106,11 @@ async function buildFixture15() {
   const genesisCbor = buildGenesisCbor(bootstrapKey, LOG_ID);
 
   const leaves = [];
+  const leafIndices = [0n, 1n, 3n, 4n, 7n, 8n, 10n, 11n];
   for (let i = 0; i < 8; i++) {
     // leaf1 is the genesis-anchored grant (commits the bootstrap key).
     const data = i === 1 ? bootstrapKey : new Uint8Array(64).fill(0xa0 + i);
-    leaves.push(await grantLeaf(data, 0x10 + i));
+    leaves.push(await grantLeaf(data, leafIndices[i]!, 0x10 + i));
   }
   const h = leaves.map((l) => l.leafHash);
   const n2 = await positionCommittedInteriorHash(3n, h[0]!, h[1]!);
@@ -159,6 +164,7 @@ describe("freshenReceipt (FOR-418)", () => {
       massifBytes: fx.massif7,
       checkpointBytes: oldCheckpoint,
       mmrIndex: 1n,
+      idtimestamp: fx.leaf1.idtimestamp,
     });
 
     // --- latest checkpoint at size 7 (single peak node 6) ---
@@ -191,7 +197,7 @@ describe("freshenReceipt (FOR-418)", () => {
 
     const result = await freshenReceipt({
       oldReceiptBytes: oldReceipt,
-      leafValue: fx.leaf1.leafHash,
+      entryDigest: fx.leaf1.entryDigest,
       consistencyProofs: [link],
       trustedBase: { size: 3n, accumulator: aOld },
       latestCheckpointBytes: latestCheckpoint,
@@ -204,9 +210,8 @@ describe("freshenReceipt (FOR-418)", () => {
       genesisCbor: fx.genesisCbor,
       receiptCbor: result.receipt,
       grant: fx.leaf1.grant,
-      idtimestampBe8: fx.leaf1.idtimestampBe8,
     });
-    expect(verified).toEqual({ ok: true, stage: "binding" });
+    expect(verified).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("freshens a leaf whose old peak was a RIGHT peak (ordinal != mmr index)", async () => {
@@ -228,6 +233,7 @@ describe("freshenReceipt (FOR-418)", () => {
       massifBytes: fx.massif7,
       checkpointBytes: oldCheckpoint,
       mmrIndex: 3n,
+      idtimestamp: fx.leaf2.idtimestamp,
     });
     const latestCheckpoint = buildV2CheckpointBytes({
       mmrSize: 7n,
@@ -256,7 +262,7 @@ describe("freshenReceipt (FOR-418)", () => {
 
     const result = await freshenReceipt({
       oldReceiptBytes: oldReceipt,
-      leafValue: fx.leaf2.leafHash,
+      entryDigest: fx.leaf2.entryDigest,
       consistencyProofs: [link],
       trustedBase: { size: 4n, accumulator: aOld },
       latestCheckpointBytes: latestCheckpoint,
@@ -264,9 +270,9 @@ describe("freshenReceipt (FOR-418)", () => {
 
     expect(result.sealedSize).toBe(7n);
     // the emitted path is exactly the size-7 inclusion path for MMR index 3.
-    const { proof } = parseReceipt(result.receipt);
-    expect(proof.mmrIndex).toBe(3n);
-    expect(proof.path).toEqual([fx.nodes[4]!, fx.nodes[2]!]);
+    const [proof] = decodeInclusionReceipt(result.receipt).proofs;
+    expect(proof!.mmrIndex).toBe(3n);
+    expect(proof!.path).toEqual([fx.nodes[4]!, fx.nodes[2]!]);
   });
 
   it("freshens across a MULTI-LINK chain (3 -> 7 -> 15) and it verifies", async () => {
@@ -284,6 +290,7 @@ describe("freshenReceipt (FOR-418)", () => {
       massifBytes: fx.massif0,
       checkpointBytes: oldCheckpoint,
       mmrIndex: 1n,
+      idtimestamp: fx.leaf1.idtimestamp,
     });
     const latestCheckpoint = buildV2CheckpointBytes({
       mmrSize: 15n,
@@ -330,7 +337,7 @@ describe("freshenReceipt (FOR-418)", () => {
 
     const result = await freshenReceipt({
       oldReceiptBytes: oldReceipt,
-      leafValue: fx.leaf1.leafHash,
+      entryDigest: fx.leaf1.entryDigest,
       consistencyProofs: [link1, link2],
       trustedBase: { size: 3n, accumulator: a3 },
       latestCheckpointBytes: latestCheckpoint,
@@ -341,9 +348,8 @@ describe("freshenReceipt (FOR-418)", () => {
       genesisCbor: fx.genesisCbor,
       receiptCbor: result.receipt,
       grant: fx.leaf1.grant,
-      idtimestampBe8: fx.leaf1.idtimestampBe8,
     });
-    expect(verified).toEqual({ ok: true, stage: "binding" });
+    expect(verified).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("freshens across a genesis-rooted BASE-0 chain (0 -> 3 -> 7, no seed) and it verifies", async () => {
@@ -364,6 +370,7 @@ describe("freshenReceipt (FOR-418)", () => {
       massifBytes: fx.massif7,
       checkpointBytes: oldCheckpoint,
       mmrIndex: 1n,
+      idtimestamp: fx.leaf1.idtimestamp,
     });
     const latestCheckpoint = buildV2CheckpointBytes({
       mmrSize: 7n,
@@ -407,7 +414,7 @@ describe("freshenReceipt (FOR-418)", () => {
 
     const result = await freshenReceipt({
       oldReceiptBytes: oldReceipt,
-      leafValue: fx.leaf1.leafHash,
+      entryDigest: fx.leaf1.entryDigest,
       consistencyProofs: [link0, link1],
       // no trustedBase — folds from base 0
       latestCheckpointBytes: latestCheckpoint,
@@ -418,9 +425,8 @@ describe("freshenReceipt (FOR-418)", () => {
       genesisCbor: fx.genesisCbor,
       receiptCbor: result.receipt,
       grant: fx.leaf1.grant,
-      idtimestampBe8: fx.leaf1.idtimestampBe8,
     });
-    expect(verified).toEqual({ ok: true, stage: "binding" });
+    expect(verified).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("freshens across ONE checkpoint relaying both steps of 0 -> 3 -> 7 (ADR-0066 D2)", async () => {
@@ -442,6 +448,7 @@ describe("freshenReceipt (FOR-418)", () => {
       massifBytes: fx.massif7,
       checkpointBytes: oldCheckpoint,
       mmrIndex: 1n,
+      idtimestamp: fx.leaf1.idtimestamp,
     });
     const latestCheckpoint = buildV2CheckpointBytes({
       mmrSize: 7n,
@@ -476,7 +483,7 @@ describe("freshenReceipt (FOR-418)", () => {
 
     const result = await freshenReceipt({
       oldReceiptBytes: oldReceipt,
-      leafValue: fx.leaf1.leafHash,
+      entryDigest: fx.leaf1.entryDigest,
       consistencyProofs: [relay],
       latestCheckpointBytes: latestCheckpoint,
     });
@@ -486,9 +493,8 @@ describe("freshenReceipt (FOR-418)", () => {
       genesisCbor: fx.genesisCbor,
       receiptCbor: result.receipt,
       grant: fx.leaf1.grant,
-      idtimestampBe8: fx.leaf1.idtimestampBe8,
     });
-    expect(verified).toEqual({ ok: true, stage: "binding" });
+    expect(verified).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("rejects a relay whose second proof does not continue its first", async () => {
@@ -505,6 +511,7 @@ describe("freshenReceipt (FOR-418)", () => {
       massifBytes: fx.massif7,
       checkpointBytes: oldCheckpoint,
       mmrIndex: 1n,
+      idtimestamp: fx.leaf1.idtimestamp,
     });
     const latestCheckpoint = buildV2CheckpointBytes({
       mmrSize: 7n,
@@ -542,7 +549,7 @@ describe("freshenReceipt (FOR-418)", () => {
     await expect(
       freshenReceipt({
         oldReceiptBytes: oldReceipt,
-        leafValue: fx.leaf1.leafHash,
+        entryDigest: fx.leaf1.entryDigest,
         consistencyProofs: [relay],
         latestCheckpointBytes: latestCheckpoint,
       }),
@@ -568,6 +575,7 @@ describe("freshenReceipt (FOR-418)", () => {
       massifBytes: fx.massif7,
       checkpointBytes: oldCheckpoint,
       mmrIndex: 1n,
+      idtimestamp: fx.leaf1.idtimestamp,
     });
     const latestCheckpoint = buildV2CheckpointBytes({
       mmrSize: 3n,
@@ -585,7 +593,7 @@ describe("freshenReceipt (FOR-418)", () => {
     await expect(
       freshenReceipt({
         oldReceiptBytes: oldReceipt,
-        leafValue: fx.leaf1.leafHash,
+        entryDigest: fx.leaf1.entryDigest,
         consistencyProofs: [emptyLink],
         latestCheckpointBytes: latestCheckpoint,
       }),
@@ -606,6 +614,7 @@ describe("freshenReceipt (FOR-418)", () => {
       massifBytes: fx.massif7,
       checkpointBytes: oldCheckpoint,
       mmrIndex: 1n,
+      idtimestamp: fx.leaf1.idtimestamp,
     });
     // The link reaches size 7, but the checkpoint we borrow from sealed size 4.
     const mismatchedCheckpoint = buildV2CheckpointBytes({
@@ -635,7 +644,7 @@ describe("freshenReceipt (FOR-418)", () => {
     await expect(
       freshenReceipt({
         oldReceiptBytes: oldReceipt,
-        leafValue: fx.leaf1.leafHash,
+        entryDigest: fx.leaf1.entryDigest,
         consistencyProofs: [link],
         trustedBase: { size: 3n, accumulator: aOld },
         latestCheckpointBytes: mismatchedCheckpoint,
@@ -657,6 +666,7 @@ describe("freshenReceipt (FOR-418)", () => {
       massifBytes: fx.massif7,
       checkpointBytes: oldCheckpoint,
       mmrIndex: 1n,
+      idtimestamp: fx.leaf1.idtimestamp,
     });
     const latestCheckpoint = buildV2CheckpointBytes({
       mmrSize: 7n,
@@ -684,7 +694,7 @@ describe("freshenReceipt (FOR-418)", () => {
     await expect(
       freshenReceipt({
         oldReceiptBytes: oldReceipt,
-        leafValue: new Uint8Array(32).fill(0xee), // wrong leaf
+        entryDigest: new Uint8Array(32).fill(0xee), // wrong entry
         consistencyProofs: [link],
         trustedBase: { size: 3n, accumulator: aOld },
         latestCheckpointBytes: latestCheckpoint,
@@ -708,6 +718,7 @@ describe("freshenReceipt folds from the CALLER's trusted base (ADR-0066 D5.4)", 
         massifBytes: fx.massif7,
         checkpointBytes: oldCheckpoint,
         mmrIndex: 1n,
+        idtimestamp: fx.leaf1.idtimestamp,
       }),
       latestCheckpoint: buildV2CheckpointBytes({
         mmrSize: 7n,
@@ -751,7 +762,7 @@ describe("freshenReceipt folds from the CALLER's trusted base (ADR-0066 D5.4)", 
     await expect(
       freshenReceipt({
         oldReceiptBytes: oldReceipt,
-        leafValue: fx.leaf1.leafHash,
+        entryDigest: fx.leaf1.entryDigest,
         consistencyProofs: [link],
         trustedBase: { size: 5n, accumulator: a4 },
         latestCheckpointBytes: latestCheckpoint,
@@ -792,7 +803,7 @@ describe("freshenReceipt folds from the CALLER's trusted base (ADR-0066 D5.4)", 
     await expect(
       freshenReceipt({
         oldReceiptBytes: oldReceipt,
-        leafValue: fx.leaf1.leafHash,
+        entryDigest: fx.leaf1.entryDigest,
         consistencyProofs: [link],
         trustedBase: { size: 7n, accumulator: a7 },
         latestCheckpointBytes: latestCheckpoint,
@@ -817,6 +828,7 @@ describe("a link's signed tree-size-2 must equal its declared one (review I5)", 
         massifBytes: fx.massif7,
         checkpointBytes: oldCheckpoint,
         mmrIndex: 1n,
+        idtimestamp: fx.leaf1.idtimestamp,
       }),
       latestCheckpoint: buildV2CheckpointBytes({
         mmrSize: 7n,
@@ -867,7 +879,7 @@ describe("a link's signed tree-size-2 must equal its declared one (review I5)", 
     await expect(
       freshenReceipt({
         oldReceiptBytes: f.oldReceipt,
-        leafValue: f.fx.leaf1.leafHash,
+        entryDigest: f.fx.leaf1.entryDigest,
         consistencyProofs: [f.link],
         trustedBase: f.trustedBase,
         latestCheckpointBytes: f.latestCheckpoint,
@@ -880,7 +892,7 @@ describe("a link's signed tree-size-2 must equal its declared one (review I5)", 
     await expect(
       freshenReceipt({
         oldReceiptBytes: f.oldReceipt,
-        leafValue: f.fx.leaf1.leafHash,
+        entryDigest: f.fx.leaf1.entryDigest,
         consistencyProofs: [f.link],
         trustedBase: f.trustedBase,
         latestCheckpointBytes: f.latestCheckpoint,
@@ -894,7 +906,7 @@ describe("a link's signed tree-size-2 must equal its declared one (review I5)", 
     const f = await link(7n);
     const result = await freshenReceipt({
       oldReceiptBytes: f.oldReceipt,
-      leafValue: f.fx.leaf1.leafHash,
+      entryDigest: f.fx.leaf1.entryDigest,
       consistencyProofs: [f.link],
       trustedBase: f.trustedBase,
       latestCheckpointBytes: f.latestCheckpoint,

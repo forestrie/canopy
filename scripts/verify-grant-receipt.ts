@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Offline grant receipt verification CLI (FOR-282 / ADR-0045).
- * No network during verify.
+ * No network during verify. The receipt carries the grant's idtimestamp in
+ * its ts-leaf-data (protocol ADR-0072 D1), so none is supplied.
  */
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
@@ -19,7 +20,6 @@ const { values } = parseArgs({
     grant: { type: "string" },
     "grant-b64": { type: "string" },
     "grant-response": { type: "string" },
-    "idtimestamp-be8": { type: "string" },
   },
 });
 
@@ -37,7 +37,7 @@ async function main(): Promise<void> {
   const receiptPath = values.receipt;
   if (!genesisPath || !receiptPath) {
     console.error(
-      "Usage: verify-grant-receipt --genesis PATH --receipt PATH (--grant-b64 B64 | --grant PATH | --grant-response PATH) [--idtimestamp-be8 PATH]",
+      "Usage: verify-grant-receipt --genesis PATH --receipt PATH (--grant-b64 B64 | --grant PATH | --grant-response PATH)",
     );
     process.exit(2);
   }
@@ -46,22 +46,16 @@ async function main(): Promise<void> {
   const receiptCbor = readBytes(receiptPath);
 
   let grant;
-  let idtimestampBe8: Uint8Array | null = null;
-
   const grantResponsePath = values["grant-response"];
   if (grantResponsePath) {
-    const decoded = decodeGrantResponse(readBytes(grantResponsePath));
-    grant = decoded.grant;
-    idtimestampBe8 = decoded.idtimestamp;
+    grant = decodeGrantResponse(readBytes(grantResponsePath)).grant;
   } else {
     const grantB64 = values["grant-b64"];
     const grantPath = values.grant;
     if (grantB64) {
       const bytes = readOptionalBase64(grantB64)!;
       try {
-        const decoded = decodeForestrieGrantCose(bytes);
-        grant = decoded.grant;
-        idtimestampBe8 = decoded.idtimestampBe8;
+        grant = (await decodeForestrieGrantCose(bytes)).grant;
       } catch {
         grant = decodeGrantPayload(bytes);
       }
@@ -73,20 +67,10 @@ async function main(): Promise<void> {
     }
   }
 
-  const idtimestampPath = values["idtimestamp-be8"];
-  if (idtimestampPath) {
-    idtimestampBe8 = readBytes(idtimestampPath);
-  }
-  if (!idtimestampBe8 || idtimestampBe8.length < 8) {
-    console.error("Missing or invalid --idtimestamp-be8 (8 bytes required)");
-    process.exit(2);
-  }
-
   const result = await verifyGrantReceiptOffline({
     genesisCbor,
     receiptCbor,
     grant,
-    idtimestampBe8,
   });
 
   if (!result.ok) {

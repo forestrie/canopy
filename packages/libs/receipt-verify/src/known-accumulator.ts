@@ -30,20 +30,20 @@
  */
 
 import {
+  VDS_MMR_CONSISTENCY,
   decodeCborDeterministic,
   encodeCborDeterministic,
 } from "@forestrie/encoding";
-import {
-  calculateRoot,
-  peakMMRIndexes,
-  type Proof,
-} from "@forestrie/merklelog";
 import { normalizeHexAddress } from "@forestrie/chain-rpc";
-import { inclusionWalkEndIndex } from "./inclusion-walk-end.js";
-import { parseReceipt } from "./parse-receipt.js";
-import { univocityLeafHash } from "./leaf-commitment.js";
-import { SubtleHasher } from "./subtle-hasher.js";
+import { decodeInclusionReceipt } from "./inclusion-receipt.js";
+import { ReceiptRefusal } from "./receipt-refusal.js";
 import type { ReceiptVerifyResult } from "./receipt-verify-result.js";
+import type { VerifiedInclusion } from "./verified-inclusion.js";
+import {
+  includedPeak,
+  readReceiptHeader,
+  refusalResult,
+} from "./verify-inclusion-receipt.js";
 
 /**
  * 16/32-byte hex or UUID log id -> the 32-byte contract key (UUID in the low
@@ -218,29 +218,33 @@ export function assertSnapshotBinding(
  */
 export async function verifyReceiptOfflineAgainstKnownAccumulator(input: {
   receiptCbor: Uint8Array;
-  idtimestampBe8: Uint8Array;
-  /** Leaf ContentHash: SHA-256(payload) or the grant commitment hash. */
-  inner: Uint8Array;
+  /**
+   * The entry's entry-digest, computed from the entry the caller holds:
+   * `statementEntryDigest` for a statement, the grant's inner hash for a
+   * grant (protocol ADR-0072 D2, D3).
+   */
+  entryDigest: Uint8Array;
   /** Trusted accumulator peaks at `size`, contract order. */
   accumulator: Uint8Array[];
   /** Anchored MMR size at the snapshot. */
   size: bigint;
 }): Promise<ReceiptVerifyResult> {
-  let parsed: { explicitPeak: Uint8Array | null; proof: Proof };
+  // The leaf (its index, ts-leaf-data and entry-digest) and the inclusion
+  // path ALWAYS decide the peak; the receipt never attaches one (D10.2).
+  let inclusion: VerifiedInclusion;
   try {
-    parsed = parseReceipt(input.receiptCbor);
-  } catch {
-    return { ok: false, stage: "parse", reason: "receipt_malformed" };
+    const receipt = decodeInclusionReceipt(input.receiptCbor);
+    // D7: vds is compared with the trusted constant, the accumulator's.
+    readReceiptHeader(receipt.protectedHeader, VDS_MMR_CONSISTENCY);
+    inclusion = await includedPeak(receipt, input.entryDigest);
+  } catch (err) {
+    if (err instanceof ReceiptRefusal) return refusalResult(err);
+    throw err;
   }
-
-  const leafIdx =
-    parsed.proof.leafIndex !== undefined
-      ? parsed.proof.leafIndex
-      : parsed.proof.mmrIndex!;
 
   // 1. Newer-than-snapshot fails CLOSED — staleness limits coverage, never
   // validity, so the remedy is a refresh, not a pass.
-  if (leafIdx >= input.size) {
+  if (inclusion.mmrIndex >= input.size) {
     return {
       ok: false,
       stage: "signature",
@@ -248,42 +252,13 @@ export async function verifyReceiptOfflineAgainstKnownAccumulator(input: {
     };
   }
 
-  // The leaf (idtimestamp ‖ inner) and inclusion path ALWAYS decide the
-  // peak. An attached payload is only a claim of what that peak is: taken on
-  // its own, any receipt attaching a real anchored peak would "verify" for
-  // any payload and idtimestamp. Same stage and reason as the main offline
-  // path's inclusion check (verifySignatureAndInclusion).
-  let recomputedPeak: Uint8Array;
-  try {
-    const leafHash = await univocityLeafHash(input.idtimestampBe8, input.inner);
-    recomputedPeak = await calculateRoot(
-      new SubtleHasher(),
-      leafHash,
-      parsed.proof,
-      leafIdx,
-    );
-  } catch {
-    return { ok: false, stage: "inclusion", reason: "inclusion_failed" };
-  }
-  if (
-    parsed.explicitPeak !== null &&
-    !bytesEqual(parsed.explicitPeak, recomputedPeak)
-  ) {
-    return { ok: false, stage: "inclusion", reason: "inclusion_failed" };
-  }
-
   // 2. Exact peak match — receipt state is a snapshot-covered accumulator.
-  // The peak must also sit at the node the inclusion walk reaches (contract
-  // order is ascending MMR index, as peakMMRIndexes lists them): a leaf hash
-  // does not commit its position, so a value match alone would leave the
-  // mmrIndex the freshness check above relies on a caller claim.
-  const peakIndex = inclusionWalkEndIndex(leafIdx, parsed.proof.path.length);
-  const p = peakMMRIndexes(input.size - 1n).indexOf(peakIndex);
-  if (p >= 0) {
-    const anchored = input.accumulator[p];
-    if (anchored !== undefined && bytesEqual(recomputedPeak, anchored)) {
-      return { ok: true, stage: "binding" };
-    }
+  // Every -01 node value commits its position (V35), so a value match binds
+  // the leaf's mmrIndex as well as its content.
+  if (
+    input.accumulator.some((anchored) => bytesEqual(anchored, inclusion.peak))
+  ) {
+    return { ok: true, stage: "binding", inclusion };
   }
 
   return {

@@ -16,8 +16,8 @@
  * ({@link refuseUnlessAnchored}: 409 while pending, 409 when conflicted), then resolves and
  * authorizes the grant via receipt inclusion
  * ({@link grantAuthorize}), checks that it **allows statement registration** on **`T`**, resolves
- * the **signer source** (ADR-0065 §4: `grantData`, or — when the statement carries a `-65801`
- * session-key endorsement — the session key that endorsement binds, verified under the
+ * the **signer source** (ADR-0071 §4: `grantData`, or — when the statement carries a session-key
+ * endorsement at protected `kcwt` — the session key that endorsement binds, verified under the
  * `grantData` root; see {@link resolveEndorsedStatementSigner}), checks **`kid`** against that
  * binding, verifies the **statement** COSE Sign1 (ES256 for **64-byte x‖y** `grantData` or the
  * endorsed session key, KS256 for **20-byte address** `grantData`), enqueues on **`T`**'s shard,
@@ -49,11 +49,17 @@ import type { ParsedKs256RootKey } from "../grant/parsed-ks256-root-key.js";
 import { verifyKs256CoseSign1, COSE_ALG_KS256 } from "../grant/ks256-verify.js";
 import { Erc1271UnavailableError } from "@forestrie/chain-rpc";
 import {
-  getSignerFromCoseSign1,
   GrantAuthErrors,
   signerMatchesGrant,
   signerMatchesStatementRegistrationGrant,
 } from "./grant-auth";
+import {
+  ReceiptRefusal,
+  protectedByteStringContent,
+  protectedHeaderItem,
+  readStatementEnvelope,
+  verifyEntrySignature,
+} from "@forestrie/receipt-verify";
 import { resolveEndorsedStatementSigner } from "./endorsed-signer.js";
 import { importEs256PublicKeyFromGrantDataXy64 } from "./custodian-grant.js";
 import { isDataLogStatementGrantFlags } from "../grant/grant-flags.js";
@@ -220,11 +226,18 @@ export async function registerSignedStatement(
       );
     }
 
-    if (!validateCoseSign1Structure(statementData)) {
-      return ClientErrors.invalidStatement("Invalid COSE Sign1 structure");
+    // Spec §5.0: the strict D2 envelope is read first, so tag 18 or none is
+    // admitted and every other shape keeps its stable reason.
+    let statementSigner: Uint8Array | null;
+    try {
+      const envelope = readStatementEnvelope(statementData);
+      const kidItem = protectedHeaderItem(envelope, 4);
+      statementSigner =
+        kidItem === null ? null : protectedByteStringContent(kidItem);
+    } catch (err) {
+      if (!(err instanceof ReceiptRefusal)) throw err;
+      return GrantAuthErrors.statementRefused(err.reason, err.message);
     }
-
-    const statementSigner = getSignerFromCoseSign1(statementData);
     const grantSignerBinding = statementSignerBindingBytes(grant);
     if (grantSignerBinding.length === 0) {
       return ClientErrors.forbidden(
@@ -232,8 +245,8 @@ export async function registerSignedStatement(
       );
     }
 
-    // --- Signer source (ADR-0065 §4): exactly one of grantData / endorsed session key ---
-    // A -65801 session-key endorsement on the statement moves BOTH the kid
+    // --- Signer source (ADR-0071 §4): exactly one of grantData / endorsed session key ---
+    // A session-key endorsement at protected kcwt moves BOTH the kid
     // binding and the verify key to the endorsed session key, after the
     // endorsement verifies under the grantData root (UV per the grant flag,
     // window vs canopy's clock). Present-but-invalid is a 403 here; nothing
@@ -252,10 +265,10 @@ export async function registerSignedStatement(
         logSignerMismatch(statementSigner, sessionX);
         return GrantAuthErrors.signerMismatch();
       }
-      const statementSigOk = await verifyCoseSign1(
+      // The unprotected header is not decoded (spec §5.5): D2 admitted it.
+      const statementSigOk = await verifyEntrySignature(
         statementData,
         signerSource.sessionKey,
-        { logFailures: true, logPrefix: "register-statement-endorsed-payload" },
       );
       if (!statementSigOk) {
         return ClientErrors.invalidStatement(
@@ -399,25 +412,6 @@ function logSignerMismatch(
     statementKidLen: statementSigner?.length ?? 0,
     grantSignerLen: grantSigner.length,
   });
-}
-
-/**
- * Basic validation of COSE Sign1 structure
- */
-function validateCoseSign1Structure(data: Uint8Array): boolean {
-  // COSE Sign1 is a CBOR array with 4 elements
-  // This is a basic check - full validation would decode and verify
-
-  if (data.length < 10) return false; // Too small to be valid
-
-  // Check for CBOR array marker (0x84 = array of 4 elements)
-  // or 0x98 followed by 0x04 for indefinite-length array
-  const firstByte = data[0];
-  if (firstByte !== 0x84 && firstByte !== 0x98) {
-    return false;
-  }
-
-  return true;
 }
 
 /**

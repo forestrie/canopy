@@ -1,3 +1,11 @@
+/**
+ * The draft -00 receipt reader canopy-api's grant path still runs: one
+ * `{1: mmrIndex, 2: path}` map proof at 396 and an optional 32-byte peak
+ * payload. `@forestrie/receipt-verify` 4.0.0 reads the -01 receipt
+ * (protocol ADR-0072) and no longer exports this; canopy-api keeps it
+ * until its own admission and grant path move to -01, with the
+ * `univocityLeafHash` leaf beside it (./leaf-commitment.ts).
+ */
 import { COSE_LABEL_VDP, decodeCborDeterministic } from "@forestrie/encoding";
 import type { Proof } from "@forestrie/merklelog";
 

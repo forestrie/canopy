@@ -30,6 +30,7 @@ import {
   SizeMustIncrease,
   SizeNotUint64,
 } from "./errors.js";
+import { includedRootChecked } from "./includedroot.js";
 import { Uint64 } from "../uint64/index.js";
 import { heightIndex } from "./math.js";
 import { arraysEqual } from "../utils/arrays.js";
@@ -109,6 +110,10 @@ export async function bagPeaks(
 /**
  * Calculates the root hash from a leaf hash and inclusion proof
  *
+ * Unbounded: consistency verification walks catenated paths with it
+ * (protocol ADR-0072 D10.9). A single inclusion path from an untrusted source
+ * goes through {@link includedRootChecked} instead.
+ *
  * Mirrors the reference `included_root` (algorithms.py): each interior node is
  * `H(pos_BE8 || left || right)` where `pos` is the 1-based node position.
  *
@@ -164,13 +169,16 @@ export async function calculateRoot(
 }
 
 /**
- * Verifies an inclusion proof
+ * Verifies an inclusion proof: the checked walk
+ * ({@link includedRootChecked}) from `leafHash` must reproduce `root`.
  *
  * @param hasher - Cryptographic hasher instance
  * @param leafHash - Hash of the leaf being proven
  * @param proof - Inclusion proof
  * @param root - Expected root hash
  * @returns True if the proof is valid
+ * @throws {PathTooLong} or {PathElementLength} for a path the checked walk
+ *   refuses (protocol ADR-0072 D10.4)
  */
 export async function verifyInclusion(
   hasher: Hasher,
@@ -184,7 +192,12 @@ export async function verifyInclusion(
 
   const leafIdx =
     proof.leafIndex !== undefined ? proof.leafIndex : proof.mmrIndex!;
-  const calculatedRoot = await calculateRoot(hasher, leafHash, proof, leafIdx);
+  const calculatedRoot = await includedRootChecked(
+    hasher,
+    leafIdx,
+    leafHash,
+    proof.path,
+  );
 
   return arraysEqual(calculatedRoot, root);
 }

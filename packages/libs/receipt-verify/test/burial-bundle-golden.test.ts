@@ -14,14 +14,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { verifyCoseSign1WithParsedKey } from "@forestrie/encoding";
-import { calculateRoot } from "@forestrie/merklelog";
 import {
+  decodeInclusionReceipt,
   importEs256PublicKeyFromGrantDataXy64,
-  parseReceipt,
+  includedPeak,
   verifyCheckpointChain,
+  verifyInclusionReceipt,
 } from "../src/index.js";
-import { accumulatorPayload } from "../src/checkpoint-chain.js";
-import { SubtleHasher } from "../src/subtle-hasher.js";
 
 const dir = join(import.meta.dirname, "fixtures", "golden", "burial");
 const manifest = JSON.parse(
@@ -29,6 +28,8 @@ const manifest = JSON.parse(
 ) as {
   publicKeyXyHex: string;
   leafMmrIndex: string;
+  entryDigestHex: string;
+  idtimestamp: string;
   leafHashHex: string;
   buriedPeakHex: string;
   finalAccumulatorHex: string[];
@@ -85,21 +86,19 @@ describe("burial-bundle golden vectors (FOR-368 — frozen bytes)", () => {
   });
 
   it("the old receipt's peak recomputes, its signature verifies, and it is BURIED yet proven", async () => {
-    const { proof } = parseReceipt(receiptCbor);
-    const leafIdx = proof.leafIndex ?? proof.mmrIndex!;
-    expect(leafIdx).toBe(BigInt(manifest.leafMmrIndex));
-    const peak = await calculateRoot(
-      new SubtleHasher(),
-      fromHex(manifest.leafHashHex),
-      proof,
-      leafIdx,
-    );
-    expect(bytesEqual(peak, buriedPeak)).toBe(true);
-    expect(
-      await verifyCoseSign1WithParsedKey(receiptCbor, await trustKey(), {
-        detachedPayload: peak,
-      }),
-    ).toBe(true);
+    const result = await verifyInclusionReceipt({
+      receiptCbor,
+      entryDigest: fromHex(manifest.entryDigestHex),
+      verifyKeys: [await trustKey()],
+    });
+    expect(result).toMatchObject({
+      ok: true,
+      inclusion: {
+        mmrIndex: BigInt(manifest.leafMmrIndex),
+        idtimestamp: BigInt(manifest.idtimestamp),
+      },
+    });
+    expect(bytesEqual(result.inclusion!.peak, buriedPeak)).toBe(true);
 
     const chain = await foldChain(checkpoints);
     expect(chain.ok).toBe(true);
@@ -130,29 +129,21 @@ describe("burial-bundle golden vectors (FOR-368 — frozen bytes)", () => {
   it("a flipped receipt byte fails signature verification over the recomputed peak", async () => {
     const tampered = receiptCbor.slice();
     tampered[tampered.length - 1]! ^= 0xff;
-    const { proof } = parseReceipt(tampered);
-    const peak = await calculateRoot(
-      new SubtleHasher(),
-      fromHex(manifest.leafHashHex),
-      proof,
-      proof.leafIndex ?? proof.mmrIndex!,
-    );
-    expect(
-      await verifyCoseSign1WithParsedKey(tampered, await trustKey(), {
-        detachedPayload: peak,
-      }),
-    ).toBe(false);
+    const result = await verifyInclusionReceipt({
+      receiptCbor: tampered,
+      entryDigest: fromHex(manifest.entryDigestHex),
+      verifyKeys: [await trustKey()],
+    });
+    expect(result.ok).toBe(false);
+    expect(result.stage).toBe("signature");
   });
 
-  it("a wrong leaf hash cannot reach the buried peak (payload binding)", async () => {
-    const { proof } = parseReceipt(receiptCbor);
-    const wrongLeaf = fromHex(manifest.leafHashHex);
-    wrongLeaf[0]! ^= 0xff;
-    const peak = await calculateRoot(
-      new SubtleHasher(),
-      wrongLeaf,
-      proof,
-      proof.leafIndex ?? proof.mmrIndex!,
+  it("another entry-digest cannot reach the buried peak (payload binding)", async () => {
+    const wrong = fromHex(manifest.entryDigestHex);
+    wrong[0]! ^= 0xff;
+    const { peak } = await includedPeak(
+      decodeInclusionReceipt(receiptCbor),
+      wrong,
     );
     expect(bytesEqual(peak, buriedPeak)).toBe(false);
   });

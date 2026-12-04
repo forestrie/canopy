@@ -1,0 +1,296 @@
+{
+ "description": "Known-answer values for draft-ietf-scitt-receipts-mmr-profile, computed by running the draft's python blocks (tools/check_python_blocks.py). Leaf n is leaf_value(i, empty ts-leaf-data, SHA-256(n as 8-byte big-endian)), where i is the index of the leaf.",
+ "hash": "SHA-256",
+ "mmr39": {
+  "leaves": 21,
+  "nodes": [
+   "83b192c76313c652035b0fe7fbbeb3572016119da7a18a141296655877597c73",
+   "ad47de77a79f61f627a22fcffce27fba36dfe7aa60dce457ccb224335dafc585",
+   "adecea497c139297549beb21a6dde4d1e75475e2c44fe4d3b19e7ab125481841",
+   "869cc8ed8c2b77069f041551e7b1f487f198159941eaf506310d39ec1dbfebd6",
+   "190ba98b617666a148b439e636cd4557b251ed2f343bfb02e360506284183492",
+   "8db0c827b8a1bc73445e3c42cdd055ff389047504a47454058d05d7590e0f22c",
+   "f4a7408c95d66ca7285976c7dd78b05ef8ea68f5d869597dbadac87d9a5a6ec8",
+   "c715f5ef0a7ea219905f476cb250be059cf528489f97e45739a6b36611755c24",
+   "f6a8629482edc1f95ea894c909e448c79f1d5f3396b748dacc9a8e9326468ad9",
+   "48fa3505b7b9c3c8333a5830c218d0c261c9119d53fabb1fb550de5256e8ce03",
+   "ed40332ab9ccc5a870d0bf6c09af9ed454ed480105ea2d3b000940f15013339b",
+   "6343a94307022066711c7ec2bf012fdcb41e10def31e3ae6235d46daf7b31e6d",
+   "cd4505f28dcc04f3471e732322244015c8f660dd9333e51fa9e4a10ac57c7ebf",
+   "ce8e259cdc0f50ece61a8e02bded94c42844e198aa9d282ad0d922d40fd012fa",
+   "83799e278dd150b766d71db09de4f61df7fe2545c00752532cb9fece73b7d1ca",
+   "f29a67495e45b8fbde8250162df40a215964e0b7a64b1ded580607b8d01a2e50",
+   "d03284efb7934b79270af3bfa92aab5a69456b603f966d254d6b2c86cc6b7045",
+   "24d7d680387986215553462e268c44c2d2e2dcbcc5ee5d07c2515f82ff502838",
+   "7dea070b26a2bc9dee70783a1910d0a67f8e3d1b2ca22750690204ff617a6a26",
+   "16b70212c8ebe13dc32e172e5f73f7419da53e362cc48db13e222e3ed2b84c35",
+   "c7039a76effab8e58a5df17cd94e903f5c0c2d0dad7ec7de9ae21b0e184eeb65",
+   "2a0a08df389701aa2315b6ed955f55fd51be14cd4a300940774c9b354a96304e",
+   "b42e84ef71960abf69a1e9a13d0b6dc8c5fe6d8d611f704dc371cb8a77d25591",
+   "12d41a05f24e15be1827981b7d1ccaddd32c1a5cb0dfc1cb9b73467951d3526b",
+   "504c1256aed95ba93ee076a31fec25ab687f47fbf1ccaf9075e53a9c7f0d25c9",
+   "ef41143f1be656f93318ff2498d4e46334025080b2c5434ef7766dbeee7e2aae",
+   "8562737524ed6c6e4408588cacc0ad4e5a96dfe7b89575a87a81de0d45b44e61",
+   "185d7dfc606530f0657cc9aa8aed135596f4a020187054a666f7efaaef82eea2",
+   "28c44f50be6ec2bae114858de5de1dc8191c97fb4ce74d03bc02d79d4f81d359",
+   "597971fb2b0d9179f0cb0b20f6ea4edaa6a4e7097484b3543fdfed11bff851bd",
+   "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9",
+   "8c8aa58d5244d470f785fcb9bf326449286598ff5fc7955a1d84160c8eb977e7",
+   "bfe929e9ef221d076035e5890d5c944a8a778370cfd56887ebd4f782782e6b65",
+   "7d80df987ed830497d520a90ade7af8658aceb8c7c5713fa74855ec12e428962",
+   "abfbe2d3411ae424b62f6c7f51c000e050cdacbf3badcb28355393177ad2af11",
+   "da05b749925e3c607882824db128728e67bd525d3e10b82c050895915b7218eb",
+   "7d7332c2b663a9ebac61b7827fdb2ca238162d53a5651b45f5b0a827a6939aa7",
+   "13113375e344c7c7e02fef963a76b0d44ae2eb5be933da5688023ada1a76d51e",
+   "be38a95badf471b370da11da0facff7996b8036f816d0ef860b931ce6fef4a8e"
+  ],
+  "heights": [
+   0,
+   0,
+   1,
+   0,
+   0,
+   1,
+   2,
+   0,
+   0,
+   1,
+   0,
+   0,
+   1,
+   2,
+   3,
+   0,
+   0,
+   1,
+   0,
+   0,
+   1,
+   2,
+   0,
+   0,
+   1,
+   0,
+   0,
+   1,
+   2,
+   3,
+   4,
+   0,
+   0,
+   1,
+   0,
+   0,
+   1,
+   2,
+   0
+  ]
+ },
+ "inclusion": [
+  {
+   "index": 0,
+   "size": 39,
+   "node": "83b192c76313c652035b0fe7fbbeb3572016119da7a18a141296655877597c73",
+   "path_indices": [
+    1,
+    5,
+    13,
+    29
+   ],
+   "path": [
+    "ad47de77a79f61f627a22fcffce27fba36dfe7aa60dce457ccb224335dafc585",
+    "8db0c827b8a1bc73445e3c42cdd055ff389047504a47454058d05d7590e0f22c",
+    "ce8e259cdc0f50ece61a8e02bded94c42844e198aa9d282ad0d922d40fd012fa",
+    "597971fb2b0d9179f0cb0b20f6ea4edaa6a4e7097484b3543fdfed11bff851bd"
+   ],
+   "root": "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9"
+  },
+  {
+   "index": 17,
+   "size": 39,
+   "node": "24d7d680387986215553462e268c44c2d2e2dcbcc5ee5d07c2515f82ff502838",
+   "path_indices": [
+    20,
+    28,
+    14
+   ],
+   "path": [
+    "c7039a76effab8e58a5df17cd94e903f5c0c2d0dad7ec7de9ae21b0e184eeb65",
+    "28c44f50be6ec2bae114858de5de1dc8191c97fb4ce74d03bc02d79d4f81d359",
+    "83799e278dd150b766d71db09de4f61df7fe2545c00752532cb9fece73b7d1ca"
+   ],
+   "root": "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9"
+  },
+  {
+   "index": 30,
+   "size": 39,
+   "node": "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9",
+   "path_indices": [],
+   "path": [],
+   "root": "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9"
+  },
+  {
+   "index": 38,
+   "size": 39,
+   "node": "be38a95badf471b370da11da0facff7996b8036f816d0ef860b931ce6fef4a8e",
+   "path_indices": [],
+   "path": [],
+   "root": "be38a95badf471b370da11da0facff7996b8036f816d0ef860b931ce6fef4a8e"
+  }
+ ],
+ "consistency": [
+  {
+   "sizefrom": 0,
+   "sizeto": 39,
+   "accumulatorfrom": [],
+   "proofs": [],
+   "roots": [],
+   "right_peaks_required": 3,
+   "accumulatorto": [
+    "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9",
+    "13113375e344c7c7e02fef963a76b0d44ae2eb5be933da5688023ada1a76d51e",
+    "be38a95badf471b370da11da0facff7996b8036f816d0ef860b931ce6fef4a8e"
+   ]
+  },
+  {
+   "sizefrom": 7,
+   "sizeto": 39,
+   "accumulatorfrom": [
+    "f4a7408c95d66ca7285976c7dd78b05ef8ea68f5d869597dbadac87d9a5a6ec8"
+   ],
+   "proofs": [
+    [
+     "ce8e259cdc0f50ece61a8e02bded94c42844e198aa9d282ad0d922d40fd012fa",
+     "597971fb2b0d9179f0cb0b20f6ea4edaa6a4e7097484b3543fdfed11bff851bd"
+    ]
+   ],
+   "roots": [
+    "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9"
+   ],
+   "right_peaks_required": 2,
+   "accumulatorto": [
+    "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9",
+    "13113375e344c7c7e02fef963a76b0d44ae2eb5be933da5688023ada1a76d51e",
+    "be38a95badf471b370da11da0facff7996b8036f816d0ef860b931ce6fef4a8e"
+   ]
+  },
+  {
+   "sizefrom": 11,
+   "sizeto": 39,
+   "accumulatorfrom": [
+    "f4a7408c95d66ca7285976c7dd78b05ef8ea68f5d869597dbadac87d9a5a6ec8",
+    "48fa3505b7b9c3c8333a5830c218d0c261c9119d53fabb1fb550de5256e8ce03",
+    "ed40332ab9ccc5a870d0bf6c09af9ed454ed480105ea2d3b000940f15013339b"
+   ],
+   "proofs": [
+    [
+     "ce8e259cdc0f50ece61a8e02bded94c42844e198aa9d282ad0d922d40fd012fa",
+     "597971fb2b0d9179f0cb0b20f6ea4edaa6a4e7097484b3543fdfed11bff851bd"
+    ],
+    [
+     "cd4505f28dcc04f3471e732322244015c8f660dd9333e51fa9e4a10ac57c7ebf",
+     "f4a7408c95d66ca7285976c7dd78b05ef8ea68f5d869597dbadac87d9a5a6ec8",
+     "597971fb2b0d9179f0cb0b20f6ea4edaa6a4e7097484b3543fdfed11bff851bd"
+    ],
+    [
+     "6343a94307022066711c7ec2bf012fdcb41e10def31e3ae6235d46daf7b31e6d",
+     "48fa3505b7b9c3c8333a5830c218d0c261c9119d53fabb1fb550de5256e8ce03",
+     "f4a7408c95d66ca7285976c7dd78b05ef8ea68f5d869597dbadac87d9a5a6ec8",
+     "597971fb2b0d9179f0cb0b20f6ea4edaa6a4e7097484b3543fdfed11bff851bd"
+    ]
+   ],
+   "roots": [
+    "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9"
+   ],
+   "right_peaks_required": 2,
+   "accumulatorto": [
+    "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9",
+    "13113375e344c7c7e02fef963a76b0d44ae2eb5be933da5688023ada1a76d51e",
+    "be38a95badf471b370da11da0facff7996b8036f816d0ef860b931ce6fef4a8e"
+   ]
+  },
+  {
+   "sizefrom": 19,
+   "sizeto": 26,
+   "accumulatorfrom": [
+    "83799e278dd150b766d71db09de4f61df7fe2545c00752532cb9fece73b7d1ca",
+    "24d7d680387986215553462e268c44c2d2e2dcbcc5ee5d07c2515f82ff502838",
+    "7dea070b26a2bc9dee70783a1910d0a67f8e3d1b2ca22750690204ff617a6a26"
+   ],
+   "proofs": [
+    [],
+    [
+     "c7039a76effab8e58a5df17cd94e903f5c0c2d0dad7ec7de9ae21b0e184eeb65"
+    ],
+    [
+     "16b70212c8ebe13dc32e172e5f73f7419da53e362cc48db13e222e3ed2b84c35",
+     "24d7d680387986215553462e268c44c2d2e2dcbcc5ee5d07c2515f82ff502838"
+    ]
+   ],
+   "roots": [
+    "83799e278dd150b766d71db09de4f61df7fe2545c00752532cb9fece73b7d1ca",
+    "2a0a08df389701aa2315b6ed955f55fd51be14cd4a300940774c9b354a96304e"
+   ],
+   "right_peaks_required": 2,
+   "accumulatorto": [
+    "83799e278dd150b766d71db09de4f61df7fe2545c00752532cb9fece73b7d1ca",
+    "2a0a08df389701aa2315b6ed955f55fd51be14cd4a300940774c9b354a96304e",
+    "504c1256aed95ba93ee076a31fec25ab687f47fbf1ccaf9075e53a9c7f0d25c9",
+    "ef41143f1be656f93318ff2498d4e46334025080b2c5434ef7766dbeee7e2aae"
+   ]
+  },
+  {
+   "sizefrom": 31,
+   "sizeto": 38,
+   "accumulatorfrom": [
+    "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9"
+   ],
+   "proofs": [
+    []
+   ],
+   "roots": [
+    "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9"
+   ],
+   "right_peaks_required": 1,
+   "accumulatorto": [
+    "6b68871fc6ab8c83439da5def2767b70c42e8f802c862250b31a27c36eec9fc9",
+    "13113375e344c7c7e02fef963a76b0d44ae2eb5be933da5688023ada1a76d51e"
+   ]
+  }
+ ],
+ "confusable_sizes": [
+  {
+   "sizefrom": 7,
+   "honest_sizeto": 8,
+   "declared_sizeto": 10,
+   "fold_accepts": true,
+   "roots": [
+    "f4a7408c95d66ca7285976c7dd78b05ef8ea68f5d869597dbadac87d9a5a6ec8"
+   ],
+   "right_peaks_required": 1,
+   "note": "the fold accepts; only the signed tree-size-2 compared with the proof's tree-size-2 rejects this (see Security Considerations)"
+  },
+  {
+   "sizefrom": 7,
+   "honest_sizeto": 16,
+   "declared_sizeto": 18,
+   "fold_accepts": true,
+   "roots": [
+    "83799e278dd150b766d71db09de4f61df7fe2545c00752532cb9fece73b7d1ca"
+   ],
+   "right_peaks_required": 1,
+   "note": "the fold accepts; only the signed tree-size-2 compared with the proof's tree-size-2 rejects this (see Security Considerations)"
+  },
+  {
+   "sizefrom": 7,
+   "honest_sizeto": 16,
+   "declared_sizeto": 22,
+   "fold_accepts": true,
+   "roots": [
+    "83799e278dd150b766d71db09de4f61df7fe2545c00752532cb9fece73b7d1ca"
+   ],
+   "right_peaks_required": 1,
+   "note": "the fold accepts; only the signed tree-size-2 compared with the proof's tree-size-2 rejects this (see Security Considerations)"
+  }
+ ]
+}

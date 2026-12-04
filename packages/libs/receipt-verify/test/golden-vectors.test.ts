@@ -10,7 +10,12 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { verifyGrantReceiptOffline } from "../src/index.js";
+import {
+  decodeInclusionReceipt,
+  encodeInclusionReceipt,
+  encodeTsLeafData,
+  verifyGrantReceiptOffline,
+} from "../src/index.js";
 import { grantWithData } from "./helpers/grant-receipt-fixture.js";
 
 const dir = join(import.meta.dirname, "fixtures", "golden");
@@ -19,7 +24,7 @@ const manifest = JSON.parse(
 ) as {
   logId: string;
   grantDataHex: string;
-  idtimestampBe8Hex: string;
+  idtimestamp: string;
   genesisSha256: string;
   receiptSha256: string;
 };
@@ -31,7 +36,6 @@ const receiptCbor = new Uint8Array(
 );
 const fromHex = (hex: string) => new Uint8Array(Buffer.from(hex, "hex"));
 const grant = grantWithData(manifest.logId, fromHex(manifest.grantDataHex));
-const idtimestampBe8 = fromHex(manifest.idtimestampBe8Hex);
 
 const sha256 = (bytes: Uint8Array) =>
   createHash("sha256").update(bytes).digest("hex");
@@ -47,9 +51,12 @@ describe("golden vectors (FOR-289 — frozen bytes)", () => {
       genesisCbor,
       receiptCbor,
       grant,
-      idtimestampBe8,
     });
-    expect(result).toEqual({ ok: true, stage: "binding" });
+    expect(result).toMatchObject({
+      ok: true,
+      stage: "binding",
+      inclusion: { mmrIndex: 1n, idtimestamp: BigInt(manifest.idtimestamp) },
+    });
   });
 
   it("a flipped receipt byte fails", async () => {
@@ -59,7 +66,6 @@ describe("golden vectors (FOR-289 — frozen bytes)", () => {
       genesisCbor,
       receiptCbor: tampered,
       grant,
-      idtimestampBe8,
     });
     expect(result.ok).toBe(false);
   });
@@ -71,20 +77,20 @@ describe("golden vectors (FOR-289 — frozen bytes)", () => {
       genesisCbor: tampered,
       receiptCbor,
       grant,
-      idtimestampBe8,
     });
     expect(result.ok).toBe(false);
   });
 
-  it("a wrong idtimestamp fails", async () => {
-    const wrong = idtimestampBe8.slice();
-    wrong[7]! ^= 0x01;
+  it("another idtimestamp in the ts-leaf-data fails", async () => {
+    const receipt = decodeInclusionReceipt(receiptCbor);
+    receipt.proofs[0]!.tsLeafData = encodeTsLeafData(
+      BigInt(manifest.idtimestamp) ^ 1n,
+    );
     const result = await verifyGrantReceiptOffline({
       genesisCbor,
-      receiptCbor,
+      receiptCbor: encodeInclusionReceipt(receipt),
       grant,
-      idtimestampBe8: wrong,
     });
-    expect(result.ok).toBe(false);
+    expect(result).toMatchObject({ ok: false, reason: "signature_invalid" });
   });
 });

@@ -1,41 +1,52 @@
 /**
- * The single offline rung for a passkey-rooted log (devdocs ADR-0065 §5,
- * plan-2608-14 1.2). From public artifacts only — the log root (on-chain
- * `logRootKey` == the grant's `grantData`), the exact registered leaf bytes,
- * the receipt and its idtimestamp — reconstruct:
+ * The single offline rung for a passkey-rooted log (devdocs ADR-0065 §5 as
+ * protocol
+ * [ADR-0071](https://github.com/forestrie/protocol/blob/main/adr/adr-0071-session-key-endorsement-in-kcwt.md)
+ * §4 amends it). From public artifacts only — the log root (on-chain
+ * `logRootKey` == the grant's `grantData`), the exact registered entry
+ * bytes and the receipt — reconstruct, in four stages:
  *
- *   root → endorsement (-65801 inside the leaf; -65800 verify under the
- *   root, UV per the grant flag, window from the payload)
- *     → session key
- *       → leaf: kid == session x, ES256 signature under the session key
- *         → receipt: leaf bytes hash to the receipted index (inclusion),
- *           receipted idtimestamp ∈ [notBefore, notAfter]
+ *   endorsement: the v3 token at the entry's protected `kcwt` (13)
+ *     verifies under the root, UV per the grant flag
+ *   leaf: kid == the cnf key's x, ES256 signature under the cnf key
+ *   window: the receipt's idtimestamp, in ms, is in [nbf × 1000, exp × 1000)
+ *   receipt: the entry's entry-digest and the proof's ts-leaf-data give the
+ *     leaf the path starts from; inclusion verifies
  *
- * There is exactly one route and no fallback: a leaf without an endorsement
- * is not verified under the root here (that is the plain
- * `verifyReceiptOffline*` path for root-signed logs), and the ADR-0064
- * export-fed rung (`resolveEndorsedSessionKey` over a `/receipts` export)
- * is gone — the endorsement an auditor needs is inside the committed leaf.
+ * There is exactly one route and no fallback: an entry without an
+ * endorsement is not verified under the root here (that is the plain
+ * `verifyReceiptOffline*` path for root-signed logs). An endorsement
+ * anywhere but protected `kcwt` — `kcwt` unprotected, or the retired
+ * `-65801` in either header — is `endorsement_invalid`.
  *
- * Tampering closes both ways (ADR-0065 §5): editing the endorsement changes
- * `contentHash`, so inclusion fails; substituting a different valid
- * endorsement changes the session key, so the leaf signature fails.
+ * Tampering closes both ways: editing the endorsement changes the entry's
+ * protected header, so its entry-digest and inclusion fail; substituting a
+ * different valid endorsement changes the session key, so the entry's
+ * signature fails.
  */
 
 import {
+  COSE_LABEL_KCWT,
   COSE_LABEL_SESSION_KEY_ENDORSEMENT,
-  coseUnprotectedToMap,
-  decodeCborDeterministic,
-  decodeCoseSign1,
-  verifyCoseSign1WithParsedKey,
+  WEBAUTHN_ENVELOPE_LABEL,
+  encodeSigStructure,
 } from "@forestrie/encoding";
 import { importEs256PublicKeyFromGrantDataXy64 } from "./decode-trust-root-cbor.js";
+import { decodeInclusionReceipt, readTsLeafData } from "./inclusion-receipt.js";
+import { ReceiptRefusal } from "./receipt-refusal.js";
 import { idtimestampToUnixMs } from "./resolve-delegated-verify-key.js";
 import {
   checkEndorsementWindow,
   verifySessionKeyEndorsement,
   type SessionKeyEndorsementFailureReason,
 } from "./session-key-endorsement.js";
+import {
+  byteStringContent,
+  protectedByteStringContent,
+  protectedHeaderItem,
+  readStatementEnvelope,
+  unprotectedIntegerLabels,
+} from "./statement-entry-digest.js";
 import { verifyReceiptOfflineWithKeys } from "./verify-grant-receipt-offline.js";
 
 /** COSE header label for key id (kid). */
@@ -48,12 +59,10 @@ export interface VerifyEndorsedLeafInput {
    * its kid is pinned to this x.
    */
   rootPublicKeyXY: Uint8Array;
-  /** The EXACT registered leaf bytes (COSE Sign1 carrying -65801). */
+  /** The registered entry bytes (a COSE Sign1 carrying protected kcwt). */
   statementCbor: Uint8Array;
-  /** The receipt over that leaf. */
+  /** The receipt over that entry; its ts-leaf-data gives the idtimestamp. */
   receiptCbor: Uint8Array;
-  /** The receipted idtimestamp (8 bytes, big-endian). */
-  idtimestampBe8: Uint8Array;
   /**
    * Receipt trust anchors (the sealer or, for a delegated seal, the
    * delegation-cert issuer — for a user log that is the root itself, which
@@ -85,15 +94,15 @@ export type VerifyEndorsedLeafResult =
       ok: true;
       /** The endorsed session public key, raw x‖y (64 bytes). */
       sessionPublicKeyXY: Uint8Array;
-      /** The endorsement window, unix ms inclusive. */
-      notBefore: number;
-      notAfter: number;
+      /** The endorsement window, NumericDate seconds: [nbf, exp). */
+      nbf: number;
+      exp: number;
       /** The receipted idtimestamp's time component, unix ms. */
       leafIdtimestampMs: number;
     }
   | { ok: false; stage: VerifyEndorsedLeafStage; reason: string };
 
-/** ADR-0065 §4 reason vocabulary, shared with canopy admission. */
+/** ADR-0065 §4 reason vocabulary (ADR-0071 §4), shared with admission. */
 export type EndorsementAdmissionReason =
   | "endorsement_missing"
   | "endorsement_invalid"
@@ -103,13 +112,13 @@ export type EndorsementAdmissionReason =
   | "endorsement_not_yet_valid";
 
 /**
- * Fold the endorsement verifier's fine-grained reasons into the ADR-0065 §4
- * admission vocabulary. `signature_invalid` under a coordinate anchor means
- * "a well-formed endorsement that does not chain to THIS root" — the
- * `endorsement_root_mismatch` case; a malformed window is
- * `endorsement_expired` (§4: "window, both directions, and malformed
- * windows" — no instant is inside it); everything else structural is
- * `endorsement_invalid`.
+ * Fold the endorsement verifier's fine-grained reasons into the admission
+ * vocabulary (ADR-0065 §4 as ADR-0071 §4 amends it). `signature_invalid`
+ * under a coordinate anchor means "a well-formed endorsement that does not
+ * chain to THIS root" — the `endorsement_root_mismatch` case; a malformed
+ * window is `endorsement_expired` (no instant is inside it); everything
+ * else structural — the shape, the algorithm, a wrong `typ`, a v2 or v1
+ * token — is `endorsement_invalid`.
  */
 export function endorsementAdmissionReason(
   reason: SessionKeyEndorsementFailureReason,
@@ -128,37 +137,102 @@ export function endorsementAdmissionReason(
 }
 
 /**
- * Read the endorsement bytes from a leaf's unprotected header.
- * `missing` when there is no -65801 entry; `invalid` when the entry is not
- * a byte string (present-but-unusable is never "absent").
+ * Read the endorsement from an entry's protected `kcwt` (ADR-0071 §1, §4).
+ *
+ * - `ok`: the token as its own encoded item, and the entry's kid when that
+ *   is a byte string.
+ * - `missing`: no endorsement anywhere; the `grantData` binding applies.
+ * - `invalid`: an endorsement where none may be (`kcwt` unprotected, or
+ *   `-65801` in either header), or a `kcwt` that is not a COSE message.
+ *   Present-but-unusable is never absent.
+ *
+ * The entry is read under the strict envelope first (ADR-0072 D2, D4), as
+ * admission orders it, so that the endorsement is read from the bytes the
+ * entry-digest commits.
+ *
+ * @throws {ReceiptRefusal} the envelope's reasons:
+ *   `envelope_not_shortest_form`, `envelope_malformed`,
+ *   `protected_header_invalid` or `webauthn_entry_unsupported`
  */
 export function extractLeafEndorsement(
   statementCbor: Uint8Array,
 ):
   | { kind: "ok"; endorsement: Uint8Array; kid: Uint8Array | null }
   | { kind: "missing" }
-  | { kind: "invalid" } {
-  const decoded = decodeCoseSign1(statementCbor);
-  if (!decoded) return { kind: "invalid" };
-  const entry = coseUnprotectedToMap(decoded.unprotected).get(
-    COSE_LABEL_SESSION_KEY_ENDORSEMENT,
-  );
-  if (entry === undefined) return { kind: "missing" };
-  if (!(entry instanceof Uint8Array) || entry.length === 0) {
-    return { kind: "invalid" };
+  | { kind: "invalid"; detail: string } {
+  const envelope = readStatementEnvelope(statementCbor);
+  const unprotected = unprotectedIntegerLabels(envelope);
+  if (
+    unprotected.has(COSE_LABEL_KCWT) ||
+    unprotected.has(COSE_LABEL_SESSION_KEY_ENDORSEMENT) ||
+    protectedHeaderItem(envelope, COSE_LABEL_SESSION_KEY_ENDORSEMENT) !== null
+  ) {
+    return { kind: "invalid", detail: "an endorsement outside protected kcwt" };
   }
-  let kid: Uint8Array | null = null;
+  const token = protectedHeaderItem(envelope, COSE_LABEL_KCWT);
+  const kidItem = protectedHeaderItem(envelope, COSE_KID);
+  if (token === null) return { kind: "missing" };
+  // The value is the COSE message itself, an array, not bytes wrapping one.
+  if (token[0]! >> 5 !== 4) {
+    return { kind: "invalid", detail: "kcwt is not a COSE message" };
+  }
+  return { kind: "ok", endorsement: token, kid: readKid(kidItem) };
+}
+
+/**
+ * The entry's ES256 signature under `key`, over the envelope's protected
+ * header and payload as submitted. The unprotected header is not decoded
+ * at all (spec section 5.5), so an entry D2 admits is not refused for what
+ * it holds there. Pure over bytes; `false` for anything the strict
+ * envelope refuses, for a detached payload, for an entry that carries a
+ * -65800 envelope, and for a signature that does not verify.
+ *
+ * A detached (nil, `f6`) payload is refused, fail-closed: the signature
+ * covers content the entry does not carry, so nothing here can check it.
+ * This differs from the reference's `statement_signature_verifies`, which
+ * returns true for a nil payload without checking the signature. The spec
+ * does not say which a signer check does, so an endorsed nil-payload entry
+ * that D2 admits as an envelope is refused at admission (400) and offline
+ * (`leaf_signature_invalid`).
+ */
+export async function verifyEntrySignature(
+  statementCbor: Uint8Array,
+  key: CryptoKey,
+): Promise<boolean> {
   try {
-    const protectedMap = decodeCborDeterministic(decoded.protectedBstr);
-    const raw =
-      protectedMap instanceof Map
-        ? protectedMap.get(COSE_KID)
-        : (protectedMap as Record<number, unknown>)?.[COSE_KID];
-    if (raw instanceof Uint8Array) kid = raw;
-  } catch {
-    kid = null;
+    const envelope = readStatementEnvelope(statementCbor);
+    if (unprotectedIntegerLabels(envelope).has(WEBAUTHN_ENVELOPE_LABEL)) {
+      return false;
+    }
+    const payload = byteStringContent(envelope.payloadItem);
+    const signature = byteStringContent(envelope.signatureItem);
+    if (payload === null || signature === null || signature.length !== 64) {
+      return false;
+    }
+    const sigStructure = encodeSigStructure(
+      envelope.protectedHeader,
+      new Uint8Array(0),
+      payload,
+    );
+    return await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      signature as BufferSource,
+      sigStructure as BufferSource,
+    );
+  } catch (err) {
+    if (err instanceof ReceiptRefusal) return false;
+    throw err;
   }
-  return { kind: "ok", endorsement: entry, kid };
+}
+
+/**
+ * The kid's bytes, read as admission reads them: head lengths inside the
+ * protected header are the signer's (spec section 5.5), so a non-shortest
+ * or indefinite head gives the same kid.
+ */
+function readKid(item: Uint8Array | null): Uint8Array | null {
+  return item === null ? null : protectedByteStringContent(item);
 }
 
 function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
@@ -168,15 +242,21 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
   return d === 0;
 }
 
-function readIdtimestampBe8(bytes: Uint8Array): bigint {
-  if (!bytes || bytes.length < 8) {
-    throw new Error("idtimestamp required (8 bytes)");
+/**
+ * The idtimestamp the receipt's one proof carries in its ts-leaf-data.
+ * Inclusion, which binds it into the leaf, is the receipt stage's.
+ *
+ * @throws {ReceiptRefusal} `receipt_malformed` or `ts_leaf_data_unsupported`
+ */
+function receiptIdtimestamp(receiptCbor: Uint8Array): bigint {
+  const { proofs } = decodeInclusionReceipt(receiptCbor);
+  if (proofs.length !== 1) {
+    throw new ReceiptRefusal(
+      "receipt_malformed",
+      `${proofs.length} proofs; a receipt carries exactly one`,
+    );
   }
-  const view =
-    bytes.length === 8
-      ? new DataView(bytes.buffer, bytes.byteOffset, 8)
-      : new DataView(bytes.buffer, bytes.byteOffset + bytes.length - 8, 8);
-  return view.getBigUint64(0, false);
+  return readTsLeafData(proofs[0]!.tsLeafData);
 }
 
 /**
@@ -192,8 +272,17 @@ export async function verifyEndorsedLeaf(
   }
   const logPrefix = opts?.logPrefix ?? "verify-endorsed-leaf";
 
-  // 1. The endorsement, from the leaf itself.
-  const extracted = extractLeafEndorsement(input.statementCbor);
+  // 1. The endorsement, from the entry's protected kcwt. An envelope the
+  // strict reader refuses is the leaf's fault, named by its reason.
+  let extracted: ReturnType<typeof extractLeafEndorsement>;
+  try {
+    extracted = extractLeafEndorsement(input.statementCbor);
+  } catch (err) {
+    if (err instanceof ReceiptRefusal) {
+      return { ok: false, stage: "leaf", reason: err.reason };
+    }
+    throw err;
+  }
   if (extracted.kind === "missing") {
     return { ok: false, stage: "endorsement", reason: "endorsement_missing" };
   }
@@ -223,28 +312,30 @@ export async function verifyEndorsedLeaf(
     };
   }
 
-  // 3. The leaf: kid == session x, signature under the session key. The
+  // 3. The leaf: kid == the cnf key's x, signature under the cnf key. The
   // shared verify branch rejects a -65800 entry on a plain-ES256 leaf.
   const sessionX = endorsed.sessionPublicKeyXY.subarray(0, 32);
   if (!extracted.kid || !bytesEqual(extracted.kid, sessionX)) {
     return { ok: false, stage: "leaf", reason: "signer_mismatch" };
   }
-  const leafOk = await verifyCoseSign1WithParsedKey(
+  const leafOk = await verifyEntrySignature(
     input.statementCbor,
     endorsed.sessionKey,
-    { logFailures: opts?.logFailures, logPrefix: `${logPrefix}:leaf` },
   );
   if (!leafOk) {
     return { ok: false, stage: "leaf", reason: "leaf_signature_invalid" };
   }
 
-  // 4. The window, against the receipted idtimestamp (never wall-clock —
+  // 4. The window, against the receipt's idtimestamp (never wall-clock —
   // a valid receipt verifies forever). Exact: no skew.
   let idtimestamp: bigint;
   try {
-    idtimestamp = readIdtimestampBe8(input.idtimestampBe8);
-  } catch {
-    return { ok: false, stage: "window", reason: "idtimestamp_invalid" };
+    idtimestamp = receiptIdtimestamp(input.receiptCbor);
+  } catch (err) {
+    if (err instanceof ReceiptRefusal) {
+      return { ok: false, stage: "receipt", reason: err.reason };
+    }
+    throw err;
   }
   const leafIdtimestampMs = idtimestampToUnixMs(idtimestamp);
   const window = checkEndorsementWindow(endorsed, leafIdtimestampMs);
@@ -252,7 +343,8 @@ export async function verifyEndorsedLeaf(
     return { ok: false, stage: "window", reason: window.reason };
   }
 
-  // 5. Inclusion of the EXACT leaf bytes (the endorsement is inside them).
+  // 5. Inclusion of the entry's entry-digest (the endorsement is inside
+  // its protected header).
   let trustKeys = input.trustKeys;
   if (!trustKeys) {
     try {
@@ -265,8 +357,7 @@ export async function verifyEndorsedLeaf(
   }
   const receipt = await verifyReceiptOfflineWithKeys({
     receiptCbor: input.receiptCbor,
-    payload: input.statementCbor,
-    idtimestampBe8: input.idtimestampBe8,
+    statement: input.statementCbor,
     trustKeys,
   });
   if (!receipt.ok) {
@@ -280,8 +371,8 @@ export async function verifyEndorsedLeaf(
   return {
     ok: true,
     sessionPublicKeyXY: endorsed.sessionPublicKeyXY,
-    notBefore: endorsed.notBefore,
-    notAfter: endorsed.notAfter,
+    nbf: endorsed.nbf,
+    exp: endorsed.exp,
     leafIdtimestampMs,
   };
 }

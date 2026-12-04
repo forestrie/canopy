@@ -1,22 +1,21 @@
 /**
  * Real-authenticator v2 session-key endorsement golden (devdocs
- * plan-2608-14 1.3; ADR-0065 §3).
+ * plan-2608-14 1.3; ADR-0065 §3), kept as the cutover's evidence (protocol
+ * ADR-0071 §2, §6).
  *
  * test/fixtures/golden/session-key-endorsement-v2-real-authenticator.json was
  * captured from a REAL platform authenticator (Safari 26.2 / macOS Touch ID)
  * through thinker scribe-ui's dev-only /goldens harness
  * (`captureEndorsementGolden`): a throwaway passkey endorses a throwaway
- * session key over the same fixed window as the synthetic suites, and the
- * session key signs one canonical per-turn leaf carrying the endorsement at
- * unprotected -65801. Provenance:
+ * session key, and the session key signs one canonical per-turn leaf
+ * carrying the endorsement at unprotected -65801. Provenance:
  * session-key-endorsement-v2-real-authenticator.provenance.md.
  *
- * The synthetic suites (session-key-endorsement.test.ts,
- * verify-endorsed-leaf.test.ts) build assertions in-test; these bytes come
- * from an authenticator, so they pin what a real device emits (BE|BS flags,
- * Safari's clientDataJSON) against the same verify path canopy admission and
- * `verifyEndorsedLeaf` run. Regeneration is a deliberate owner act and is
- * never byte-identical (fresh challenge and signature).
+ * Version 3 refuses both: the v2 token by its type, the leaf by the
+ * endorsement's placement. What a real device emits is still pinned where
+ * v3 reuses it unchanged: the WebAuthn envelope (BE|BS flags, Safari's
+ * clientDataJSON) verifies under the root through the shared -65800
+ * branch. A v3 golden is recaptured from a real authenticator by thinker.
  */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -25,11 +24,7 @@ import {
   base64UrlEncode,
   verifyCoseSign1WithParsedKey,
 } from "@forestrie/encoding";
-import {
-  checkEndorsementWindow,
-  SESSION_KEY_ENDORSEMENT_CONTENT_TYPE,
-  verifySessionKeyEndorsement,
-} from "../src/session-key-endorsement.js";
+import { verifySessionKeyEndorsement } from "../src/session-key-endorsement.js";
 import { extractLeafEndorsement } from "../src/verify-endorsed-leaf.js";
 
 interface EndorsementGolden {
@@ -71,13 +66,6 @@ function hexToBytes(hex: string): Uint8Array<ArrayBuffer> {
   return out;
 }
 
-function concat(a: Uint8Array, b: Uint8Array): Uint8Array {
-  const out = new Uint8Array(a.length + b.length);
-  out.set(a, 0);
-  out.set(b, a.length);
-  return out;
-}
-
 const rootKey = {
   x: hexToBytes(golden.rootX),
   y: hexToBytes(golden.rootY),
@@ -90,10 +78,6 @@ const sessionKey = {
 };
 const endorsement = hexToBytes(golden.endorsement.coseSign1);
 const leaf = hexToBytes(golden.leaf.coseSign1);
-const window = {
-  notBefore: Number(golden.notBefore),
-  notAfter: Number(golden.notAfter),
-};
 
 /** WebAuthn authenticatorData flag bits (byte 32). */
 const FLAG_UP = 0x01;
@@ -103,7 +87,9 @@ const FLAG_BS = 0x10;
 
 describe("real-authenticator v2 session-key endorsement golden", () => {
   it("is the v2 artifact a real device produced for this origin", () => {
-    expect(golden.contentType).toBe(SESSION_KEY_ENDORSEMENT_CONTENT_TYPE);
+    expect(golden.contentType).toBe(
+      "application/vnd.forestrie.session-key-endorsement.v2+cbor",
+    );
     expect(golden.rpId).toBe("localhost");
 
     const clientData = JSON.parse(
@@ -131,25 +117,15 @@ describe("real-authenticator v2 session-key endorsement golden", () => {
     expect(base64UrlEncode(digest)).toBe(golden.endorsement.challengeB64u);
   });
 
-  it("verifies under the passkey root with UV and yields the session key and window", async () => {
-    const verified = await verifySessionKeyEndorsement(endorsement, rootKey, {
-      requireUserVerification: true,
-    });
-    expect(verified.ok).toBe(true);
-    if (!verified.ok) return;
-    expect(Array.from(verified.sessionPublicKeyXY)).toEqual(
-      Array.from(concat(sessionKey.x, sessionKey.y)),
+  it("its assertion verifies under the passkey root with UV, through the shared -65800 branch", async () => {
+    expect(
+      await verifyCoseSign1WithParsedKey(endorsement, rootKey, {
+        requireUserVerification: true,
+      }),
+    ).toBe(true);
+    expect(await verifyCoseSign1WithParsedKey(endorsement, sessionKey)).toBe(
+      false,
     );
-    expect(verified.notBefore).toBe(window.notBefore);
-    expect(verified.notAfter).toBe(window.notAfter);
-  });
-
-  it("is refused under any other root (kid pinned to root x)", async () => {
-    const otherRoot = { ...sessionKey };
-    const verified = await verifySessionKeyEndorsement(endorsement, otherRoot, {
-      requireUserVerification: true,
-    });
-    expect(verified).toEqual({ ok: false, reason: "kid_mismatch" });
   });
 
   it("is refused when one payload byte changes", async () => {
@@ -161,30 +137,19 @@ describe("real-authenticator v2 session-key endorsement golden", () => {
     // Flip the last byte of the endorsed session key (inside the payload).
     const at = payloadAt / 2 + golden.endorsement.payload.length / 2 - 1;
     tampered[at] = tampered[at]! ^ 0x01;
-    const verified = await verifySessionKeyEndorsement(tampered, rootKey, {
-      requireUserVerification: true,
-    });
-    expect(verified.ok).toBe(false);
+    expect(await verifyCoseSign1WithParsedKey(tampered, rootKey)).toBe(false);
   });
 
-  it("window: inside is valid, after notAfter is expired", () => {
-    expect(checkEndorsementWindow(window, window.notBefore + 1).ok).toBe(true);
-    expect(checkEndorsementWindow(window, window.notAfter + 1)).toEqual({
-      ok: false,
-      reason: "endorsement_expired",
-    });
+  it("is refused as a token: v2 is not grandfathered", async () => {
+    expect(
+      await verifySessionKeyEndorsement(endorsement, rootKey, {
+        requireUserVerification: true,
+      }),
+    ).toEqual({ ok: false, reason: "wrong_typ" });
   });
 
-  it("the leaf carries the exact endorsement at -65801 and is signed by the session key, not the root", async () => {
-    const extracted = extractLeafEndorsement(leaf);
-    expect(extracted.kind).toBe("ok");
-    if (extracted.kind !== "ok") return;
-    expect(Array.from(extracted.endorsement)).toEqual(Array.from(endorsement));
-    expect(Array.from(extracted.kid ?? [])).toEqual(
-      Array.from(hexToBytes(golden.leaf.kid)),
-    );
-    expect(Array.from(extracted.kid ?? [])).toEqual(Array.from(sessionKey.x));
-
+  it("the leaf's endorsement at -65801 is refused, and the leaf is still signed by the session key", async () => {
+    expect(extractLeafEndorsement(leaf)).toMatchObject({ kind: "invalid" });
     expect(await verifyCoseSign1WithParsedKey(leaf, sessionKey)).toBe(true);
     expect(await verifyCoseSign1WithParsedKey(leaf, rootKey)).toBe(false);
   });

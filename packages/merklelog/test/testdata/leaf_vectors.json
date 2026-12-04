@@ -1,0 +1,44 @@
+[
+  {
+    "description": "minimal fixed bytes, max_height=1000 min_growth=1",
+    "idtimestamp_hex": "0000000000000001",
+    "log_id_hex": "000102030405060708090a0b0c0d0e0f",
+    "grant_flags_hex": "0000000000000001",
+    "max_height": 1000,
+    "min_growth": 1,
+    "owner_log_id_hex": "101112131415161718191a1b1c1d1e1f",
+    "grant_data_hex": "abcd",
+    "expected_inner_hex": "37ba4d6d92cfac9b673379005bc24f5fd2acf08e8920782ed37c782d69aea553",
+    "mmr_index": 0,
+    "ts_leaf_data_hex": "010000000000000001",
+    "expected_leaf_hex": "41da44be6933d3b56eb424d1700fb202781522e65f0171656b1e2c1fbf72d6ac"
+  },
+  {
+    "description": "alternate idtimestamp and bounds",
+    "idtimestamp_hex": "0000000000000002",
+    "log_id_hex": "0102030405060708090a0b0c0d0e0f10",
+    "grant_flags_hex": "0000000000000001",
+    "max_height": 2000,
+    "min_growth": 2,
+    "owner_log_id_hex": "08090a0b0c0d0e0f1011121314151617",
+    "grant_data_hex": "dead",
+    "expected_inner_hex": "c2c6f3ceccba03fad9a07eb55d38de7d4cb8ddc0c9f66dd50927858203529fbe",
+    "mmr_index": 7,
+    "ts_leaf_data_hex": "010000000000000002",
+    "expected_leaf_hex": "dde64405716ade2622a1f7c723666c0e33a225761cd5e1e0ba59a9ae2f57f3be"
+  },
+  {
+    "description": "empty grant_data, zero bounds",
+    "idtimestamp_hex": "0000000000000003",
+    "log_id_hex": "000102030405060708090a0b0c0d0e0f",
+    "grant_flags_hex": "0000000000000001",
+    "max_height": 0,
+    "min_growth": 0,
+    "owner_log_id_hex": "101112131415161718191a1b1c1d1e1f",
+    "grant_data_hex": "",
+    "expected_inner_hex": "9d7d65941e783aede742d64934bdcf66894c02c97af1405d8006c726402d0682",
+    "mmr_index": 4294967295,
+    "ts_leaf_data_hex": "010000000000000003",
+    "expected_leaf_hex": "41ba1237825f8ae2f1f10b2bb489b1f5bff26926eaf8b8f61fff646505d69256"
+  }
+]

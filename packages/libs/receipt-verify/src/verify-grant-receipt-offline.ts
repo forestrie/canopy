@@ -1,109 +1,35 @@
-import { verifyCoseSign1WithParsedKey } from "@forestrie/encoding";
-import {
-  calculateRoot,
-  verifyInclusion,
-  type Proof,
-} from "@forestrie/merklelog";
 import type { Grant } from "@forestrie/encoding";
 import { grantCommitmentHashFromGrant } from "./grant-commitment.js";
 import { decodeTrustRootFromGenesis } from "./decode-trust-root-from-genesis.js";
 import { decodeChainBindingFromGenesis } from "./decode-chain-binding-from-genesis.js";
 import type { Ks256Attestation } from "./ks256-attestation.js";
 import { isParsedKs256RootKey, type RootVerifyKey } from "./root-verify-key.js";
-import {
-  checkDelegationConstraints,
-  resolveDelegatedVerifyKey,
-} from "./resolve-delegated-verify-key.js";
-import { univocityLeafHash } from "./leaf-commitment.js";
-import { parseReceipt } from "./parse-receipt.js";
+import { checkDelegationConstraints } from "./resolve-delegated-verify-key.js";
 import type { ReceiptVerifyResult } from "./receipt-verify-result.js";
-import { SubtleHasher } from "./subtle-hasher.js";
 import { resolveWithKs256Attestations } from "./select-ks256-attestation.js";
+import { ReceiptRefusal } from "./receipt-refusal.js";
+import { statementEntryDigest } from "./statement-entry-digest.js";
+import {
+  checkInclusionReceipt,
+  refusalResult,
+  verifyReceiptSignature,
+  type CheckedInclusionReceipt,
+} from "./verify-inclusion-receipt.js";
 
+/**
+ * A grant's receipt verified offline. The grant's entry-digest is its inner
+ * hash (protocol ADR-0072 D3); the idtimestamp is read from the receipt's
+ * ts-leaf-data (D1), never supplied.
+ */
 export type VerifyGrantReceiptOfflineInput = {
   genesisCbor: Uint8Array;
   receiptCbor: Uint8Array;
   grant: Grant;
-  idtimestampBe8: Uint8Array;
   /** See {@link VerifyReceiptOfflineInput.ks256Attestation}. */
   ks256Attestation?: Ks256Attestation;
   /** See {@link VerifyReceiptOfflineInput.ks256Attestations}. */
   ks256Attestations?: readonly Ks256Attestation[];
 };
-
-function readIdtimestampBe8(bytes: Uint8Array): bigint {
-  if (!bytes || bytes.length < 8) {
-    throw new Error("idtimestamp required for receipt verification (8 bytes)");
-  }
-  const view =
-    bytes.length === 8
-      ? new DataView(bytes.buffer, bytes.byteOffset, 8)
-      : new DataView(bytes.buffer, bytes.byteOffset + bytes.length - 8, 8);
-  return view.getBigUint64(0, false);
-}
-
-async function verifySignatureAndInclusion(opts: {
-  receiptCbor: Uint8Array;
-  explicitPeak: Uint8Array | null;
-  proof: Proof;
-  leafHash: Uint8Array;
-  verifyKeys: CryptoKey[];
-}): Promise<ReceiptVerifyResult> {
-  const hasher = new SubtleHasher();
-  const leafIdx =
-    opts.proof.leafIndex !== undefined
-      ? opts.proof.leafIndex
-      : opts.proof.mmrIndex!;
-  const peak =
-    opts.explicitPeak !== null
-      ? opts.explicitPeak
-      : await calculateRoot(hasher, opts.leafHash, opts.proof, leafIdx);
-
-  let sigOk = false;
-  for (const candidateKey of opts.verifyKeys) {
-    sigOk = await verifyCoseSign1WithParsedKey(opts.receiptCbor, candidateKey, {
-      logPrefix: "grant-receipt-offline",
-      detachedPayload: peak,
-    });
-    if (sigOk) break;
-    if (opts.explicitPeak !== null) {
-      sigOk = await verifyCoseSign1WithParsedKey(
-        opts.receiptCbor,
-        candidateKey,
-        { logPrefix: "grant-receipt-offline" },
-      );
-      if (sigOk) break;
-    }
-  }
-
-  if (!sigOk) {
-    if (opts.explicitPeak !== null) {
-      const inclusionOk = await verifyInclusion(
-        hasher,
-        opts.leafHash,
-        opts.proof,
-        opts.explicitPeak,
-      );
-      return {
-        ok: false,
-        stage: "signature",
-        reason: inclusionOk ? "signature_invalid" : "signature_invalid",
-      };
-    }
-    return { ok: false, stage: "signature", reason: "signature_invalid" };
-  }
-
-  const inclusionOk = await verifyInclusion(
-    hasher,
-    opts.leafHash,
-    opts.proof,
-    peak,
-  );
-  if (!inclusionOk) {
-    return { ok: false, stage: "inclusion", reason: "inclusion_failed" };
-  }
-  return { ok: true, stage: "binding" };
-}
 
 /**
  * Offline grant receipt verify (layers A–C, ADR-0045). Pure over bytes; no network.
@@ -111,18 +37,17 @@ async function verifySignatureAndInclusion(opts: {
 export async function verifyGrantReceiptOffline(
   input: VerifyGrantReceiptOfflineInput,
 ): Promise<ReceiptVerifyResult> {
-  // A GRANT leaf commits the grant commitment hash (register-grant / create-log).
-  let inner: Uint8Array;
+  // A grant leaf's entry-digest is the grant's inner hash (D3).
+  let entryDigest: Uint8Array;
   try {
-    inner = await grantCommitmentHashFromGrant(input.grant);
+    entryDigest = await grantCommitmentHashFromGrant(input.grant);
   } catch {
     return { ok: false, stage: "binding", reason: "grant_invalid" };
   }
-  return verifyReceiptOfflineWithLeafInner({
+  return verifyEntryReceiptOffline({
     genesisCbor: input.genesisCbor,
     receiptCbor: input.receiptCbor,
-    idtimestampBe8: input.idtimestampBe8,
-    inner,
+    entryDigest,
     ks256Attestations: attestationCandidates(input),
   });
 }
@@ -141,21 +66,18 @@ export type VerifyGrantReceiptOfflineWithKeysInput = Omit<
 export async function verifyGrantReceiptOfflineWithKeys(
   input: VerifyGrantReceiptOfflineWithKeysInput,
 ): Promise<ReceiptVerifyResult> {
-  let inner: Uint8Array;
+  let entryDigest: Uint8Array;
   try {
-    inner = await grantCommitmentHashFromGrant(input.grant);
+    entryDigest = await grantCommitmentHashFromGrant(input.grant);
   } catch {
     return { ok: false, stage: "binding", reason: "grant_invalid" };
   }
-  return verifyReceiptOfflineWithLeafInnerKeys({
+  return verifyEntryReceiptOfflineWithKeys({
     receiptCbor: input.receiptCbor,
-    idtimestampBe8: input.idtimestampBe8,
-    inner,
+    entryDigest,
     trustKeys: input.trustKeys,
     ks256Attestations: attestationCandidates(input),
-    forestChainId: input.forestGenesisCbor
-      ? genesisChainIdOrUndefined(input.forestGenesisCbor)
-      : undefined,
+    forestGenesisCbor: input.forestGenesisCbor,
   });
 }
 
@@ -163,13 +85,12 @@ export type VerifyReceiptOfflineInput = {
   genesisCbor: Uint8Array;
   receiptCbor: Uint8Array;
   /**
-   * The EXACT registered payload bytes whose SHA-256 is the leaf ContentHash.
-   * Kind-agnostic: for a SCITT signed statement this is the statement COSE
-   * bytes; for a forestrie grant leaf it is the grant commitment preimage
-   * (see {@link verifyGrantReceiptOffline}, which derives it).
+   * The Signed Statement as registered, tagged or not: its entry-digest is
+   * D2's data-hash, which replaces the unprotected header (ADR-0072 D2), so
+   * a statement carrying receipts or other unprotected labels gives the
+   * same digest.
    */
-  payload: Uint8Array;
-  idtimestampBe8: Uint8Array;
+  statement: Uint8Array;
   /**
    * ERC-1271 attestation for a KS256 contract root (plan-2610-03 D4). Used
    * only when ecrecover doesn't match the root, and accepted only when it
@@ -188,26 +109,23 @@ export type VerifyReceiptOfflineInput = {
 };
 
 /**
- * Offline verify of a receipt against the EXACT registered payload. The log
- * leaf commits `SHA-256(idtimestamp ‖ SHA-256(payload))`; this is the standard,
- * COSE-Receipts-conformant path (a SCITT statement receipt is exactly this with
- * `payload` = the signed statement). Genesis trust root, FOR-297 delegation
- * resolution, inclusion, and signature are all standard.
+ * Offline verify of a receipt of inclusion for a Signed Statement: its
+ * entry-digest (D2), the genesis trust root, FOR-297 delegation
+ * resolution, then the receipt in the -01 verify order.
  */
 export async function verifyReceiptOffline(
   input: VerifyReceiptOfflineInput,
 ): Promise<ReceiptVerifyResult> {
-  const inner = new Uint8Array(
-    await crypto.subtle.digest(
-      "SHA-256",
-      input.payload as unknown as BufferSource,
-    ),
-  );
-  return verifyReceiptOfflineWithLeafInner({
+  let entryDigest: Uint8Array;
+  try {
+    entryDigest = await statementEntryDigest(input.statement);
+  } catch (err) {
+    return entryRefusal(err);
+  }
+  return verifyEntryReceiptOffline({
     genesisCbor: input.genesisCbor,
     receiptCbor: input.receiptCbor,
-    idtimestampBe8: input.idtimestampBe8,
-    inner,
+    entryDigest,
     ks256Attestations: attestationCandidates(input),
   });
 }
@@ -252,22 +170,27 @@ export type VerifyReceiptOfflineWithKeysInput = Omit<
 export async function verifyReceiptOfflineWithKeys(
   input: VerifyReceiptOfflineWithKeysInput,
 ): Promise<ReceiptVerifyResult> {
-  const inner = new Uint8Array(
-    await crypto.subtle.digest(
-      "SHA-256",
-      input.payload as unknown as BufferSource,
-    ),
-  );
-  return verifyReceiptOfflineWithLeafInnerKeys({
+  let entryDigest: Uint8Array;
+  try {
+    entryDigest = await statementEntryDigest(input.statement);
+  } catch (err) {
+    return entryRefusal(err);
+  }
+  return verifyEntryReceiptOfflineWithKeys({
     receiptCbor: input.receiptCbor,
-    idtimestampBe8: input.idtimestampBe8,
-    inner,
+    entryDigest,
     trustKeys: input.trustKeys,
     ks256Attestations: attestationCandidates(input),
-    forestChainId: input.forestGenesisCbor
-      ? genesisChainIdOrUndefined(input.forestGenesisCbor)
-      : undefined,
+    forestGenesisCbor: input.forestGenesisCbor,
   });
+}
+
+/** An entry that cannot give an entry-digest, refused at stage `binding`. */
+function entryRefusal(err: unknown): ReceiptVerifyResult {
+  if (err instanceof ReceiptRefusal) {
+    return { ok: false, stage: "binding", reason: err.reason };
+  }
+  throw err;
 }
 
 /**
@@ -299,18 +222,14 @@ function genesisChainIdOrUndefined(
 }
 
 /**
- * Shared offline-verify core: reconstruct the leaf as
- * `univocityLeafHash(idtimestamp, inner)`, resolve the (possibly delegated,
- * FOR-297) verify key from the genesis trust root, and check signature +
- * inclusion. `inner` is the leaf ContentHash = `SHA-256(payload)` — the grant
- * commitment for a grant leaf, or `SHA-256(statement)` for a statement leaf.
+ * A receipt of inclusion for an entry-digest the caller computed from the
+ * entry it holds (D10.5), under the genesis trust root.
  */
-async function verifyReceiptOfflineWithLeafInner(input: {
+export async function verifyEntryReceiptOffline(input: {
   genesisCbor: Uint8Array;
   receiptCbor: Uint8Array;
-  idtimestampBe8: Uint8Array;
-  inner: Uint8Array;
-  ks256Attestations: Ks256Attestation[];
+  entryDigest: Uint8Array;
+  ks256Attestations?: readonly Ks256Attestation[];
 }): Promise<ReceiptVerifyResult> {
   let trustRoot: RootVerifyKey;
   try {
@@ -318,38 +237,36 @@ async function verifyReceiptOfflineWithLeafInner(input: {
   } catch {
     return { ok: false, stage: "parse", reason: "genesis_invalid" };
   }
-
-  return verifyReceiptOfflineWithLeafInnerKeys({
+  return verifyEntryReceiptOfflineWithKeys({
     receiptCbor: input.receiptCbor,
-    idtimestampBe8: input.idtimestampBe8,
-    inner: input.inner,
+    entryDigest: input.entryDigest,
     trustKeys: [trustRoot],
     ks256Attestations: input.ks256Attestations,
-    forestChainId: genesisChainIdOrUndefined(input.genesisCbor),
+    forestGenesisCbor: input.genesisCbor,
   });
 }
 
 /**
- * Trust-key-parameterised offline-verify core. Identical to the genesis path
- * once the trust keys are in hand: resolve the (possibly delegated, FOR-297)
- * verify key against `trustKeys`, then check signature + inclusion. Receipts
- * are always ES256, so a KS256 trust key only ever verifies the delegation
- * certificate; only ES256 trust keys are tried on the receipt itself.
+ * The trust-key core every offline path runs: the receipt's own checks in
+ * the -01 order up to the signature ({@link checkInclusionReceipt}), then
+ * the (possibly delegated, FOR-297) verify key resolved against
+ * `trustKeys`, the delegation's coverage and validity windows, and the
+ * signature over the peak. Receipts are always ES256, so a KS256 trust key
+ * only ever verifies the delegation certificate.
  */
-async function verifyReceiptOfflineWithLeafInnerKeys(input: {
+export async function verifyEntryReceiptOfflineWithKeys(input: {
   receiptCbor: Uint8Array;
-  idtimestampBe8: Uint8Array;
-  inner: Uint8Array;
+  entryDigest: Uint8Array;
   trustKeys: RootVerifyKey[];
-  ks256Attestations: Ks256Attestation[];
-  /** The forest genesis chain id an attestation must carry, if known. */
-  forestChainId: bigint | undefined;
+  ks256Attestations?: readonly Ks256Attestation[];
+  /** The forest genesis, read only for the chain id an attestation binds. */
+  forestGenesisCbor?: Uint8Array;
 }): Promise<ReceiptVerifyResult> {
-  let parsed: ReturnType<typeof parseReceipt>;
+  let checked: CheckedInclusionReceipt;
   try {
-    parsed = parseReceipt(input.receiptCbor);
-  } catch {
-    return { ok: false, stage: "parse", reason: "receipt_malformed" };
+    checked = await checkInclusionReceipt(input.receiptCbor, input.entryDigest);
+  } catch (err) {
+    return refusalResult(err);
   }
 
   if (!input.trustKeys.length) {
@@ -367,8 +284,10 @@ async function verifyReceiptOfflineWithLeafInnerKeys(input: {
   const { resolution: delegation } = await resolveWithKs256Attestations(
     input.receiptCbor,
     input.trustKeys,
-    input.ks256Attestations,
-    input.forestChainId,
+    [...(input.ks256Attestations ?? [])],
+    input.forestGenesisCbor
+      ? genesisChainIdOrUndefined(input.forestGenesisCbor)
+      : undefined,
   );
   if (delegation.kind === "broken") {
     return {
@@ -389,41 +308,33 @@ async function verifyReceiptOfflineWithLeafInnerKeys(input: {
       reason: "ks256_root_requires_delegation",
     };
   }
-  const allVerifyKeys =
+  const verifyKeys =
     delegation.kind === "resolved"
       ? [delegation.delegatedKey, ...es256TrustKeys]
       : es256TrustKeys;
 
-  let idtimestamp: bigint;
-  try {
-    idtimestamp = readIdtimestampBe8(input.idtimestampBe8);
-  } catch {
-    return { ok: false, stage: "binding", reason: "idtimestamp_invalid" };
-  }
-
   // FOR-420: a resolved delegation cert authorizes its key only within an MMR
-  // coverage window and validity window. Enforce both before reporting the
-  // signature/inclusion as ok — a delegated key signing outside its authorized
-  // range, or after its expiry-at-issuance, fails at stage `signature`.
+  // coverage window and validity window, checked against the leaf's index
+  // and the idtimestamp its ts-leaf-data carries.
   if (delegation.kind === "resolved" && delegation.constraints) {
-    const leafMmrIndex = parsed.proof.mmrIndex ?? parsed.proof.leafIndex ?? 0n;
     const check = checkDelegationConstraints(
       delegation.constraints,
-      leafMmrIndex,
-      idtimestamp,
+      checked.inclusion.mmrIndex,
+      checked.inclusion.idtimestamp,
     );
     if (!check.ok) {
       return { ok: false, stage: "signature", reason: check.reason };
     }
   }
 
-  const leafHash = await univocityLeafHash(idtimestamp, input.inner);
-
-  return verifySignatureAndInclusion({
-    receiptCbor: input.receiptCbor,
-    explicitPeak: parsed.explicitPeak,
-    proof: parsed.proof,
-    leafHash,
-    verifyKeys: allVerifyKeys,
-  });
+  if (
+    !(await verifyReceiptSignature(
+      checked.receipt,
+      checked.inclusion.peak,
+      verifyKeys,
+    ))
+  ) {
+    return { ok: false, stage: "signature", reason: "signature_invalid" };
+  }
+  return { ok: true, stage: "binding", inclusion: checked.inclusion };
 }

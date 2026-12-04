@@ -16,7 +16,6 @@ import {
   encodeCborDeterministic,
   encodeSigStructure,
 } from "@forestrie/encoding";
-import { calculateRoot, type Proof } from "@forestrie/merklelog";
 import type { Grant } from "@forestrie/encoding";
 import { COSE_ALG_ES256, COSE_ALG_KS256 } from "../../src/cose-key.js";
 import {
@@ -29,8 +28,6 @@ import {
   FOREST_GENESIS_SCHEMA_V2,
 } from "../../src/forest-genesis-labels.js";
 import { grantCommitmentHashFromGrant } from "../../src/grant-commitment.js";
-import { univocityLeafHash } from "../../src/leaf-commitment.js";
-import { SubtleHasher } from "../../src/subtle-hasher.js";
 import { toPaddedWire32 } from "../../src/uuid-bytes.js";
 import {
   buildDelegatedPeakReceipt,
@@ -42,7 +39,7 @@ import {
   grantWithData,
   uuidToBytes,
 } from "./grant-receipt-fixture.js";
-import { inclusionProofForIndex } from "./mmr-inclusion-proof.js";
+import { idtimestampBe8, twoLeafLog } from "./inclusion-receipt-fixture.js";
 
 /** The chain the fixture's genesis binds (Base Sepolia). */
 export const KS256_FIXTURE_CHAIN_ID = 84532n;
@@ -102,7 +99,7 @@ export async function buildKs256DelegatedReceiptFixture(opts?: {
   genesisCbor: Uint8Array;
   receiptCbor: Uint8Array;
   grant: Grant;
-  idtimestampBe8: Uint8Array;
+  idtimestamp: bigint;
   rootAddress: Uint8Array;
   /** keccak256(Sig_structure) of the certificate. */
   certDigest: Uint8Array;
@@ -117,25 +114,9 @@ export async function buildKs256DelegatedReceiptFixture(opts?: {
 
   const logId = "770e8400-e29b-41d4-a716-446655440002";
   const grant = grantWithData(logId, rootAddress);
-  const idtimestampBe8 = new Uint8Array(8).fill(0x02);
+  const log = await twoLeafLog(await grantCommitmentHashFromGrant(grant));
 
-  const inner0 = await grantCommitmentHashFromGrant(
-    grantWithData(logId, new Uint8Array(20).fill(0xaa)),
-  );
-  const inner1 = await grantCommitmentHashFromGrant(grant);
-  const leaf0Hash = await univocityLeafHash(new Uint8Array(8).fill(1), inner0);
-  const leaf1Hash = await univocityLeafHash(idtimestampBe8, inner1);
-  const proof: Proof = {
-    path: inclusionProofForIndex(
-      (i) => (i === 0n ? leaf0Hash : leaf1Hash),
-      1n,
-      1n,
-    ),
-    mmrIndex: 1n,
-  };
-  const peak = await calculateRoot(new SubtleHasher(), leaf1Hash, proof, 1n);
-
-  const leafTime = idtimestampBe8ToUnixSeconds(idtimestampBe8);
+  const leafTime = idtimestampBe8ToUnixSeconds(idtimestampBe8(log.idtimestamp));
   const delegatedPublicKeyCbor = encodeCborDeterministic(
     await coseKeyMapFor(delegatedKeyPair.publicKey),
   );
@@ -176,8 +157,10 @@ export async function buildKs256DelegatedReceiptFixture(opts?: {
 
   const receiptCbor = await buildDelegatedPeakReceipt({
     signer: delegatedKeyPair,
-    peak,
-    proof,
+    peak: log.peak,
+    mmrIndex: log.mmrIndex,
+    path: log.path,
+    idtimestamp: log.idtimestamp,
     delegationCert,
   });
 
@@ -189,7 +172,7 @@ export async function buildKs256DelegatedReceiptFixture(opts?: {
     ),
     receiptCbor,
     grant,
-    idtimestampBe8,
+    idtimestamp: log.idtimestamp,
     rootAddress,
     certDigest: keccak_256(sigStructure),
     certSignatureHash: keccak_256(certSignature),

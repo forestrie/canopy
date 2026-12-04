@@ -10,17 +10,22 @@ import {
   computeAccumulatorPeak,
   parseCheckpoint,
 } from "../src/build-receipt-offline.js";
-import { parseReceipt } from "../src/parse-receipt.js";
+import {
+  decodeInclusionReceipt,
+  encodeTsLeafData,
+} from "../src/inclusion-receipt.js";
 import { verifyGrantReceiptOffline } from "../src/verify-grant-receipt-offline.js";
 import { grantCommitmentHashFromGrant } from "../src/grant-commitment.js";
-import { univocityLeafHash } from "../src/leaf-commitment.js";
 import type { Grant } from "@forestrie/encoding";
 import {
-  buildDetachedPeakReceipt,
   buildGenesisCbor,
   generateP256KeyPair,
   grantWithData,
 } from "./helpers/grant-receipt-fixture.js";
+import {
+  leafAt,
+  signedInclusionReceipt,
+} from "./helpers/inclusion-receipt-fixture.js";
 import {
   buildV2CheckpointBytes,
   buildV2MassifBytes,
@@ -33,19 +38,28 @@ const MASSIF_HEIGHT = 3;
 
 type GrantLeaf = {
   grant: Grant;
-  idtimestampBe8: Uint8Array;
+  mmrIndex: bigint;
+  idtimestamp: bigint;
   leafHash: Uint8Array;
 };
 
 async function grantLeaf(
   grantData: Uint8Array,
-  idFill: number,
+  mmrIndex: bigint,
+  idtimestamp: bigint,
 ): Promise<GrantLeaf> {
   const grant = grantWithData(LOG_ID, grantData);
-  const idtimestampBe8 = new Uint8Array(8).fill(idFill);
-  const inner = await grantCommitmentHashFromGrant(grant);
-  const leafHash = await univocityLeafHash(idtimestampBe8, inner);
-  return { grant, idtimestampBe8, leafHash };
+  const entryDigest = await grantCommitmentHashFromGrant(grant);
+  const leafHash = await leafAt(mmrIndex, idtimestamp, entryDigest);
+  return { grant, mmrIndex, idtimestamp, leafHash };
+}
+
+/** The receipt's one proof, as decoded. */
+function proofOf(receiptCbor: Uint8Array) {
+  const r = decodeInclusionReceipt(receiptCbor);
+  expect(r.proofs).toHaveLength(1);
+  expect(r.payload).toBeNull();
+  return r.proofs[0]!;
 }
 
 /**
@@ -64,9 +78,17 @@ async function buildFixture() {
   const bootstrapKey = rootRaw.slice(1);
   const genesisCbor = buildGenesisCbor(bootstrapKey, LOG_ID);
 
-  const leaf0 = await grantLeaf(new Uint8Array(64).fill(0xaa), 0x01);
-  const leaf1 = await grantLeaf(bootstrapKey, 0x02);
-  const leaf2 = await grantLeaf(new Uint8Array(64).fill(0xbb), 0x03);
+  const leaf0 = await grantLeaf(
+    new Uint8Array(64).fill(0xaa),
+    0n,
+    0x0101010101010101n,
+  );
+  const leaf1 = await grantLeaf(bootstrapKey, 1n, 0x0202020202020202n);
+  const leaf2 = await grantLeaf(
+    new Uint8Array(64).fill(0xbb),
+    3n,
+    0x0303030303030303n,
+  );
 
   const n0 = leaf0.leafHash;
   const n1 = leaf1.leafHash;
@@ -105,20 +127,21 @@ describe("buildReceiptOffline", () => {
       massifBytes: fx.massifBytes,
       checkpointBytes,
       mmrIndex: 1n,
+      idtimestamp: fx.leaf1.idtimestamp,
     });
 
-    const parsed = parseReceipt(receiptCbor);
-    expect(parsed.explicitPeak).toBeNull();
-    expect(parsed.proof.mmrIndex).toBe(1n);
-    expect(parsed.proof.path).toEqual([fx.n0]);
+    expect(proofOf(receiptCbor)).toEqual({
+      mmrIndex: 1n,
+      path: [fx.n0],
+      tsLeafData: encodeTsLeafData(fx.leaf1.idtimestamp),
+    });
 
     const result = await verifyGrantReceiptOffline({
       genesisCbor: fx.genesisCbor,
       receiptCbor,
       grant: fx.leaf1.grant,
-      idtimestampBe8: fx.leaf1.idtimestampBe8,
     });
-    expect(result).toEqual({ ok: true, stage: "binding" });
+    expect(result).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("selects the correct pre-signed peak receipt in a multi-peak accumulator", async () => {
@@ -136,30 +159,30 @@ describe("buildReceiptOffline", () => {
       massifBytes: fx.massifBytes,
       checkpointBytes,
       mmrIndex: 3n,
+      idtimestamp: fx.leaf2.idtimestamp,
     });
-    expect(parseReceipt(receipt3).proof.path).toEqual([]);
+    expect(proofOf(receipt3).path).toEqual([]);
     const result3 = await verifyGrantReceiptOffline({
       genesisCbor: fx.genesisCbor,
       receiptCbor: receipt3,
       grant: fx.leaf2.grant,
-      idtimestampBe8: fx.leaf2.idtimestampBe8,
     });
-    expect(result3).toEqual({ ok: true, stage: "binding" });
+    expect(result3).toMatchObject({ ok: true, stage: "binding" });
 
     // leaf0 commits to the first peak: path [n1], slot 0.
     const receipt0 = buildReceiptOffline({
       massifBytes: fx.massifBytes,
       checkpointBytes,
       mmrIndex: 0n,
+      idtimestamp: fx.leaf0.idtimestamp,
     });
-    expect(parseReceipt(receipt0).proof.path).toEqual([fx.n1]);
+    expect(proofOf(receipt0).path).toEqual([fx.n1]);
     const result0 = await verifyGrantReceiptOffline({
       genesisCbor: fx.genesisCbor,
       receiptCbor: receipt0,
       grant: fx.leaf0.grant,
-      idtimestampBe8: fx.leaf0.idtimestampBe8,
     });
-    expect(result0).toEqual({ ok: true, stage: "binding" });
+    expect(result0).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("verify-equivalence: derived and API-shaped receipts for the same leaf verify identically", async () => {
@@ -177,32 +200,30 @@ describe("buildReceiptOffline", () => {
       massifBytes: fx.massifBytes,
       checkpointBytes,
       mmrIndex: 1n,
+      idtimestamp: fx.leaf1.idtimestamp,
     });
     // API shape: the pre-signed peak receipt with the proof already spliced
     // at header 396, as canopy-api resolve-receipt emits it.
-    const apiShaped = await buildDetachedPeakReceipt({
-      signer: fx.rootKeyPair,
+    const apiShaped = await signedInclusionReceipt({
+      signer: fx.rootKeyPair.privateKey,
       peak: fx.n2,
-      proof: { path: [fx.n0], mmrIndex: 1n },
+      mmrIndex: 1n,
+      path: [fx.n0],
+      idtimestamp: fx.leaf1.idtimestamp,
     });
 
     const verifyInput = (receiptCbor: Uint8Array) => ({
       genesisCbor: fx.genesisCbor,
       receiptCbor,
       grant: fx.leaf1.grant,
-      idtimestampBe8: fx.leaf1.idtimestampBe8,
     });
     const derivedResult = await verifyGrantReceiptOffline(verifyInput(derived));
     const apiResult = await verifyGrantReceiptOffline(verifyInput(apiShaped));
-    expect(derivedResult).toEqual({ ok: true, stage: "binding" });
+    expect(derivedResult).toMatchObject({ ok: true, stage: "binding" });
     expect(apiResult).toEqual(derivedResult);
 
     // Structural equivalence of the computed field (header 396 content).
-    const parsedDerived = parseReceipt(derived);
-    const parsedApi = parseReceipt(apiShaped);
-    expect(parsedDerived.proof).toEqual(parsedApi.proof);
-    expect(parsedDerived.explicitPeak).toBeNull();
-    expect(parsedApi.explicitPeak).toBeNull();
+    expect(proofOf(derived)).toEqual(proofOf(apiShaped));
   });
 
   it("rejects a receipt built from tampered massif content", async () => {
@@ -220,12 +241,12 @@ describe("buildReceiptOffline", () => {
       massifBytes: tampered,
       checkpointBytes,
       mmrIndex: 1n,
+      idtimestamp: fx.leaf1.idtimestamp,
     });
     const result = await verifyGrantReceiptOffline({
       genesisCbor: fx.genesisCbor,
       receiptCbor,
       grant: fx.leaf1.grant,
-      idtimestampBe8: fx.leaf1.idtimestampBe8,
     });
     expect(result.ok).toBe(false);
     expect(result.stage).toBe("signature");
@@ -242,6 +263,7 @@ describe("buildReceiptOffline", () => {
         massifBytes: fx.massifBytes,
         checkpointBytes,
         mmrIndex: 3n,
+        idtimestamp: fx.leaf2.idtimestamp,
       }),
     ).toThrow(/does not cover entry/);
   });
@@ -272,6 +294,7 @@ describe("buildReceiptOffline", () => {
         massifBytes: fx.massifBytes,
         checkpointBytes: new Uint8Array(noReceipts),
         mmrIndex: 1n,
+        idtimestamp: fx.leaf1.idtimestamp,
       }),
     ).toThrow(/peak receipts/);
   });
@@ -287,6 +310,7 @@ describe("buildReceiptOffline", () => {
         massifBytes: fx.massifBytes,
         checkpointBytes,
         mmrIndex: 1n,
+        idtimestamp: fx.leaf1.idtimestamp,
       }),
     ).toThrow(/peak receipt slot/);
   });
@@ -354,7 +378,8 @@ describe("computeAccumulatorPeak (chain-anchored)", () => {
       computeAccumulatorPeak({
         massifBytes: fx.massifBytes,
         mmrIndex: 0n,
-        mmrSize: 12n,
+        // complete (8 leaves), and beyond the fixture's massif
+        mmrSize: 15n,
       }),
     ).rejects.toThrow(/does not cover the requested tree size/);
   });

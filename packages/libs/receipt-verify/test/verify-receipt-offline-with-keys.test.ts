@@ -18,10 +18,9 @@ describe("verifyGrantReceiptOfflineWithKeys — caller-known owner key (FOR-297)
     const result = await verifyGrantReceiptOfflineWithKeys({
       receiptCbor: fx.receiptCbor,
       grant: fx.grant,
-      idtimestampBe8: fx.idtimestampBe8,
       trustKeys: [ownerKey],
     });
-    expect(result).toEqual({ ok: true, stage: "binding" });
+    expect(result).toMatchObject({ ok: true, stage: "binding" });
   });
 
   it("rejects when the caller-known key is not the cert issuer", async () => {
@@ -32,7 +31,6 @@ describe("verifyGrantReceiptOfflineWithKeys — caller-known owner key (FOR-297)
     const result = await verifyGrantReceiptOfflineWithKeys({
       receiptCbor: fx.receiptCbor,
       grant: fx.grant,
-      idtimestampBe8: fx.idtimestampBe8,
       trustKeys: [wrongKey],
     });
     expect(result.ok).toBe(false);
@@ -45,7 +43,6 @@ describe("verifyGrantReceiptOfflineWithKeys — caller-known owner key (FOR-297)
     const result = await verifyGrantReceiptOfflineWithKeys({
       receiptCbor: fx.receiptCbor,
       grant: fx.grant,
-      idtimestampBe8: fx.idtimestampBe8,
       trustKeys: [],
     });
     expect(result.ok).toBe(false);

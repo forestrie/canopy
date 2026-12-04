@@ -101,4 +101,24 @@ describe("verifyReceiptInclusionFromParsed + receipt COSE", () => {
     );
     expect(outcome).toBe("inclusion-failed");
   });
+
+  it("returns inclusion-failed, not a throw, for a path over the 62 bound", async () => {
+    const receiptBytes = await detachedEs256Sign1(signerA.privateKey);
+    const proof: Proof = {
+      path: Array.from({ length: 63 }, () => new Uint8Array(32)),
+      mmrIndex: 0n,
+    };
+
+    const outcome = await verifyReceiptInclusionFromParsed(
+      minimalGrant(),
+      new Uint8Array(8),
+      new Uint8Array(32).fill(0xfe),
+      proof,
+      {
+        receiptCoseBytes: receiptBytes,
+        receiptVerifyKeys: [signerA.publicKey],
+      },
+    );
+    expect(outcome).toBe("inclusion-failed");
+  });
 });

@@ -5,8 +5,8 @@
  * re-anchors it to the CURRENT sealed state without tiles: extend the leaf's
  * inclusion path from its old peak up to the current accumulator using the
  * checkpoint chain's consistency proofs (the tile-free source of the climb
- * nodes), then attach that fresh path at header 396 to the LATEST checkpoint's
- * pre-signed peak receipt. The result is a native receipt about the current
+ * nodes), then attach that fresh path, with the leaf's ts-leaf-data, at
+ * header 396 to the LATEST checkpoint's pre-signed peak receipt. The result is a native receipt about the current
  * state (the calldata provider supplies the climb material tile-free, but the
  * signature/cert always comes from a latest `.sth`; plan-2607-32 Phase 3).
  *
@@ -38,16 +38,17 @@
  *    the cryptographic peak↔signature tie stays with downstream verify; these
  *    structural checks turn a chain/checkpoint mismatch into a mint-time error
  *    instead of an unverifiable receipt).
- *  - The path self-check: `calculateRoot(leaf, freshPath)` must equal the
- *    covering peak of the folded latest accumulator.
+ *  - The path self-check: the checked walk from the leaf over `freshPath`
+ *    must reach the covering peak of the folded latest accumulator.
  *
  * The climb arithmetic is `@forestrie/merklelog`'s `inclusionProofPath` (a
  * tested go-merklelog port); this module only assembles node values by index
  * from the old receipt path + the consistency proofs.
  */
 import {
-  calculateRoot,
+  includedRootChecked,
   inclusionProofPath,
+  leafValue,
   mmrSizeForLeafCount,
   peakIndexForLeafProof,
   peakMMRIndexes,
@@ -62,7 +63,7 @@ import {
   computeCheckpointAccumulator,
   type CheckpointConsistencyProof,
 } from "./checkpoint-chain.js";
-import { parseReceipt } from "./parse-receipt.js";
+import { decodeInclusionReceipt, readTsLeafData } from "./inclusion-receipt.js";
 import { SubtleHasher } from "./subtle-hasher.js";
 
 /**
@@ -75,11 +76,12 @@ import { SubtleHasher } from "./subtle-hasher.js";
  * declared base implies, and many sizes share a peak count.
  */
 export type FreshenReceiptInput = {
-  /** The stale receipt (COSE Sign1 with a 396 inclusion proof). */
+  /** The stale receipt of inclusion (one proof at 396, ADR-0072 D10). */
   oldReceiptBytes: Uint8Array;
-  /** The leaf's committed value: `SHA-256(idtimestamp ‖ inner)` — the same
-   * value `verify` recomputes from the entry (caller derives it). */
-  leafValue: Uint8Array;
+  /** The entry's entry-digest, which `verify` computes from the entry
+   * (D2 for a statement, D3 for a grant): with the old receipt's index and
+   * ts-leaf-data it gives the leaf. */
+  entryDigest: Uint8Array;
   /** Consistency-proof chain covering [0 or the trusted base] → the latest
    * sealed size, in ascending contiguous order: one entry per checkpoint,
    * each holding the proofs that checkpoint relays (`proofs`, one or more —
@@ -126,18 +128,14 @@ function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
 export async function freshenReceipt(
   input: FreshenReceiptInput,
 ): Promise<FreshenReceiptResult> {
-  const { proof } = parseReceipt(input.oldReceiptBytes);
-  // `parseReceipt` addresses the leaf by MMR index (396 proof entry key 1);
-  // `inclusionProofPath` below needs exactly that MMR index. (`Proof.leafIndex`
-  // is a distinct leaf-ordinal field that parseReceipt never sets — do not use
-  // it here, or a future producer that populated it would feed a non-MMR-index
-  // into the climb.)
-  const leafMmrIndex = proof.mmrIndex;
-  if (leafMmrIndex === undefined) {
-    throw new Error("receipt inclusion proof carries no mmr index");
+  const old = decodeInclusionReceipt(input.oldReceiptBytes);
+  if (old.proofs.length !== 1) {
+    throw new Error(
+      `receipt carries ${old.proofs.length} inclusion proofs; freshen takes one`,
+    );
   }
-  const oldPath = proof.path;
-
+  const { mmrIndex: leafMmrIndex, path: oldPath, tsLeafData } = old.proofs[0]!;
+  readTsLeafData(tsLeafData); // the leaf's, held to D1 before any climb
   const latest = parseCheckpoint(input.latestCheckpointBytes);
   if (latest.mmrSize === null || latest.mmrSize <= 0n) {
     throw new Error("latest checkpoint carries no sealed size");
@@ -298,11 +296,11 @@ export async function freshenReceipt(
   // Self-check: the fresh path must recompute the covering peak of the latest
   // accumulator. Fails closed rather than emitting a bad receipt.
   const hasher = new SubtleHasher();
-  const root = await calculateRoot(
+  const root = await includedRootChecked(
     hasher,
-    input.leafValue,
-    { path: freshPath, mmrIndex: leafMmrIndex },
     leafMmrIndex,
+    await leafValue(hasher, leafMmrIndex, tsLeafData!, input.entryDigest),
+    freshPath,
   );
   const peakIdx = peakIndexForLeafProof(sealedSize, freshPath.length);
   if (peakIdx >= aLatest.length || !bytesEqual(root, aLatest[peakIdx]!)) {
@@ -311,6 +309,11 @@ export async function freshenReceipt(
     );
   }
 
-  const receipt = assembleReceiptFromProof(latest, leafMmrIndex, freshPath);
+  const receipt = assembleReceiptFromProof(
+    latest,
+    leafMmrIndex,
+    freshPath,
+    tsLeafData,
+  );
   return { receipt, sealedSize };
 }

@@ -1,8 +1,8 @@
 {
-  "comment": "FOR-289 golden vectors \u2014 FROZEN bytes; see scripts/export-golden-vectors.ts. Regenerated 2026-09-19 (fresh signing key) during the ADR-0066 (FOR-568) fixture migration; this fixture is a peak receipt with a {1: -7} protected header and carries no checkpoint and no tree-size label.",
+  "comment": "FOR-289 golden vectors — FROZEN bytes; see scripts/export-golden-vectors.ts. Regenerated 2026-12-04 (fresh signing key) for the draft -01 receipt (protocol ADR-0072): a tag-18 receipt of inclusion, protected {1: -7, 395: 3}, its one proof [1, [leaf 0], ts-leaf-data] at 396, the grant's entry-digest its inner hash (D3).",
   "logId": "660e8400-e29b-41d4-a716-446655440001",
-  "grantDataHex": "9334541754a177e2fb1a1a0e112509791932bdf6349835dfa7342514cb0bba5ec6a70a13b562945b173f721a023a2d7b95def2a508773ce09eebdd1d964cf901",
-  "idtimestampBe8Hex": "0202020202020202",
-  "genesisSha256": "01545e358d2e66bdc5f563a994faab84770763e7302eae30b185e9982bd480e2",
-  "receiptSha256": "f19a5e47ca388b20a5dfe032856c778501172752d1dda66d9ad02ce998ba4900"
+  "grantDataHex": "b54009ad3008296a839e16a72a4bf5d0191abda5cc32b20da5512916dc5a46a75d5cf29d81b5979e9945c7af02cdfbeb22dcefda226d639922d3bc14965b5be3",
+  "idtimestamp": "0x0202020202020202",
+  "genesisSha256": "8ad05fea9e28372afed829c43b1a6ca1b6d00d67de2d7d209771ed4b1e2604d2",
+  "receiptSha256": "8ea56f759834436f15f5724ba8cb8aae4c64358c965f8e153abb6670e988fa72"
 }

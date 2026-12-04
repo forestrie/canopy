@@ -1,79 +1,57 @@
-import { sha256 } from "@noble/hashes/sha256";
-import { decodeCborDeterministic } from "@forestrie/encoding";
+/**
+ * Decode a Forestrie-Grant transparent statement in the -01 form (protocol
+ * ADR-0072 D3, D5): the grant's payload-form fields at unprotected -65538,
+ * whose inner hash is the signed payload and the grant's entry-digest, and
+ * its receipts at 394. The grant's idtimestamp is no longer attached
+ * (-65537 is gone): it rides in its receipt's ts-leaf-data.
+ *
+ * This decodes; it verifies no signature. `verifyTransparentStatement`
+ * verifies the owner's signature and the one receipt.
+ */
 import type { Grant } from "@forestrie/encoding";
 import {
   HEADER_FORESTRIE_GRANT_V0,
-  HEADER_IDTIMESTAMP,
+  HEADER_RECEIPTS,
 } from "./forest-genesis-labels.js";
+import { grantFieldsInnerHash } from "./grant-fields-inner-hash.js";
 import { decodeGrantPayload } from "./grant-codec.js";
-
-const IDTIMESTAMP_BYTES = 8;
-
-function toHeaderMap(
-  value: Map<number, unknown> | Record<string, unknown> | unknown,
-): Map<number, unknown> {
-  if (value instanceof Map) return value as Map<number, unknown>;
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    !(value instanceof Uint8Array)
-  ) {
-    const out = new Map<number, unknown>();
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      const n = Number(k);
-      if (Number.isFinite(n)) out.set(n, v);
-    }
-    return out;
-  }
-  return new Map();
-}
-
-function digestEquals(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let x = 0;
-  for (let i = 0; i < a.length; i++) x |= a[i]! ^ b[i]!;
-  return x === 0;
-}
+import { ReceiptRefusal } from "./receipt-refusal.js";
+import {
+  byteStringContent,
+  readStatementEnvelope,
+  readUnprotectedHeader,
+} from "./statement-entry-digest.js";
 
 /**
- * Decode Forestrie-Grant COSE Sign1 (Custodian transparent statement profile).
+ * @returns the grant, and the receipts at 394 (empty when there are none)
+ * @throws {ReceiptRefusal} for an envelope that is not a Signed Statement,
+ *   or `grant_payload_mismatch` when the -65538 fields are not the payload's
+ *   preimage at their fixed widths
  */
-export function decodeForestrieGrantCose(bytes: Uint8Array): {
+export async function decodeForestrieGrantCose(bytes: Uint8Array): Promise<{
   grant: Grant;
-  idtimestampBe8: Uint8Array;
-} {
-  const raw = decodeCborDeterministic(bytes);
-  const arr = Array.isArray(raw) ? raw : null;
-  if (!arr || arr.length !== 4) {
-    throw new Error("Forestrie-Grant must be COSE Sign1 (array of 4)");
+  receipts: Uint8Array[];
+}> {
+  const envelope = readStatementEnvelope(bytes);
+  const unprotected = readUnprotectedHeader(envelope);
+  const container = unprotected.get(HEADER_FORESTRIE_GRANT_V0);
+  const digest = await grantFieldsInnerHash(container);
+  const payload = byteStringContent(envelope.payloadItem);
+  if (
+    payload === null ||
+    payload.length !== digest.length ||
+    payload.some((b, i) => b !== digest[i])
+  ) {
+    throw new ReceiptRefusal(
+      "grant_payload_mismatch",
+      "the -65538 fields do not hash to the signed payload",
+    );
   }
-  const [, unprotectedRaw, payloadRaw] = arr as [
-    unknown,
-    Map<number, unknown> | Record<string, unknown>,
-    Uint8Array | null,
-    unknown,
-  ];
-  if (!(payloadRaw instanceof Uint8Array) || payloadRaw.length !== 32) {
-    throw new Error("Forestrie-Grant COSE payload must be 32-byte digest");
-  }
-  const unprotected = toHeaderMap(unprotectedRaw);
-  const embedded = unprotected.get(HEADER_FORESTRIE_GRANT_V0);
-  if (!(embedded instanceof Uint8Array) || embedded.length === 0) {
-    throw new Error("Forestrie-Grant missing unprotected -65538 grant CBOR");
-  }
-  if (!digestEquals(sha256(embedded), payloadRaw)) {
-    throw new Error("Forestrie-Grant digest mismatch");
-  }
-  const idtimestampVal = unprotected.get(HEADER_IDTIMESTAMP);
-  const idtimestampBe8 =
-    idtimestampVal instanceof Uint8Array &&
-    idtimestampVal.length >= IDTIMESTAMP_BYTES
-      ? idtimestampVal.length === IDTIMESTAMP_BYTES
-        ? idtimestampVal
-        : idtimestampVal.slice(-IDTIMESTAMP_BYTES)
-      : new Uint8Array(IDTIMESTAMP_BYTES);
+  const receipts = unprotected.get(HEADER_RECEIPTS);
   return {
-    grant: decodeGrantPayload(embedded),
-    idtimestampBe8: new Uint8Array(idtimestampBe8),
+    grant: decodeGrantPayload(container as Uint8Array),
+    receipts: Array.isArray(receipts)
+      ? receipts.filter((r): r is Uint8Array => r instanceof Uint8Array)
+      : [],
   };
 }

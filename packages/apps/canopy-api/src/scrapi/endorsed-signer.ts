@@ -1,38 +1,47 @@
 /**
  * Register-statement signer resolution under an endorsed session key
- * (devdocs ADR-0065 §4, plan-2608-14 2.1).
+ * (protocol
+ * [ADR-0071](https://github.com/forestrie/protocol/blob/main/adr/adr-0071-session-key-endorsement-in-kcwt.md)
+ * §4, amending devdocs ADR-0065 §4).
  *
- * canopy SCRAPI admission is THE leaf-signer enforcement point (ADR-0065
- * §1). `register-signed-statement` derives the pair (kid binding, signature
+ * canopy SCRAPI admission is THE leaf-signer enforcement point.
+ * `register-signed-statement` derives the pair (kid binding, signature
  * verify key) from exactly ONE source:
  *
- * 1. **No `-65801` entry** on the statement: `grantData`, exactly as before
+ * 1. **No endorsement** on the statement: `grantData`, exactly as before
  *    — kid == `grantData[0:32]` (or the 16-byte custodian kid for KMS-signed
  *    bootstrap statements), signature under the `grantData` key.
- * 2. **`-65801` present**: the entry MUST verify as an ADR-0065 §3 v2
- *    session-key endorsement under the **`grantData` root** (the trust anchor
- *    is the coordinate pair from `grantData`, so `kid == root x` is pinned),
- *    with `requireUserVerification` iff the grant carries
- *    `GF_REQUIRES_USER_VERIFICATION`, and its window must contain canopy's
- *    clock. The binding then becomes the endorsed session key's x and the
- *    statement is verified under the endorsed session key.
+ * 2. **A v3 token at protected `kcwt` (13)**: it MUST verify as an ADR-0071
+ *    §2 session-key endorsement under the **`grantData` root** (the trust
+ *    anchor is the coordinate pair from `grantData`, so `kid == root x` is
+ *    pinned), with `requireUserVerification` iff the grant carries
+ *    `GF_REQUIRES_USER_VERIFICATION`, and its window `[nbf, exp)` must
+ *    contain canopy's clock. The binding then becomes the `cnf` key's x and
+ *    the statement is verified under the `cnf` key.
  *
- * A present-but-invalid endorsement is a 403 with a distinct reason and
- * admission NEVER falls back to the `grantData` binding; the custodian
- * 16-byte branch is not consulted when an endorsement is present. The
- * window check is a pure function of the endorsement and the clock, run on
- * every request — structurally outside any cache (none exists yet; see
- * plan-2608-14 2.2 for the optional bounded "verified OK" cache).
+ * An endorsement anywhere else — `kcwt` unprotected, or the retired
+ * `-65801` in either header — is `endorsement_invalid`. A present-but-invalid
+ * endorsement is a 403 with a distinct reason and admission NEVER falls back
+ * to the `grantData` binding; the custodian 16-byte branch is not consulted
+ * when an endorsement is present. The window check is a pure function of the
+ * token and the clock, run on every request — structurally outside any
+ * cache.
+ *
+ * The statement is read under the strict envelope first (ADR-0072 D2, D4),
+ * so the token comes from the bytes the entry-digest commits; an envelope
+ * it refuses, or an entry whose own alg is -65800, is a 400 under the
+ * envelope's reason.
  *
  * The verification primitive is `@forestrie/receipt-verify`'s
  * `verifySessionKeyEndorsement` — the same code an offline auditor runs in
- * `verifyEndorsedLeaf` (ADR-0065 §5: one verification path).
+ * `verifyEndorsedLeaf` (one verification path).
  */
 
 import {
   checkEndorsementWindow,
   endorsementAdmissionReason,
   extractLeafEndorsement,
+  ReceiptRefusal,
   verifySessionKeyEndorsement,
 } from "@forestrie/receipt-verify";
 import { grantDataToBytes } from "../grant/grant-data.js";
@@ -41,26 +50,27 @@ import type { Grant } from "../grant/types.js";
 import { GrantAuthErrors } from "./grant-auth.js";
 
 /**
- * Tolerance for an endorsement whose `notBefore` is slightly ahead of
- * canopy's clock (a browser clock a little fast). Small on purpose: the
- * offline check against the receipted idtimestamp is the authoritative one
+ * Tolerance for an endorsement whose `nbf` is slightly ahead of canopy's
+ * clock (a browser clock a little fast). Small on purpose: the offline
+ * check against the receipted idtimestamp is the authoritative one
  * (ADR-0065 §Accepted risks: Clock).
  */
 export const ENDORSEMENT_NOT_BEFORE_SKEW_MS = 5 * 60 * 1000;
 
 /** Outcome of {@link resolveEndorsedStatementSigner}. */
 export type StatementSignerResolution =
-  /** No -65801 entry: bind and verify against `grantData` as today. */
+  /** No endorsement: bind and verify against `grantData` as today. */
   | { kind: "grant-data" }
   /** Endorsement verified: bind kid to `sessionPublicKeyXY[0:32]`, verify under `sessionKey`. */
   | {
       kind: "endorsed";
       sessionPublicKeyXY: Uint8Array;
       sessionKey: CryptoKey;
-      notBefore: number;
-      notAfter: number;
+      /** The token's window, NumericDate seconds: [nbf, exp). */
+      nbf: number;
+      exp: number;
     }
-  /** Endorsement present but not admissible — the 403 to return; never fall back. */
+  /** Not admissible — the 4xx to return; never fall back. */
   | { kind: "rejected"; reason: string; response: Response };
 
 function logEndorsement(event: string, extra: Record<string, unknown>): void {
@@ -79,15 +89,26 @@ export async function resolveEndorsedStatementSigner(
   grant: Grant,
   opts: { nowMs: number; skewMs?: number },
 ): Promise<StatementSignerResolution> {
-  const extracted = extractLeafEndorsement(statementData);
+  let extracted: ReturnType<typeof extractLeafEndorsement>;
+  try {
+    extracted = extractLeafEndorsement(statementData);
+  } catch (err) {
+    if (!(err instanceof ReceiptRefusal)) throw err;
+    logEndorsement(err.reason, { detail: err.message });
+    return {
+      kind: "rejected",
+      reason: err.reason,
+      response: GrantAuthErrors.statementRefused(err.reason, err.message),
+    };
+  }
   if (extracted.kind === "missing") return { kind: "grant-data" };
   if (extracted.kind === "invalid") {
-    logEndorsement("endorsement_invalid", { detail: "entry is not a bstr" });
+    logEndorsement("endorsement_invalid", { detail: extracted.detail });
     return {
       kind: "rejected",
       reason: "endorsement_invalid",
       response: GrantAuthErrors.endorsementInvalid(
-        "Session-key endorsement (-65801) is not a COSE Sign1 byte string.",
+        `Session-key endorsement refused: ${extracted.detail}.`,
       ),
     };
   }
@@ -150,7 +171,7 @@ export async function resolveEndorsedStatementSigner(
           kind: "rejected",
           reason,
           response: GrantAuthErrors.endorsementExpired(
-            "Session-key endorsement window is malformed (notAfter <= notBefore).",
+            "Session-key endorsement window is malformed (exp <= nbf).",
           ),
         };
       default:
@@ -171,8 +192,8 @@ export async function resolveEndorsedStatementSigner(
   if (!window.ok) {
     logEndorsement("endorsement_expired", {
       direction: window.reason,
-      notBefore: verified.notBefore,
-      notAfter: verified.notAfter,
+      nbf: verified.nbf,
+      exp: verified.exp,
       nowMs: opts.nowMs,
     });
     return {
@@ -180,8 +201,8 @@ export async function resolveEndorsedStatementSigner(
       reason: "endorsement_expired",
       response: GrantAuthErrors.endorsementExpired(
         window.reason === "endorsement_not_yet_valid"
-          ? "Session-key endorsement is not yet valid (notBefore is in the future)."
-          : "Session-key endorsement has expired (notAfter is in the past).",
+          ? "Session-key endorsement is not yet valid (nbf is in the future)."
+          : "Session-key endorsement has expired (exp is not in the future).",
       ),
     };
   }
@@ -190,7 +211,7 @@ export async function resolveEndorsedStatementSigner(
     kind: "endorsed",
     sessionPublicKeyXY: verified.sessionPublicKeyXY,
     sessionKey: verified.sessionKey,
-    notBefore: verified.notBefore,
-    notAfter: verified.notAfter,
+    nbf: verified.nbf,
+    exp: verified.exp,
   };
 }

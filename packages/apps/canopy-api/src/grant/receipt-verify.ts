@@ -1,16 +1,17 @@
 /**
  * Grant receipt verification: parse COSE receipt, verify MMR inclusion, optionally verify signature.
- * Parse and offline verify live in @forestrie/receipt-verify; this module keeps Workers
- * runtime paths (trust-root resolver, delegation verify keys).
+ * This module keeps Workers runtime paths (trust-root resolver, delegation verify keys) and the
+ * draft -00 receipt reader (./parse-receipt.ts) canopy-api's grant path still runs.
  */
 
 import { verifyCoseSign1WithParsedKey } from "@forestrie/encoding";
-import { parseReceipt } from "@forestrie/receipt-verify";
+import { parseReceipt } from "./parse-receipt.js";
 import type { RootVerifyKey } from "../env/trust-root-client.js";
 import { es256ReceiptVerifyKeys } from "../env/decode-trust-root-cbor.js";
 import {
   calculateRoot,
-  verifyInclusion,
+  InclusionPathError,
+  verifyInclusion as verifyInclusionThrowing,
   type Hasher,
   type Proof,
 } from "@forestrie/merklelog";
@@ -18,7 +19,7 @@ import type { Grant } from "./grant.js";
 import { grantCommitmentHashFromGrant } from "./grant-commitment.js";
 import { univocityLeafHash } from "./leaf-commitment.js";
 
-export { parseReceipt } from "@forestrie/receipt-verify";
+export { parseReceipt } from "./parse-receipt.js";
 
 /**
  * Hasher for Workers: uses crypto.subtle.digest (no sync crypto in Workers).
@@ -44,6 +45,25 @@ class SubtleHasher implements Hasher {
     }
     const h = await crypto.subtle.digest("SHA-256", combined);
     return new Uint8Array(h);
+  }
+}
+
+/**
+ * merklelog's verifyInclusion throws {@link InclusionPathError} for a path
+ * over the 62 bound or an element of the wrong width; a client-supplied
+ * proof that does so is not an inclusion, so it is `false`, never a 500.
+ */
+async function verifyInclusion(
+  hasher: Hasher,
+  leafHash: Uint8Array,
+  proof: Proof,
+  peak: Uint8Array,
+): Promise<boolean> {
+  try {
+    return await verifyInclusionThrowing(hasher, leafHash, proof, peak);
+  } catch (err) {
+    if (err instanceof InclusionPathError) return false;
+    throw err;
   }
 }
 

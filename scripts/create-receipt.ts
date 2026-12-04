@@ -28,7 +28,11 @@ const DEFAULT_RPC_URL = "https://sepolia.base.org";
 
 const USAGE = `Usage:
   Local (sealer-signed receipt from massif + checkpoint):
-    create-receipt --massif PATH.log --checkpoint PATH.sth --mmr-index N --out receipt.cbor
+    create-receipt --massif PATH.log --checkpoint PATH.sth --mmr-index N \
+      --idtimestamp HEX --out receipt.cbor
+
+  The idtimestamp is the entry id's first half (16 hex digits); the receipt
+  carries it as the leaf's ts-leaf-data.
 
   Chain-anchored (verify local content against the Univocity accumulator):
     create-receipt --massif PATH.log --mmr-index N \\
@@ -41,6 +45,7 @@ const { values } = parseArgs({
     massif: { type: "string" },
     checkpoint: { type: "string" },
     "mmr-index": { type: "string" },
+    idtimestamp: { type: "string" },
     out: { type: "string" },
     univocity: { type: "string" },
     "log-id": { type: "string" },
@@ -178,11 +183,16 @@ async function main(): Promise<void> {
     if (!outPath) {
       fail("--checkpoint requires --out PATH for the assembled receipt");
     }
+    const idtimestampRaw = values.idtimestamp?.replace(/^0x/, "");
+    if (!idtimestampRaw || !/^[0-9a-fA-F]{16}$/.test(idtimestampRaw)) {
+      fail("--checkpoint requires --idtimestamp HEX (16 hex digits)");
+    }
     const checkpointBytes = readBytes(checkpointPath);
     const receiptCbor = buildReceiptOffline({
       massifBytes,
       checkpointBytes,
       mmrIndex,
+      idtimestamp: BigInt("0x" + idtimestampRaw),
     });
     writeFileSync(outPath, receiptCbor);
     const sealedSize = parseCheckpoint(checkpointBytes).mmrSize;

@@ -33,11 +33,14 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  decodeCborDeterministic,
   decodeCborUnwrapCose,
+  encodeCborDeterministic,
   verifyCoseSign1WithParsedKey,
   type ParsedEcPublicKey,
 } from "@forestrie/encoding";
 import {
+  CheckpointVdsError,
   checkpointConsistencyProof,
   computeCheckpointAccumulator,
   verifyCheckpointChain,
@@ -90,6 +93,13 @@ interface Kat39File {
   receipts: ReceiptRow[];
   receipt_negatives: ReceiptNegativeRow[];
   receipt_chains: ReceiptChainRow[];
+  protected_headers: ProtectedHeaderRow[];
+}
+
+interface ProtectedHeaderRow {
+  name: string;
+  hex: string;
+  expect: { result: string; reason?: string };
 }
 
 function loadVector(): { raw: string; data: Kat39File } {
@@ -207,37 +217,81 @@ describe("verifyCheckpointChain vs KAT39 receipt_negatives", () => {
   // is a low-s signature that does not verify over the true payload (reason
   // "signature"). "signature_malleable" is the FOR-568 rollout item 4 high-s
   // rejection, before any WebCrypto verify (reason "signature_malleable").
+  // The vds reasons (ADR-0072 D7) keep the vector's names.
   const REASON_MAP: Record<string, string> = {
     signed_size_mismatch: "size_mismatch",
     signed_size_missing: "proof_malformed",
     signature_invalid: "signature",
     signature_malleable: "signature_malleable",
+    vds_mismatch: "vds_mismatch",
+    vds_unsupported: "vds_unsupported",
   };
 
-  // ADR-0072 D7's vds comparison is not in verifyCheckpointChain yet; the
-  // rows that need it are skipped until it is.
-  const D7_REASONS = new Set(["vds_mismatch", "vds_unsupported"]);
-
   for (const row of data.receipt_negatives) {
-    it.skipIf(D7_REASONS.has(row.expect.reason))(
-      `${row.name}: rejects (${row.expect.reason})`,
-      async () => {
-        const receiptBytes = fromHex(row.receipt_cbor_hex);
-        const result = await verifyCheckpointChain({
-          checkpoints: [receiptBytes],
-          verifySignature: verifyEs256,
-          trustedBase: trustedOrigin(row.tree_size_1),
-        });
-        expect(result.ok, row.note ?? row.name).toBe(false);
-        if (result.ok) return;
-        const expectedReason = REASON_MAP[row.expect.reason];
-        expect(
-          expectedReason,
-          `no reason mapping for ${row.expect.reason}`,
-        ).toBeDefined();
-        expect(result.reason, row.note ?? row.name).toBe(expectedReason);
-      },
-    );
+    it(`${row.name}: rejects (${row.expect.reason})`, async () => {
+      const receiptBytes = fromHex(row.receipt_cbor_hex);
+      const result = await verifyCheckpointChain({
+        checkpoints: [receiptBytes],
+        verifySignature: verifyEs256,
+        trustedBase: trustedOrigin(row.tree_size_1),
+      });
+      expect(result.ok, row.note ?? row.name).toBe(false);
+      if (result.ok) return;
+      const expectedReason = REASON_MAP[row.expect.reason];
+      expect(
+        expectedReason,
+        `no reason mapping for ${row.expect.reason}`,
+      ).toBeDefined();
+      expect(result.reason, row.note ?? row.name).toBe(expectedReason);
+    });
+  }
+});
+
+/** `receiptBytes` with its protected header replaced by `protectedHeader`. */
+function withProtectedHeader(
+  receiptBytes: Uint8Array,
+  protectedHeader: Uint8Array,
+): Uint8Array {
+  // Tag 18 is not encodable, so decode the untagged array and re-prefix it.
+  const decoded = decodeCborDeterministic(
+    receiptBytes.subarray(1),
+  ) as unknown[];
+  const body = encodeCborDeterministic([protectedHeader, ...decoded.slice(1)]);
+  return new Uint8Array([0xd2, ...body]);
+}
+
+describe("checkpointConsistencyProof vds verdict vs KAT39", () => {
+  // The base is a receipt_negatives row whose proof and signature are
+  // otherwise valid, so only the replaced protected header can refuse it.
+  const base = fromHex(
+    data.receipt_negatives.find((r) => r.name === "reject/vds-2")!
+      .receipt_cbor_hex,
+  );
+
+  it("reports vds before a bad crit (vds absent, crit [99])", () => {
+    // {1: -7, 2: [99], -65933: 8} with no 395: two faults at once.
+    const header = fromHex("a30126028118633a0001018c08");
+    expect(() =>
+      checkpointConsistencyProof(withProtectedHeader(base, header), 3),
+    ).toThrow(expect.objectContaining({ reason: "vds_unsupported" }));
+  });
+
+  for (const row of data.protected_headers.filter(
+    (r) =>
+      r.expect.reason === "vds_unsupported" ||
+      r.expect.reason === "vds_mismatch",
+  )) {
+    it(`${row.name}: ${row.expect.reason}`, () => {
+      const receipt = withProtectedHeader(base, fromHex(row.hex));
+      let thrown: unknown;
+      try {
+        checkpointConsistencyProof(receipt, 3);
+      } catch (err) {
+        thrown = err;
+      }
+      expect(thrown).toBeInstanceOf(CheckpointVdsError);
+      expect((thrown as CheckpointVdsError).reason).toBe(row.expect.reason);
+    });
   }
 });
 

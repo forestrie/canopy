@@ -25,6 +25,7 @@ import {
   accumulatorPayload,
   CheckpointHighSSignatureError,
   CheckpointProtectedHeaderAlgError,
+  CheckpointAlgUnsupportedError,
   checkpointConsistencyProof,
   computeCheckpointAccumulator,
   ConsistencyChainNotContiguousError,
@@ -182,9 +183,12 @@ function buildShapedCheckpoint(opts: {
   rightPeaks: Uint8Array[];
   signatureBytes?: Uint8Array;
 }): Uint8Array {
-  const protectedMap = new Map<number, unknown>([[1, -7]]);
+  // vds stays when the signed size goes: it is required (ADR-0072 D7).
+  const protectedMap = new Map<number, unknown>([
+    [1, -7],
+    [COSE_LABEL_VDS, VDS_MMR_CONSISTENCY],
+  ]);
   if (!opts.omitSignedSizes) {
-    protectedMap.set(COSE_LABEL_VDS, VDS_MMR_CONSISTENCY);
     protectedMap.set(COSE_LABEL_TREE_SIZE_2, opts.signedTo ?? opts.declaredTo);
   }
   const protectedBstr = encodeCborDeterministic(protectedMap);
@@ -386,7 +390,13 @@ describe("checkpointConsistencyProof — malformed size rejection (FOR-414)", ()
    * check, so the bytes need not be genuinely signed. */
   function checkpointWithProof(proofArray: unknown): Uint8Array {
     const proofBstr = encodeCborDeterministic(proofArray);
-    const protectedBstr = encodeCborDeterministic(new Map([[1, -7]]));
+    // vds 395 is checked before any proof decode, so it must be supported.
+    const protectedBstr = encodeCborDeterministic(
+      new Map([
+        [1, -7],
+        [395, 3],
+      ]),
+    );
     const unprotected = new Map<number, unknown>([
       [396, new Map<number, unknown>([[-2, proofBstr]])],
     ]);
@@ -803,7 +813,7 @@ describe("high-s ES256 checkpoint signatures are rejected (FOR-568 rollout item 
   // the univocity contract's P-256 verifier rejects them; a canopy verifier
   // that accepted the high-s twin could pass a receipt the chain refuses.
   // Scoped to the checkpoint receipt path only (checkpointConsistencyProof):
-  // the WebAuthn (-65800) and session-key-endorsement (-65801) paths are
+  // the WebAuthn (-65800) and session-key-endorsement (kcwt) paths are
   // untouched by this change.
 
   it("checkpointConsistencyProof throws CheckpointHighSSignatureError", async () => {
@@ -949,6 +959,52 @@ describe("a protected header with no integer alg is rejected (review S-1)", () =
       expect(result.detail).toMatch(/no integer alg/);
       expect(result.links.length).toBe(0);
     }
+  });
+});
+
+describe("a checkpoint is signed with ES256 or KS256 (go-merklelog FOR-777)", () => {
+  const fromHex = (h: string) =>
+    new Uint8Array(h.match(/../g)!.map((b) => parseInt(b, 16)));
+  /** `{1: -35, 395: 3, -65933: 8}`: ES384, which no Univocity verifier takes. */
+  const ES384 = fromHex("a301382219018b033a0001018c08");
+  const node = (b: number) => new Uint8Array(32).fill(b);
+  const checkpoint = encodeCborDeterministic([
+    ES384,
+    new Map<number, unknown>([
+      [
+        396,
+        new Map<number, unknown>([
+          [
+            -2,
+            encodeCborDeterministic([
+              7n,
+              8n,
+              [[node(1), node(2), node(3)]],
+              [],
+            ]),
+          ],
+        ]),
+      ],
+    ]),
+    null,
+    new Uint8Array(64),
+  ]);
+
+  it("checkpointConsistencyProof refuses any other alg", () => {
+    expect(() => checkpointConsistencyProof(checkpoint)).toThrow(
+      CheckpointAlgUnsupportedError,
+    );
+  });
+
+  it("verifyCheckpointChain reports it as a signature failure", async () => {
+    let called = false;
+    const result = await verifyCheckpointChain({
+      checkpoints: [checkpoint],
+      verifySignature: async () => (called = true),
+      trustedBase: { size: 7n, accumulator: peaksAt(6n) },
+    });
+    expect(result).toMatchObject({ ok: false, reason: "signature", at: 0 });
+    expect(called).toBe(false);
   });
 });
 
