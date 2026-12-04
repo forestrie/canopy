@@ -189,6 +189,7 @@ export {
   endorsementAdmissionReason,
   extractLeafEndorsement,
   verifyEndorsedLeaf,
+  verifyEntrySignature,
 } from "./verify-endorsed-leaf.js";
 export type {
   EndorsementAdmissionReason,

@@ -19,6 +19,7 @@ import {
   WEBAUTHN_ENVELOPE_LABEL,
   encodeCborDeterministic,
 } from "@forestrie/encoding";
+import { readStatementEnvelope } from "../src/statement-entry-digest.js";
 import { ReceiptRefusal } from "../src/receipt-refusal.js";
 import {
   extractLeafEndorsement,
@@ -267,6 +268,26 @@ describe("verifyEndorsedLeaf (ADR-0071 §4)", () => {
       stage: "leaf",
       reason: "leaf_signature_invalid",
     });
+  });
+
+  it("verifies an entry whose unprotected header is not deterministic: D2 admits it, so the signature check never decodes it", async () => {
+    const f = await buildEndorsedLeafFixture();
+    const e = readStatementEnvelope(f.statement);
+    // {32: 1, 1: 1}: unsorted keys, under the entry-digest's replacement.
+    const unsorted = new Uint8Array([0xa2, 0x18, 0x20, 0x01, 0x01, 0x01]);
+    const spliced = new Uint8Array([
+      0x84,
+      ...e.protectedItem,
+      ...unsorted,
+      ...e.payloadItem,
+      ...e.signatureItem,
+    ]);
+    const result = await verifyEndorsedLeaf({
+      rootPublicKeyXY: f.rootXy,
+      statementCbor: spliced,
+      receiptCbor: f.receipt,
+    });
+    expect(result.ok).toBe(true);
   });
 
   it("rejects a leaf whose kid is not the endorsed session x", async () => {

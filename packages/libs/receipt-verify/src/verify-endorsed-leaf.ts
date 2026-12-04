@@ -28,8 +28,9 @@
 import {
   COSE_LABEL_KCWT,
   COSE_LABEL_SESSION_KEY_ENDORSEMENT,
+  WEBAUTHN_ENVELOPE_LABEL,
   decodeCborDeterministic,
-  verifyCoseSign1WithParsedKey,
+  encodeSigStructure,
 } from "@forestrie/encoding";
 import { importEs256PublicKeyFromGrantDataXy64 } from "./decode-trust-root-cbor.js";
 import { decodeInclusionReceipt, readTsLeafData } from "./inclusion-receipt.js";
@@ -41,6 +42,7 @@ import {
   type SessionKeyEndorsementFailureReason,
 } from "./session-key-endorsement.js";
 import {
+  byteStringContent,
   protectedHeaderItem,
   readStatementEnvelope,
   unprotectedIntegerLabels,
@@ -177,6 +179,45 @@ export function extractLeafEndorsement(
   return { kind: "ok", endorsement: token, kid: readKid(kidItem) };
 }
 
+/**
+ * The entry's ES256 signature under `key`, over the envelope's protected
+ * header and payload as submitted. The unprotected header is not decoded
+ * at all (spec section 5.5), so an entry D2 admits is not refused for what
+ * it holds there. Pure over bytes; `false` for anything the strict
+ * envelope refuses, for a detached payload, for an entry that carries a
+ * -65800 envelope, and for a signature that does not verify.
+ */
+export async function verifyEntrySignature(
+  statementCbor: Uint8Array,
+  key: CryptoKey,
+): Promise<boolean> {
+  try {
+    const envelope = readStatementEnvelope(statementCbor);
+    if (unprotectedIntegerLabels(envelope).has(WEBAUTHN_ENVELOPE_LABEL)) {
+      return false;
+    }
+    const payload = byteStringContent(envelope.payloadItem);
+    const signature = byteStringContent(envelope.signatureItem);
+    if (payload === null || signature === null || signature.length !== 64) {
+      return false;
+    }
+    const sigStructure = encodeSigStructure(
+      envelope.protectedHeader,
+      new Uint8Array(0),
+      payload,
+    );
+    return await crypto.subtle.verify(
+      { name: "ECDSA", hash: "SHA-256" },
+      key,
+      signature as BufferSource,
+      sigStructure as BufferSource,
+    );
+  } catch (err) {
+    if (err instanceof ReceiptRefusal) return false;
+    throw err;
+  }
+}
+
 function readKid(item: Uint8Array | null): Uint8Array | null {
   if (item === null) return null;
   try {
@@ -270,10 +311,9 @@ export async function verifyEndorsedLeaf(
   if (!extracted.kid || !bytesEqual(extracted.kid, sessionX)) {
     return { ok: false, stage: "leaf", reason: "signer_mismatch" };
   }
-  const leafOk = await verifyCoseSign1WithParsedKey(
+  const leafOk = await verifyEntrySignature(
     input.statementCbor,
     endorsed.sessionKey,
-    { logFailures: opts?.logFailures, logPrefix: `${logPrefix}:leaf` },
   );
   if (!leafOk) {
     return { ok: false, stage: "leaf", reason: "leaf_signature_invalid" };

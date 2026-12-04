@@ -28,6 +28,7 @@ import {
 } from "@forestrie/encoding";
 import {
   buildSessionKeyEndorsementTbs,
+  readStatementEnvelope,
   SESSION_KEY_ENDORSEMENT_TYP,
 } from "@forestrie/receipt-verify";
 import worker from "../src/index";
@@ -562,6 +563,27 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
     const r = await postStatement(dataLogGrant(rootXy), indefinite);
     expect(r.status).toBe(400);
     expect(r.body?.reason).toBe("envelope_not_shortest_form");
+  });
+
+  it("admits an endorsed leaf whose unprotected header is not deterministic (spec §5.5)", async () => {
+    const endorsement = await buildEndorsement(
+      root,
+      sessionXy,
+      windowAround(Date.now()),
+    );
+    const e = readStatementEnvelope(
+      await signEndorsedStatement(session, endorsement),
+    );
+    // {32: 1, 1: 1}: unsorted keys, never decoded under D2.
+    const unsorted = new Uint8Array([0xa2, 0x18, 0x20, 0x01, 0x01, 0x01]);
+    const statement = new Uint8Array([
+      0x84,
+      ...e.protectedItem,
+      ...unsorted,
+      ...e.payloadItem,
+      ...e.signatureItem,
+    ]);
+    expectAdmitted(await postStatement(dataLogGrant(rootXy), statement));
   });
 
   it("keeps the signer's head lengths inside the protected header: a non-shortest or indefinite kid head is admitted (spec §5.5)", async () => {

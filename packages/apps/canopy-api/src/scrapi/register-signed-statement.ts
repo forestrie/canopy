@@ -58,6 +58,7 @@ import {
   protectedByteStringContent,
   protectedHeaderItem,
   readStatementEnvelope,
+  verifyEntrySignature,
 } from "@forestrie/receipt-verify";
 import { resolveEndorsedStatementSigner } from "./endorsed-signer.js";
 import { importEs256PublicKeyFromGrantDataXy64 } from "./custodian-grant.js";
@@ -264,10 +265,10 @@ export async function registerSignedStatement(
         logSignerMismatch(statementSigner, sessionX);
         return GrantAuthErrors.signerMismatch();
       }
-      const statementSigOk = await verifyCoseSign1(
+      // The unprotected header is not decoded (spec §5.5): D2 admitted it.
+      const statementSigOk = await verifyEntrySignature(
         statementData,
         signerSource.sessionKey,
-        { logFailures: true, logPrefix: "register-statement-endorsed-payload" },
       );
       if (!statementSigOk) {
         return ClientErrors.invalidStatement(
