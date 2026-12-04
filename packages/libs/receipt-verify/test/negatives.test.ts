@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { encodeCborDeterministic as encodeCbor } from "@forestrie/encoding";
+import {
+  COSE_LABEL_VDS,
+  encodeCborDeterministic as encodeCbor,
+} from "@forestrie/encoding";
 import { verifyGrantReceiptOffline } from "../src/verify-grant-receipt-offline.js";
 import {
   decodeInclusionReceipt,
@@ -115,6 +118,38 @@ describe("verifyGrantReceiptOffline negatives", () => {
       stage: "signature",
       reason: "signature_invalid",
     });
+  });
+
+  // ADR-0072's amendment of ADR-0045 section 5: these controls all fail at
+  // the parse stage with a stable reason. An attached payload and more than
+  // one proof need a hand-built receipt: known-accumulator.test.ts and
+  // checkpoint-multi-proof.test.ts.
+  it.each([
+    ["path_too_long", "a path over the 62 bound"],
+    ["ts_leaf_data_unsupported", "a leaf without ts-leaf-data"],
+    ["vds_unsupported", "vds 2"],
+  ] as const)("rejects %s (%s) at the parse stage", async (reason, what) => {
+    const fx = await buildGrantReceiptFixture();
+    const receipt = decodeInclusionReceipt(fx.receiptCbor);
+    const proof = receipt.proofs[0]!;
+    if (what === "a path over the 62 bound") {
+      proof.path = Array.from({ length: 63 }, () => new Uint8Array(32));
+    } else if (what === "a leaf without ts-leaf-data") {
+      proof.tsLeafData = null;
+    } else {
+      receipt.protectedHeader = encodeCbor(
+        new Map<number, unknown>([
+          [1, -7],
+          [COSE_LABEL_VDS, 2],
+        ]),
+      );
+    }
+    const result = await verifyGrantReceiptOffline({
+      genesisCbor: fx.genesisCbor,
+      receiptCbor: encodeInclusionReceipt(receipt),
+      grant: fx.grant,
+    });
+    expect(result).toMatchObject({ ok: false, stage: "parse", reason });
   });
 
   it("detached_peak_sig_failure_not_inclusion_ok", async () => {

@@ -269,8 +269,6 @@ export function refusalResult(err: unknown): ReceiptVerifyResult {
 
 function stageOf(reason: string): ReceiptVerifyStage {
   switch (reason) {
-    case "path_too_long":
-      return "inclusion";
     case "signature_invalid":
     case "signature_malleable":
       return "signature";
