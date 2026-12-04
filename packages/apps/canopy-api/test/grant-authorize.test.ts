@@ -121,11 +121,14 @@ describe("Forestrie-Grant decode (ADR-0072 D3, D5)", () => {
     expect((await completed(grant)).receipt).toBeUndefined();
   });
 
-  it("refuses two receipts at 394 (receipt_count)", async () => {
+  it.each([
+    ["two receipts", (r: Uint8Array) => [r, r]],
+    ["a receipt and a non-receipt element", (r: Uint8Array) => [r, 5]],
+  ])("refuses %s at 394 (receipt_count)", async (_name, at394) => {
     const grant = grantWithData(new Uint8Array(64).fill(0xaa));
     const receipt = await receiptFor(grant);
     const arr = await grantArray(grant, receipt);
-    arr[1].set(394, [receipt, receipt]);
+    arr[1].set(394, at394(receipt));
     await expect(
       decodeTransparentStatement(encodeCborDeterministic(arr)),
     ).rejects.toMatchObject({ reason: "receipt_count" });

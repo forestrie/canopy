@@ -15,6 +15,7 @@ import {
   byteStringContent,
   decodeForestrieGrantCose,
   readStatementEnvelope,
+  readUnprotectedHeader,
   HEADER_FORESTRIE_GRANT_V0,
   HEADER_RECEIPTS,
 } from "@forestrie/receipt-verify";
@@ -28,16 +29,26 @@ export { HEADER_FORESTRIE_GRANT_V0, HEADER_RECEIPTS };
  *
  * @throws {ReceiptRefusal} for a statement outside the strict envelope,
  *   `grant_payload_mismatch` when the -65538 fields do not hash to the
- *   payload, or `receipt_count` for more than one receipt at 394
+ *   payload, or `receipt_count` unless 394 is absent or one byte string in an array
  */
 export async function decodeTransparentStatement(
   bytes: Uint8Array,
 ): Promise<GrantResult> {
   const { grant, receipts } = await decodeForestrieGrantCose(bytes);
-  if (receipts.length > 1) {
+  // decodeForestrieGrantCose drops 394 elements that are not byte strings,
+  // so read 394 as written: present means an array of exactly one byte string.
+  const at394 = readUnprotectedHeader(readStatementEnvelope(bytes)).get(
+    HEADER_RECEIPTS,
+  );
+  if (
+    at394 !== undefined &&
+    (!Array.isArray(at394) ||
+      at394.length !== 1 ||
+      !(at394[0] instanceof Uint8Array))
+  ) {
     throw new ReceiptRefusal(
       "receipt_count",
-      `a Forestrie-Grant carries exactly one receipt at 394, got ${receipts.length}`,
+      "a Forestrie-Grant carries exactly one receipt at 394, as an array",
     );
   }
   // decodeForestrieGrantCose checked the payload is the fields' inner hash.
