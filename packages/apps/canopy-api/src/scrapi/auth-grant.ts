@@ -25,7 +25,10 @@
 import type { ReceiptVerifyKey } from "../env/receipt-authority-resolver.js";
 import { isTrustRootUnresolved } from "../env/receipt-authority-resolver.js";
 import { decodeCborDeterministic } from "@forestrie/encoding";
-import { decodeInclusionReceipt } from "@forestrie/receipt-verify";
+import {
+  ReceiptRefusal,
+  decodeInclusionReceipt,
+} from "@forestrie/receipt-verify";
 import type { GrantResult } from "../grant/types.js";
 import { decodeTransparentStatement } from "../grant/transparent-statement.js";
 import {
@@ -39,6 +42,7 @@ import { CBOR_CONTENT_TYPES } from "../cbor-api/cbor-content-types.js";
 import { cborResponse } from "../cbor-api/cbor-response.js";
 import { getContentSize } from "../cbor-api/cbor-request.js";
 import { ClientErrors, ServerErrors } from "../cbor-api/problem-details.js";
+import { GrantAuthErrors } from "./grant-auth.js";
 
 /**
  * Retry-After (seconds) for a receipt whose trust root is not yet resolvable.
@@ -89,6 +93,9 @@ async function decodeForestrieGrantBytes(
   try {
     return await decodeTransparentStatement(bytes);
   } catch (e) {
+    if (e instanceof ReceiptRefusal) {
+      return GrantAuthErrors.statementRefused(e.reason, e.message);
+    }
     const msg =
       e instanceof Error ? e.message : "Invalid transparent statement";
     return ClientErrors.badRequest(msg);

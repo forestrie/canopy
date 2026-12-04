@@ -20,6 +20,7 @@ import {
   encodeSigStructure,
 } from "@forestrie/encoding";
 import { grantFieldsInnerHash } from "@forestrie/receipt-verify";
+import { decodeCborAsObject } from "./helpers/cbor-decode-object.js";
 import { encodeCustodianProfileForestrieGrant } from "./helpers/custodian-transparent-grant.js";
 
 const PARENT = "550e8400-e29b-41d4-a716-446655440000";
@@ -220,5 +221,30 @@ describe("registerGrant derived endorsement", () => {
     expect(vi.mocked(enqueueGrantForSequencing).mock.calls[0]![1]).toEqual(
       payload,
     );
+  });
+
+  it("answers a grant with two receipts at 394 with 400 and receipt_count", async () => {
+    const arr = decodeCborDeterministic(
+      await encodeCustodianProfileForestrieGrant(
+        endorsementGrant(),
+        subjectPriv,
+        TEST_KID,
+        new Uint8Array(8).fill(1),
+      ),
+    ) as [Uint8Array, Map<number, unknown>, Uint8Array, Uint8Array];
+    arr[1].set(394, [new Uint8Array(8).fill(1), new Uint8Array(8).fill(2)]);
+    const bytes = encodeCborDeterministic(arr);
+    const res = await registerGrant(
+      new Request(`http://test/register/${PARENT}/grants`, {
+        method: "POST",
+        headers: {
+          Authorization: `Forestrie-Grant ${btoa(String.fromCharCode(...bytes))}`,
+        },
+      }),
+      envWith(),
+    );
+    expect(res.status).toBe(400);
+    const body = decodeCborAsObject(new Uint8Array(await res.arrayBuffer()));
+    expect((body as { reason?: string }).reason).toBe("receipt_count");
   });
 });
