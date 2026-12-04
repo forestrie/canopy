@@ -40,6 +40,7 @@ import {
   type ParsedEcPublicKey,
 } from "@forestrie/encoding";
 import {
+  CheckpointVdsError,
   checkpointConsistencyProof,
   computeCheckpointAccumulator,
   verifyCheckpointChain,
@@ -274,6 +275,24 @@ describe("checkpointConsistencyProof vds verdict vs KAT39", () => {
       checkpointConsistencyProof(withProtectedHeader(base, header), 3),
     ).toThrow(expect.objectContaining({ reason: "vds_unsupported" }));
   });
+
+  for (const row of data.protected_headers.filter(
+    (r) =>
+      r.expect.reason === "vds_unsupported" ||
+      r.expect.reason === "vds_mismatch",
+  )) {
+    it(`${row.name}: ${row.expect.reason}`, () => {
+      const receipt = withProtectedHeader(base, fromHex(row.hex));
+      let thrown: unknown;
+      try {
+        checkpointConsistencyProof(receipt, 3);
+      } catch (err) {
+        thrown = err;
+      }
+      expect(thrown).toBeInstanceOf(CheckpointVdsError);
+      expect((thrown as CheckpointVdsError).reason).toBe(row.expect.reason);
+    });
+  }
 });
 
 describe("checkpointConsistencyProof + computeCheckpointAccumulator vs KAT39 receipt_chains", () => {
