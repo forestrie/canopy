@@ -166,8 +166,12 @@ export async function verifyInclusionReceipt(input: {
  * Verify a peak receipt (D9): a complete receipt of inclusion with an empty
  * path, its node value the peak. A leaf peak carries the leaf's
  * ts-leaf-data, held to the leaf rule, and, given the leaf's entry-digest,
- * must rebuild the peak. Mirrors `verify_peak_receipt`, with the alg rule
- * of a receipt of inclusion.
+ * must rebuild the peak. Follows `verify_peak_receipt`, and is deliberately
+ * stricter in one respect: the reference checks only vds on the header,
+ * while a peak receipt is a receipt of inclusion, so spec section 1.3's
+ * header rules (the crit walk, alg the integer -7) apply as they do to
+ * every receipt. A divergence on a crafted header is a vector to add in
+ * protocol, not a rule to drop here.
  */
 export async function verifyPeakReceipt(input: {
   receiptCbor: Uint8Array;
