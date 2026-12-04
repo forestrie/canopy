@@ -106,7 +106,8 @@ describe("decodeProtectedHeader (ADR-0072 D6, ADR-0075)", () => {
   ])(
     "gives the defect's reason, not truncated, after an over-declared nested %s",
     (_kind, head) => {
-      // {1: -7, 7: <head> 0, 2: <1c>}: the container declares more than remain.
+      // {1: -7, 7: <head> 00 02 1c}: the container declares more items than
+      // remain, and its third item, 1c, is malformed.
       expect(() =>
         decodeProtectedHeader(fromHex("a3" + "0126" + "07" + head + "00021c"), [
           1,
