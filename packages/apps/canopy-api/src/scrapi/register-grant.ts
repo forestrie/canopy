@@ -38,7 +38,6 @@
  *   (bootstrap anchor for v1 endorser root) and enqueue on `O`'s shard.
  */
 
-import { grantCommitmentHashFromGrant } from "../grant/grant-commitment.js";
 import {
   hasCreateAndExtend,
   isDerivedEndorsementGrant,
@@ -317,7 +316,7 @@ export async function registerGrant(
         try {
           const accepted = await enqueueAndStoreGrant(
             request,
-            grant,
+            grantResult,
             env,
             targetLogUuid,
             bootstrapUrlUuid,
@@ -369,7 +368,7 @@ export async function registerGrant(
   if (steadyStateGate) return steadyStateGate;
   return await enqueueAndStoreGrant(
     request,
-    grant,
+    grantResult,
     env,
     targetLogUuid,
     bootstrapUrlUuid,
@@ -378,12 +377,16 @@ export async function registerGrant(
 
 async function enqueueAndStoreGrant(
   request: Request,
-  grant: Grant,
+  grantResult: GrantResult,
   env: RegisterGrantEnv,
   targetLogUuid: string,
   bootstrapCanonicalLogId: string,
 ): Promise<Response> {
-  const inner = await grantCommitmentHashFromGrant(grant);
+  const { grant } = grantResult;
+  // The signed payload, not a hash recomputed from the decoded Grant: the
+  // decode keeps a log id's last 16 bytes, so a recomputation would commit
+  // fields the owner never signed.
+  const inner = grantResult.entryDigest;
   const ownerLogId =
     grant.ownerLogId.length >= 16
       ? grant.ownerLogId.slice(-16)
@@ -469,7 +472,7 @@ async function registerDerivedEndorsementGrant(
   try {
     return await enqueueAndStoreGrant(
       request,
-      grant,
+      grantResult,
       env,
       endorsedRootUuid,
       bootstrapUrlUuid,

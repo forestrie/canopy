@@ -13,6 +13,13 @@ import {
 } from "../src/scrapi/register-grant.js";
 import { anchoredReader } from "./helpers/log-authority-stub.js";
 import { COSE_ALG_ES256 } from "../src/cose/cose-key.js";
+import {
+  decodeCborDeterministic,
+  encodeCborDeterministic,
+  encodeCoseSign1Raw,
+  encodeSigStructure,
+} from "@forestrie/encoding";
+import { grantFieldsInnerHash } from "@forestrie/receipt-verify";
 import { encodeCustodianProfileForestrieGrant } from "./helpers/custodian-transparent-grant.js";
 
 const PARENT = "550e8400-e29b-41d4-a716-446655440000";
@@ -164,5 +171,54 @@ describe("registerGrant derived endorsement", () => {
       envWith(wrongParent),
     );
     expect(res.status).toBe(403);
+  });
+
+  it("enqueues the signed payload for a log id with non-zero leading bytes", async () => {
+    const { enqueueGrantForSequencing } = await import(
+      "../src/scrapi/grant-sequencing.js"
+    );
+    vi.mocked(enqueueGrantForSequencing).mockClear();
+    // Re-sign the grant with key 1 as a non-canonical 32-byte log id.
+    const arr = decodeCborDeterministic(
+      await encodeCustodianProfileForestrieGrant(
+        endorsementGrant(),
+        subjectPriv,
+        TEST_KID,
+      ),
+    ) as [Uint8Array, Map<number, unknown>, Uint8Array, Uint8Array];
+    const fields = decodeCborDeterministic(
+      arr[1].get(-65538) as Uint8Array,
+    ) as Map<number, unknown>;
+    fields.set(
+      1,
+      new Uint8Array([...new Uint8Array(16).fill(0x77), ...uuidToBytes(CHILD)]),
+    );
+    const container = encodeCborDeterministic(fields);
+    const payload = await grantFieldsInnerHash(container);
+    arr[1].set(-65538, container);
+    const signature = await crypto.subtle.sign(
+      { name: "ECDSA", hash: "SHA-256" },
+      subjectPriv,
+      encodeSigStructure(arr[0], new Uint8Array(0), payload),
+    );
+    const bytes = encodeCoseSign1Raw(
+      arr[0],
+      arr[1],
+      payload,
+      new Uint8Array(signature),
+    );
+    const res = await registerGrant(
+      new Request(`http://test/register/${PARENT}/grants`, {
+        method: "POST",
+        headers: {
+          Authorization: `Forestrie-Grant ${btoa(String.fromCharCode(...bytes))}`,
+        },
+      }),
+      envWith(),
+    );
+    expect(res.status).toBe(303);
+    expect(vi.mocked(enqueueGrantForSequencing).mock.calls[0]![1]).toEqual(
+      payload,
+    );
   });
 });
