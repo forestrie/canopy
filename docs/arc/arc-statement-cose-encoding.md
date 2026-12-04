@@ -12,7 +12,7 @@ This document maps all places in the canopy repo that encode, decode, sign, or v
 
 | Concern                  | Pre–register-grant                                                  | Register-grant addition                                                                                                                  |
 | ------------------------ | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
-| **Statement format**     | COSE Sign1 (4 elements: protected, unprotected, payload, signature) | Same; **kid in protected header** (label 4) required for grant auth                                                                      |
+| **Statement format**     | COSE Sign1 (4 elements: protected, unprotected, payload, signature) | Same, tag 18 or untagged, read as the strict envelope (§2.0); **kid in protected header** (label 4) required for grant auth             |
 | **Auth at /entries**     | (Previously x402 or other)                                          | Forestrie-Grant **v0** in **Authorization: Forestrie-Grant**; **`isStatementRegistrationGrant`**; **kid** must equal **`statementSignerBindingBytes(grant)`** (**committed `grantData`** only; [ARC-0001 §6](arc-0001-grant-verification.md)) |
 | **Cryptographic verify** | Not done at register-statement (payload accepted as-is)             | **In scope** (Plan 0003): verify COSE Sign1 with public key in `@canopy/encoding`; API still uses kid extraction + signer match for auth |
 | **Encoding**             | Multiple ad‑hoc encoders (scripts, k6, tests)                       | **Canonical** encoder in `@canopy/encoding`; k6 JS mirror; one **decoder** in API                                                        |
@@ -22,6 +22,12 @@ This document maps all places in the canopy repo that encode, decode, sign, or v
 ## 2. Decoding and “verification” (API side)
 
 All decoding and signer-checking for **incoming statements** at register-statement lives in the **canopy-api** package.
+
+### 2.0 The admission envelope and the entry-digest
+
+Register-statement reads a statement with `@forestrie/receipt-verify`'s `readStatementEnvelope`, the MMR profile draft -01 envelope (protocol ADR-0072 D2), and nothing else: tag 18 or none, shortest-form heads, the protected header held to valid CBOR in the signer's own encoding (not re-encoded, not required to be deterministic), and the unprotected header never decoded. An entry whose own `alg` is `-65800` is refused (D4). The ES256 and KS256 signature checks run on the envelope's protected header, payload and signature, so the COSE_Sign1 inside the tag is what is verified.
+
+The statement's **entry-digest** (`statementEntryDigest`: SHA-256 over `d2 84 ‖ protected ‖ a0 ‖ payload ‖ signature`) is the content hash enqueued and the status id in `Location`. One statement is one entry in a log, whatever its wrapping; the sequencing queue holds one row per (log, entry-digest) and canopy answers a resubmission with the existing `Location`.
 
 ### 2.1 Single source of truth (decode + signer check)
 
@@ -89,7 +95,7 @@ So for **register-grant statement encoding**:
 
 ## 4. Grant commitment preimage vs COSE headers
 
-Canopy **does** own the Forestrie-Grant **wire v0** payload schema (CBOR map keys **1–6** only), so decoding that payload is expected. From the decoded **`Grant`**, the API **already derives** the **grant commitment preimage** and hashes it—see `packages/apps/canopy-api/src/grant/grant-commitment.ts` (`grantCommitmentPreimage` → SHA-256). Callers send the **signed transparent statement** whose **payload** is that grant map; they do **not** send the raw preimage bytes separately, because the preimage is a **fixed-layout concat** (padded `logId`, 32-byte flags, `maxHeight`/`minGrowth` BE, `ownerLogId`, `grantData`) that **differs** from the wire CBOR encoding. There is no obstacle to “referencing” the preimage **internally**: it is **recomputed** whenever the chain-shaped fields are present.
+Canopy **does** own the Forestrie-Grant **wire v0** payload schema (CBOR map keys **1–6** only), so decoding that payload is expected. From the decoded **`Grant`**, the API **already derives** the **grant commitment preimage** and hashes it—see `packages/apps/canopy-api/src/grant/grant-commitment.ts` (`grantCommitmentPreimage` → SHA-256). Callers send the **signed transparent statement** whose **payload** is that preimage's hash (the inner hash, protocol ADR-0072 D3) and whose unprotected `-65538` is the grant map; they do **not** send the raw preimage bytes, because the preimage is a **fixed-layout concat** (padded `logId`, 32-byte flags, `maxHeight`/`minGrowth` BE, `ownerLogId`, `grantData`) that **differs** from the wire CBOR encoding. There is no obstacle to “referencing” the preimage **internally**: it is **recomputed** whenever the chain-shaped fields are present.
 
 **What the preimage does *not* contain** (by [Plan 0007](plans/plan-0007-grant-type-and-commitment-alignment.md) / contract rules):
 
@@ -104,8 +110,8 @@ So the preimage is **not** a universal serialization of “everything about this
 
 | Label / use | Role | Why preimage / payload alone is insufficient |
 |---------------|------|-----------------------------------------------|
-| **Unprotected −65537** | **Idtimestamp** (8-byte bstr) after sequencing | Value does not exist when the grant payload is first signed; must not be in the signed payload per SCITT-style semantics ([Plan 0005](plans/plan-0005-grant-receipt-unified-resolve.md)). |
-| **Unprotected 396** | **Receipt** (inclusion proof map) | Produced **after** the leaf exists; not in grant preimage or `PublishGrant`. |
+| **Unprotected −65538** | The grant's **fields** (keys 1–6) | The payload is their inner hash (protocol ADR-0072 D3); the fields are what a verifier recomputes it from. |
+| **Unprotected 394** | The grant's one **receipt of inclusion** (array of one) | Produced **after** the leaf exists; not in grant preimage or `PublishGrant`. Its ts-leaf-data carries the **idtimestamp**, which no unprotected header carries (−65537 is retired, D5). |
 | **Protected header label 4 (`kid`) — transparency entry** | Standard COSE: identifies key for the **entry** Sign1 | The **entry** is a **different** COSE object from the **grant** transparent statement. **`grantData`** (in the grant preimage) authorizes **which** keys may sign entries; **`kid`** on the entry states **which** key **did** sign—both are needed for the binding check ([ARC-0001 §6](arc-0001-grant-verification.md)). |
 
 **If the hash alone were the API input:** Verifiers could not recover preimage or fields without the full grant bytes (preimage resistance). So production flows keep the **decodable payload** (or equivalent) plus **post-sequencing** headers.
