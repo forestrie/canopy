@@ -101,6 +101,21 @@ describe("decodeProtectedHeader (ADR-0072 D6, ADR-0075)", () => {
   );
 
   it.each([
+    ["array", "8a"],
+    ["map", "a9"],
+  ])(
+    "gives the defect's reason, not truncated, after an over-declared nested %s",
+    (_kind, head) => {
+      // {1: -7, 7: <head> 0, 2: <1c>}: the container declares more than remain.
+      expect(() =>
+        decodeProtectedHeader(fromHex("a3" + "0126" + "07" + head + "00021c"), [
+          1,
+        ]),
+      ).toThrow(expect.objectContaining({ reason: "malformed" }));
+    },
+  );
+
+  it.each([
     ["definite", "a1", ""],
     ["indefinite", "bf", "ff"],
   ])("counts a %s map's key one level below the map", (_form, head, tail) => {
