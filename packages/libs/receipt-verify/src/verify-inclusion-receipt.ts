@@ -279,9 +279,18 @@ function stageOf(reason: string): ReceiptVerifyStage {
   }
 }
 
-/** Steps 2 and 3: the header walk, then vds. */
-function readReceiptHeader(
+/**
+ * Steps 2 and 3: the header walk, then vds (D7). Without `trustedVds` a
+ * supported value is required (`vds_unsupported`); with one, as an
+ * inclusion check against a trusted accumulator holds, the value must equal
+ * it (`vds_mismatch`), and an absent or non-uint vds is `vds_unsupported`
+ * either way (spec section 1.2, item 5).
+ *
+ * @throws {ReceiptRefusal} with the step's reason
+ */
+export function readReceiptHeader(
   protectedHeader: Uint8Array,
+  trustedVds?: number,
 ): Map<CoseLabel, unknown> {
   let header: Map<CoseLabel, unknown>;
   try {
@@ -293,10 +302,20 @@ function readReceiptHeader(
     throw err;
   }
   const vds = header.get(COSE_LABEL_VDS);
-  if (!isInteger(vds) || BigInt(vds) !== BigInt(VDS_MMR_CONSISTENCY)) {
+  if (
+    !isInteger(vds) ||
+    BigInt(vds) < 0n ||
+    (trustedVds === undefined && BigInt(vds) !== BigInt(VDS_MMR_CONSISTENCY))
+  ) {
     throw new ReceiptRefusal(
       "vds_unsupported",
-      `vds is not the supported value ${VDS_MMR_CONSISTENCY} (D7)`,
+      `vds is absent, not an unsigned integer, or not the supported value ${VDS_MMR_CONSISTENCY} (D7)`,
+    );
+  }
+  if (trustedVds !== undefined && BigInt(vds) !== BigInt(trustedVds)) {
+    throw new ReceiptRefusal(
+      "vds_mismatch",
+      `vds ${vds} is not the trusted value ${trustedVds} (D7)`,
     );
   }
   return header;

@@ -14,6 +14,7 @@
  *
  * Pure over bytes; no network (canopy rule C1).
  */
+import { VDS_MMR_CONSISTENCY } from "@forestrie/encoding";
 import {
   verifyCheckpointChain,
   type CheckpointChainLink,
@@ -30,7 +31,7 @@ import { decodeInclusionReceipt } from "./inclusion-receipt.js";
 import { ReceiptRefusal } from "./receipt-refusal.js";
 import type { RootVerifyKey } from "./root-verify-key.js";
 import type { VerifiedInclusion } from "./verified-inclusion.js";
-import { includedPeak } from "./verify-inclusion-receipt.js";
+import { includedPeak, readReceiptHeader } from "./verify-inclusion-receipt.js";
 
 /** Input to {@link verifyReceiptAgainstCheckpointChain}. */
 export type VerifyReceiptAgainstCheckpointChainInput = {
@@ -140,10 +141,10 @@ export async function verifyReceiptAgainstCheckpointChain(
 
   let inclusion: VerifiedInclusion;
   try {
-    inclusion = await includedPeak(
-      decodeInclusionReceipt(input.receiptCbor),
-      input.entryDigest,
-    );
+    const receipt = decodeInclusionReceipt(input.receiptCbor);
+    // D7: vds is compared with the trusted constant, the chain's.
+    readReceiptHeader(receipt.protectedHeader, VDS_MMR_CONSISTENCY);
+    inclusion = await includedPeak(receipt, input.entryDigest);
   } catch (err) {
     if (!(err instanceof ReceiptRefusal)) throw err;
     return { ...common, ok: false, stage: "parse", reason: err.reason };

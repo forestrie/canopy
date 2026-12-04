@@ -859,6 +859,35 @@ describe("an attached peak is malformed (ADR-0072 D10.2)", () => {
   });
 });
 
+describe("the receipt's vds is read against the trusted 3 (ADR-0072 D7)", () => {
+  it.each([
+    ["vds 2", 2, "vds_mismatch"],
+    ["no vds", undefined, "vds_unsupported"],
+  ] as const)(
+    "checkpoint chain: a receipt with %s is refused at parse",
+    async (_what, vds, reason) => {
+      const { fx, sealer, root, rootKey } = await setup();
+      const cert = await buildEs256Cert(root, sealer, wideLimits(fx));
+      const r = decodeInclusionReceipt(fx.receipt);
+      r.protectedHeader = encodeCborDeterministic(
+        new Map<number, unknown>([
+          [1, -7],
+          ...(vds === undefined ? [] : ([[395, vds]] as [number, unknown][])),
+        ]),
+      );
+      const o = fail(
+        await run(
+          { ...fx, receipt: encodeInclusionReceipt(r) },
+          [await coveringLink(fx, sealer, cert)],
+          [rootKey],
+        ),
+      );
+      expect(o.stage).toBe("parse");
+      expect(o.reason).toBe(reason);
+    },
+  );
+});
+
 function hex(bytes: Uint8Array): string {
   return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }

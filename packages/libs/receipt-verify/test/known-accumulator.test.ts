@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import { COSE_LABEL_VDS, encodeCborDeterministic } from "@forestrie/encoding";
 import { grantCommitmentHashFromGrant } from "../src/grant-commitment.js";
 import {
   decodeInclusionReceipt,
@@ -111,6 +111,32 @@ describe("verifyReceiptOfflineAgainstKnownAccumulator", () => {
       reason: "peak_not_in_known_accumulator",
     });
   });
+
+  it.each([
+    ["vds 2 differs from the trusted 3", 2, "vds_mismatch"],
+    ["vds absent", undefined, "vds_unsupported"],
+  ] as const)(
+    "rejects a receipt whose %s, at the parse stage (D7)",
+    async (_what, vds, reason) => {
+      const { fx, entryDigest, peak } = await anchoredFixture();
+      const receipt = decodeInclusionReceipt(fx.receiptCbor);
+      receipt.protectedHeader = encodeCborDeterministic(
+        new Map<number, unknown>([
+          [1, -7],
+          ...(vds === undefined
+            ? []
+            : ([[COSE_LABEL_VDS, vds]] as [number, unknown][])),
+        ]),
+      );
+      const result = await verifyReceiptOfflineAgainstKnownAccumulator({
+        receiptCbor: encodeInclusionReceipt(receipt),
+        entryDigest,
+        accumulator: [peak],
+        size: 3n,
+      });
+      expect(result).toEqual({ ok: false, stage: "parse", reason });
+    },
+  );
 
   it("rejects a malformed receipt at the parse stage", async () => {
     const result = await verifyReceiptOfflineAgainstKnownAccumulator({

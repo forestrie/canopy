@@ -30,6 +30,7 @@
  */
 
 import {
+  VDS_MMR_CONSISTENCY,
   decodeCborDeterministic,
   encodeCborDeterministic,
 } from "@forestrie/encoding";
@@ -38,7 +39,11 @@ import { decodeInclusionReceipt } from "./inclusion-receipt.js";
 import { ReceiptRefusal } from "./receipt-refusal.js";
 import type { ReceiptVerifyResult } from "./receipt-verify-result.js";
 import type { VerifiedInclusion } from "./verified-inclusion.js";
-import { includedPeak, refusalResult } from "./verify-inclusion-receipt.js";
+import {
+  includedPeak,
+  readReceiptHeader,
+  refusalResult,
+} from "./verify-inclusion-receipt.js";
 
 /**
  * 16/32-byte hex or UUID log id -> the 32-byte contract key (UUID in the low
@@ -228,10 +233,10 @@ export async function verifyReceiptOfflineAgainstKnownAccumulator(input: {
   // path ALWAYS decide the peak; the receipt never attaches one (D10.2).
   let inclusion: VerifiedInclusion;
   try {
-    inclusion = await includedPeak(
-      decodeInclusionReceipt(input.receiptCbor),
-      input.entryDigest,
-    );
+    const receipt = decodeInclusionReceipt(input.receiptCbor);
+    // D7: vds is compared with the trusted constant, the accumulator's.
+    readReceiptHeader(receipt.protectedHeader, VDS_MMR_CONSISTENCY);
+    inclusion = await includedPeak(receipt, input.entryDigest);
   } catch (err) {
     if (err instanceof ReceiptRefusal) return refusalResult(err);
     throw err;
