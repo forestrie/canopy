@@ -43,7 +43,7 @@ import {
 import {
   protectedHeaderItem,
   readStatementEnvelope,
-  readUnprotectedHeader,
+  unprotectedIntegerLabels,
 } from "./statement-entry-digest.js";
 import { verifyReceiptOfflineWithKeys } from "./verify-grant-receipt-offline.js";
 
@@ -159,7 +159,7 @@ export function extractLeafEndorsement(
   | { kind: "missing" }
   | { kind: "invalid"; detail: string } {
   const envelope = readStatementEnvelope(statementCbor);
-  const unprotected = readUnprotectedHeader(envelope);
+  const unprotected = unprotectedIntegerLabels(envelope);
   if (
     unprotected.has(COSE_LABEL_KCWT) ||
     unprotected.has(COSE_LABEL_SESSION_KEY_ENDORSEMENT) ||

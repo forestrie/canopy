@@ -7,6 +7,7 @@
 import { describe, expect, it } from "vitest";
 import { indexHeight } from "@forestrie/merklelog";
 import {
+  extractLeafEndorsement,
   grantCommitmentHashFromGrant,
   statementEntryDigest,
   ReceiptRefusal,
@@ -59,6 +60,15 @@ describe("statements: entry-digest (D2, V33)", () => {
     }
     expect(got).toEqual(row.expect);
   });
+
+  it.each(rows(v.statements.filter((r) => r.expect.result === "accept")))(
+    "%s: endorsement extraction leaves the unprotected header undecoded",
+    (_n, row) => {
+      expect(extractLeafEndorsement(hex(row.statement_hex))).toEqual({
+        kind: "missing",
+      });
+    },
+  );
 
   it("compares text labels by value, a leading BOM included", async () => {
     // Protected {"\u{feff}a": 1, "a": 2}: two labels, not one twice.
