@@ -186,6 +186,14 @@ export function extractLeafEndorsement(
  * it holds there. Pure over bytes; `false` for anything the strict
  * envelope refuses, for a detached payload, for an entry that carries a
  * -65800 envelope, and for a signature that does not verify.
+ *
+ * A detached (nil, `f6`) payload is refused, fail-closed: the signature
+ * covers content the entry does not carry, so nothing here can check it.
+ * This differs from the reference's `statement_signature_verifies`, which
+ * returns true for a nil payload without checking the signature. The spec
+ * does not say which a signer check does, so an endorsed nil-payload entry
+ * that D2 admits as an envelope is refused at admission (400) and offline
+ * (`leaf_signature_invalid`).
  */
 export async function verifyEntrySignature(
   statementCbor: Uint8Array,
