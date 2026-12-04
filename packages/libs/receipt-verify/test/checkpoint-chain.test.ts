@@ -390,7 +390,13 @@ describe("checkpointConsistencyProof — malformed size rejection (FOR-414)", ()
    * check, so the bytes need not be genuinely signed. */
   function checkpointWithProof(proofArray: unknown): Uint8Array {
     const proofBstr = encodeCborDeterministic(proofArray);
-    const protectedBstr = encodeCborDeterministic(new Map([[1, -7]]));
+    // vds 395 is checked before any proof decode, so it must be supported.
+    const protectedBstr = encodeCborDeterministic(
+      new Map([
+        [1, -7],
+        [395, 3],
+      ]),
+    );
     const unprotected = new Map<number, unknown>([
       [396, new Map<number, unknown>([[-2, proofBstr]])],
     ]);

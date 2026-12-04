@@ -33,7 +33,9 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  decodeCborDeterministic,
   decodeCborUnwrapCose,
+  encodeCborDeterministic,
   verifyCoseSign1WithParsedKey,
   type ParsedEcPublicKey,
 } from "@forestrie/encoding";
@@ -90,6 +92,13 @@ interface Kat39File {
   receipts: ReceiptRow[];
   receipt_negatives: ReceiptNegativeRow[];
   receipt_chains: ReceiptChainRow[];
+  protected_headers: ProtectedHeaderRow[];
+}
+
+interface ProtectedHeaderRow {
+  name: string;
+  hex: string;
+  expect: { result: string; reason?: string };
 }
 
 function loadVector(): { raw: string; data: Kat39File } {
@@ -235,6 +244,36 @@ describe("verifyCheckpointChain vs KAT39 receipt_negatives", () => {
       expect(result.reason, row.note ?? row.name).toBe(expectedReason);
     });
   }
+});
+
+/** `receiptBytes` with its protected header replaced by `protectedHeader`. */
+function withProtectedHeader(
+  receiptBytes: Uint8Array,
+  protectedHeader: Uint8Array,
+): Uint8Array {
+  // Tag 18 is not encodable, so decode the untagged array and re-prefix it.
+  const decoded = decodeCborDeterministic(
+    receiptBytes.subarray(1),
+  ) as unknown[];
+  const body = encodeCborDeterministic([protectedHeader, ...decoded.slice(1)]);
+  return new Uint8Array([0xd2, ...body]);
+}
+
+describe("checkpointConsistencyProof vds verdict vs KAT39", () => {
+  // The base is a receipt_negatives row whose proof and signature are
+  // otherwise valid, so only the replaced protected header can refuse it.
+  const base = fromHex(
+    data.receipt_negatives.find((r) => r.name === "reject/vds-2")!
+      .receipt_cbor_hex,
+  );
+
+  it("reports vds before a bad crit (vds absent, crit [99])", () => {
+    // {1: -7, 2: [99], -65933: 8} with no 395: two faults at once.
+    const header = fromHex("a30126028118633a0001018c08");
+    expect(() =>
+      checkpointConsistencyProof(withProtectedHeader(base, header), 3),
+    ).toThrow(expect.objectContaining({ reason: "vds_unsupported" }));
+  });
 });
 
 describe("checkpointConsistencyProof + computeCheckpointAccumulator vs KAT39 receipt_chains", () => {
