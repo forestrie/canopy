@@ -4,6 +4,7 @@
  * merklelog tests that also run them. Regenerate in forestrie/protocol,
  * never here; the pin below is the one its `vectors/SHA256SUMS` lists.
  */
+import type { Grant } from "@forestrie/encoding";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -121,4 +122,16 @@ export async function importVectorKey(k: Key): Promise<CryptoKey> {
     false,
     ["verify"],
   );
+}
+
+/** A vector's grant fields as the `Grant` the library hashes (D3). */
+export function grantFromVector(g: GrantFields): Grant {
+  return {
+    logId: hex(g.log_id_hex),
+    ownerLogId: hex(g.owner_log_id_hex),
+    grant: hex(g.grant_flags_hex),
+    maxHeight: g.max_height,
+    minGrowth: g.min_growth,
+    grantData: hex(g.grant_data_hex),
+  };
 }

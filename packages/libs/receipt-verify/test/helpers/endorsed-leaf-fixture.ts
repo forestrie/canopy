@@ -17,19 +17,17 @@ import {
   encodeCoseSign1Raw,
   encodeSigStructure,
 } from "@forestrie/encoding";
-import type { Proof } from "@forestrie/merklelog";
 import {
   assembleSessionKeyEndorsement,
   buildSessionKeyEndorsementTbs,
   type SessionKeyEndorsementTbs,
 } from "../../src/session-key-endorsement.js";
-import { univocityLeafHash } from "../../src/leaf-commitment.js";
+import { statementEntryDigest } from "../../src/statement-entry-digest.js";
+import { generateP256KeyPair } from "./grant-receipt-fixture.js";
 import {
-  buildDetachedPeakReceipt,
-  generateP256KeyPair,
-  peakForLeafProof,
-} from "./grant-receipt-fixture.js";
-import { inclusionProofForIndex } from "./mmr-inclusion-proof.js";
+  signedInclusionReceipt,
+  twoLeafLog,
+} from "./inclusion-receipt-fixture.js";
 
 export const FLAG_UP = 0x01;
 export const FLAG_UV = 0x04;
@@ -204,17 +202,21 @@ export async function buildReceiptOverStatement(opts: {
   statement: Uint8Array;
   idtimestampBe8: Uint8Array;
 }): Promise<Uint8Array> {
-  const inner1 = await sha256(opts.statement);
-  const inner0 = new Uint8Array(32).fill(0x0a);
-  const leaf0Hash = await univocityLeafHash(new Uint8Array(8).fill(1), inner0);
-  const leaf1Hash = await univocityLeafHash(opts.idtimestampBe8, inner1);
-  const getHash = (i: bigint) => (i === 0n ? leaf0Hash : leaf1Hash);
-  const proof: Proof = {
-    path: inclusionProofForIndex(getHash, 1n, 1n),
-    mmrIndex: 1n,
-  };
-  const peak = await peakForLeafProof(leaf1Hash, proof);
-  return buildDetachedPeakReceipt({ signer: opts.sealer, peak, proof });
+  const log = await twoLeafLog(
+    await statementEntryDigest(opts.statement),
+    new DataView(
+      opts.idtimestampBe8.buffer,
+      opts.idtimestampBe8.byteOffset,
+      8,
+    ).getBigUint64(0, false),
+  );
+  return signedInclusionReceipt({
+    signer: opts.sealer.privateKey,
+    peak: log.peak,
+    mmrIndex: log.mmrIndex,
+    path: log.path,
+    idtimestamp: log.idtimestamp,
+  });
 }
 
 /** A fixed 7-day window (unix ms) and a leaf time inside it. */

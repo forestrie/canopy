@@ -23,6 +23,36 @@ export {
 } from "./inclusion-receipt.js";
 export type { InclusionProof, InclusionReceipt } from "./inclusion-receipt.js";
 export { ReceiptRefusal } from "./receipt-refusal.js";
+/**
+ * Verifying -01 receipts: the entry-digests a verifier computes from the
+ * entry it holds (D2, D3), receipts of inclusion and peak receipts in the
+ * shared verify order, and transparent statements (D5, ADR-0073).
+ */
+export {
+  byteStringContent,
+  dataHashInput,
+  readStatementEnvelope,
+  statementEntryDigest,
+} from "./statement-entry-digest.js";
+export type { StatementEnvelope } from "./statement-entry-digest.js";
+export { grantFieldsInnerHash } from "./grant-fields-inner-hash.js";
+export {
+  checkInclusionReceipt,
+  includedPeak,
+  verifyInclusionReceipt,
+  verifyPeakReceipt,
+  verifyReceiptSignature,
+} from "./verify-inclusion-receipt.js";
+export type { CheckedInclusionReceipt } from "./verify-inclusion-receipt.js";
+export type { VerifiedInclusion } from "./verified-inclusion.js";
+export {
+  HEADER_RECEIPTS,
+  verifyTransparentStatement,
+} from "./verify-transparent-statement.js";
+export type {
+  TransparentStatementResult,
+  VerifyTransparentStatementInput,
+} from "./verify-transparent-statement.js";
 export type {
   BuildReceiptOfflineInput,
   ComputedAccumulatorPeak,
@@ -86,6 +116,8 @@ export { verifyReceiptOffline } from "./verify-grant-receipt-offline.js";
  * See the trust-ladder notes on verifyReceiptOfflineWithKeys.
  */
 export {
+  verifyEntryReceiptOffline,
+  verifyEntryReceiptOfflineWithKeys,
   verifyGrantReceiptOfflineWithKeys,
   verifyReceiptOfflineWithKeys,
 } from "./verify-grant-receipt-offline.js";
@@ -196,6 +228,7 @@ export {
   verifyCheckpointChain,
   CheckpointHighSSignatureError,
   CheckpointProtectedHeaderAlgError,
+  CheckpointAlgUnsupportedError,
   CheckpointSignedSizeMismatchError,
   ConsistencyChainNotContiguousError,
   EmptyConsistencyProofsError,
@@ -206,13 +239,6 @@ export {
 /** One relayed consistency proof; `CheckpointConsistencyProof.proofs` holds
  * the chain of them a checkpoint carries (ADR-0066 D2). */
 export type { DecodedConsistencyProof } from "./decode-checkpoint-consistency-proof.js";
-/**
- * Univocity leaf commitment hash. Was CLI-private (forestrie-cli's own
- * mirror, "hoist to the library when the FOR-297 multi-hop resolver lands");
- * exported here as of plan-2607-34 slice 02 Part B so consumers stop
- * duplicating it.
- */
-export { univocityLeafHash } from "./leaf-commitment.js";
 /**
  * Known-accumulator snapshot (FOR-297 D5): verify a receipt against a
  * caller-supplied on-chain accumulator read, fully offline. Hoisted from

@@ -27,16 +27,19 @@ import {
   encodeCborDeterministic,
   encodeSigStructure,
 } from "@forestrie/encoding";
-import { calculateRoot } from "@forestrie/merklelog";
 import {
   ERC1271_MAGIC_VALUE,
   accumulatorPayload,
-  univocityLeafHash,
   type Ks256Attestation,
 } from "../../src/index.js";
-import { SubtleHasher } from "../../src/subtle-hasher.js";
 import { toPaddedWire32 } from "../../src/uuid-bytes.js";
 import { uuidToBytes } from "./grant-receipt-fixture.js";
+import {
+  FIXTURE_IDTIMESTAMP,
+  leafAt,
+  peakOf,
+  signedInclusionReceipt,
+} from "./inclusion-receipt-fixture.js";
 
 /** The chain the KS256 genesis binds (Base Sepolia). */
 export const CHAIN_FIXTURE_CHAIN_ID = 84532n;
@@ -45,10 +48,10 @@ const LOG_ID = "770e8400-e29b-41d4-a716-446655440002";
 const LOG_ID_HEX32 = "770e8400e29b41d4a716446655440002";
 
 export type ChainFixture = {
-  /** The leaf's receipt (detached peak, signed by `sealer`). */
+  /** The leaf's receipt of inclusion, signed by `sealer`. */
   receipt: Uint8Array;
-  idtimestampBe8: Uint8Array;
-  inner: Uint8Array;
+  idtimestamp: bigint;
+  entryDigest: Uint8Array;
   peak: Uint8Array;
   leafHash: Uint8Array;
   node0: Uint8Array;
@@ -73,43 +76,21 @@ export type Ks256Cert = {
 
 /** The two-leaf MMR and a receipt for leaf 1 signed by `sealer`. */
 export async function buildChainFixture(
-  inner: Uint8Array,
+  entryDigest: Uint8Array,
   sealer: CryptoKeyPair,
 ): Promise<ChainFixture> {
-  const idtimestampBe8 = new Uint8Array(8).fill(0x02);
+  const idtimestamp = FIXTURE_IDTIMESTAMP;
   const node0 = new Uint8Array(32).fill(0x42);
-  const leafHash = await univocityLeafHash(idtimestampBe8, inner);
-  const proof = { path: [node0], mmrIndex: 1n };
-  const peak = await calculateRoot(new SubtleHasher(), leafHash, proof, 1n);
-  const protectedBytes = encodeCborDeterministic(
-    new Map<number, unknown>([[1, -7]]),
-  );
-  const sig = await es256Sign(
-    sealer.privateKey,
-    encodeSigStructure(protectedBytes, new Uint8Array(0), peak),
-  );
-  const receipt = encodeCborDeterministic([
-    protectedBytes,
-    new Map<number, unknown>([
-      [
-        COSE_LABEL_VDP,
-        new Map<number, unknown>([
-          [
-            -1,
-            [
-              new Map<number, unknown>([
-                [1, 1n],
-                [2, [node0]],
-              ]),
-            ],
-          ],
-        ]),
-      ],
-    ]),
-    null,
-    sig,
-  ]);
-  return { receipt, idtimestampBe8, inner, peak, leafHash, node0 };
+  const leafHash = await leafAt(1n, idtimestamp, entryDigest);
+  const peak = await peakOf(1n, leafHash, [node0]);
+  const receipt = await signedInclusionReceipt({
+    signer: sealer.privateKey,
+    peak,
+    mmrIndex: 1n,
+    path: [node0],
+    idtimestamp,
+  });
+  return { receipt, idtimestamp, entryDigest, peak, leafHash, node0 };
 }
 
 export async function newSealer(): Promise<CryptoKeyPair> {
@@ -136,12 +117,7 @@ export function newKs256Signer(): Ks256Signer {
 
 /** Unix seconds of the fixture leaf's snowflake idtimestamp. */
 export function leafUnixSeconds(fx: ChainFixture): number {
-  const id = new DataView(
-    fx.idtimestampBe8.buffer,
-    fx.idtimestampBe8.byteOffset,
-    8,
-  ).getBigUint64(0, false);
-  return Number(((1n << 40n) - 1n + (id >> 24n)) / 1000n);
+  return Number(((1n << 40n) - 1n + (fx.idtimestamp >> 24n)) / 1000n);
 }
 
 /** Limits that comfortably contain the leaf and the size-3 link. */
@@ -332,12 +308,7 @@ export async function twoLinksOverLeaves(
   first: { sealer: CryptoKeyPair; cert: Uint8Array | null },
   second: { sealer: CryptoKeyPair; cert: Uint8Array | null },
 ): Promise<Uint8Array[]> {
-  const peak = await calculateRoot(
-    new SubtleHasher(),
-    leaf1,
-    { path: [leaf0], mmrIndex: 1n },
-    1n,
-  );
+  const peak = await peakOf(1n, leaf1, [leaf0]);
   return [
     await buildLink(
       first.sealer,

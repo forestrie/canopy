@@ -9,8 +9,7 @@ describe("verifyGrantReceiptOffline", () => {
       genesisCbor: fx.genesisCbor,
       receiptCbor: fx.receiptCbor,
       grant: fx.grant,
-      idtimestampBe8: fx.idtimestampBe8,
     });
-    expect(result).toEqual({ ok: true, stage: "binding" });
+    expect(result).toMatchObject({ ok: true, stage: "binding" });
   });
 });

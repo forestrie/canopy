@@ -1,8 +1,4 @@
-import {
-  encodeCborDeterministic,
-  encodeSigStructure,
-} from "@forestrie/encoding";
-import { calculateRoot, type Proof } from "@forestrie/merklelog";
+import { encodeCborDeterministic } from "@forestrie/encoding";
 import type { Grant } from "@forestrie/encoding";
 import { grantCommitmentHashFromGrant } from "../../src/grant-commitment.js";
 import { COSE_ALG_ES256 } from "../../src/cose-key.js";
@@ -14,12 +10,11 @@ import {
   FOREST_GENESIS_LABEL_UNIVOCITY_ADDR,
   FOREST_GENESIS_SCHEMA_V2,
 } from "../../src/forest-genesis-labels.js";
-import { univocityLeafHash } from "../../src/leaf-commitment.js";
-import { fromPaddedWire32, toPaddedWire32 } from "../../src/uuid-bytes.js";
-import { SubtleHasher } from "../../src/subtle-hasher.js";
-import { inclusionProofForIndex } from "./mmr-inclusion-proof.js";
-
-const VDS_COSE_RECEIPT_PROOFS_TAG = 396;
+import { toPaddedWire32 } from "../../src/uuid-bytes.js";
+import {
+  signedInclusionReceipt,
+  twoLeafLog,
+} from "./inclusion-receipt-fixture.js";
 
 function cborBytes(value: unknown): Uint8Array {
   return encodeCborDeterministic(value);
@@ -73,61 +68,15 @@ export function buildGenesisCbor(
   );
 }
 
-export async function peakForLeafProof(
-  leafHash: Uint8Array,
-  proof: Proof,
-): Promise<Uint8Array> {
-  const hasher = new SubtleHasher();
-  const leafIdx =
-    proof.leafIndex !== undefined ? proof.leafIndex : proof.mmrIndex!;
-  return calculateRoot(hasher, leafHash, proof, leafIdx);
-}
-
 /**
- * API-shaped receipt: pre-signed detached peak receipt with the inclusion
- * proof already spliced at header 396, exactly as canopy-api
- * resolve-receipt emits it. Exported for the FOR-334 verify-equivalence AC.
+ * A grant's receipt: the grant at index 1 of the two-leaf log, its
+ * entry-digest the grant's inner hash (D3), signed by the genesis root.
  */
-export async function buildDetachedPeakReceipt(opts: {
-  signer: CryptoKeyPair;
-  peak: Uint8Array;
-  proof: Proof;
-}): Promise<Uint8Array> {
-  const protectedInner = cborBytes(new Map<number, unknown>([[1, -7]]));
-  const sigStructure = encodeSigStructure(
-    protectedInner,
-    new Uint8Array(0),
-    opts.peak,
-  );
-  const sig = new Uint8Array(
-    await crypto.subtle.sign(
-      { name: "ECDSA", hash: "SHA-256" },
-      opts.signer.privateKey,
-      sigStructure.buffer.slice(
-        sigStructure.byteOffset,
-        sigStructure.byteOffset + sigStructure.byteLength,
-      ) as ArrayBuffer,
-    ),
-  );
-  const mmrIndex = opts.proof.mmrIndex ?? opts.proof.leafIndex ?? 0n;
-  const inclusionProofEntry = new Map<number, unknown>([
-    [1, mmrIndex],
-    [2, opts.proof.path],
-  ]);
-  const verifiableProofs = new Map<number, unknown>([
-    [-1, [inclusionProofEntry]],
-  ]);
-  const unprot = new Map<number, unknown>([
-    [VDS_COSE_RECEIPT_PROOFS_TAG, verifiableProofs],
-  ]);
-  return cborBytes([protectedInner, unprot, null, sig]);
-}
-
 export async function buildGrantReceiptFixture(): Promise<{
   genesisCbor: Uint8Array;
   receiptCbor: Uint8Array;
   grant: Grant;
-  idtimestampBe8: Uint8Array;
+  idtimestamp: bigint;
   rootKeyPair: CryptoKeyPair;
 }> {
   const rootKeyPair = await generateP256KeyPair();
@@ -141,33 +90,20 @@ export async function buildGrantReceiptFixture(): Promise<{
 
   const logId = "660e8400-e29b-41d4-a716-446655440001";
   const grant = grantWithData(logId, bootstrapKey);
-  const idtimestampBe8 = new Uint8Array(8).fill(0x02);
-
-  const inner0 = await grantCommitmentHashFromGrant(
-    grantWithData(logId, new Uint8Array(64).fill(0xaa)),
-  );
-  const inner1 = await grantCommitmentHashFromGrant(grant);
-  const id0 = new Uint8Array(8).fill(0x01);
-  const leaf0Hash = await univocityLeafHash(id0, inner0);
-  const leaf1Hash = await univocityLeafHash(idtimestampBe8, inner1);
-
-  const getHash = (i: bigint) => (i === 0n ? leaf0Hash : leaf1Hash);
-  const proofPath = inclusionProofForIndex(getHash, 1n, 1n);
-  const proof: Proof = { path: proofPath, mmrIndex: 1n };
-  const peak = await peakForLeafProof(leaf1Hash, proof);
-  const receiptCbor = await buildDetachedPeakReceipt({
-    signer: rootKeyPair,
-    peak,
-    proof,
+  const log = await twoLeafLog(await grantCommitmentHashFromGrant(grant));
+  const receiptCbor = await signedInclusionReceipt({
+    signer: rootKeyPair.privateKey,
+    peak: log.peak,
+    mmrIndex: log.mmrIndex,
+    path: log.path,
+    idtimestamp: log.idtimestamp,
   });
 
-  const genesisCbor = buildGenesisCbor(bootstrapKey, logId);
-
   return {
-    genesisCbor,
+    genesisCbor: buildGenesisCbor(bootstrapKey, logId),
     receiptCbor,
     grant,
-    idtimestampBe8,
+    idtimestamp: log.idtimestamp,
     rootKeyPair,
   };
 }

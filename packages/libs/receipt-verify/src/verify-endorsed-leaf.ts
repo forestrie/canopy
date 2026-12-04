@@ -265,8 +265,7 @@ export async function verifyEndorsedLeaf(
   }
   const receipt = await verifyReceiptOfflineWithKeys({
     receiptCbor: input.receiptCbor,
-    payload: input.statementCbor,
-    idtimestampBe8: input.idtimestampBe8,
+    statement: input.statementCbor,
     trustKeys,
   });
   if (!receipt.ok) {

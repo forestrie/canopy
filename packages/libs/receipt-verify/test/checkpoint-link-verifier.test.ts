@@ -7,18 +7,19 @@
  * generated at run time.
  */
 import { describe, expect, it } from "vitest";
-import {
-  decodeCborDeterministic,
-  encodeCborDeterministic,
-} from "@forestrie/encoding";
+import { encodeCborDeterministic } from "@forestrie/encoding";
 import {
   checkCheckpointLinkSizeBound,
   importEs256PublicKeyFromGrantDataXy64,
   ks256RootFromAddress,
   selectKs256Attestation,
   summarizeKs256AttestationUsage,
+  decodeInclusionReceipt,
+  encodeInclusionProof,
+  encodeInclusionReceipt,
+  encodeTsLeafData,
+  verifyEntryReceiptOfflineWithKeys,
   verifyReceiptAgainstCheckpointChain,
-  verifyReceiptOfflineWithKeys,
   type CheckpointChainReceiptOutcome,
   type Ks256Attestation,
   type RootVerifyKey,
@@ -42,6 +43,10 @@ import {
   type ChainFixture,
   type Es256Root,
 } from "./helpers/checkpoint-chain-links-fixture.js";
+import {
+  leafAt,
+  signedInclusionReceipt,
+} from "./helpers/inclusion-receipt-fixture.js";
 
 const PAYLOAD = new TextEncoder().encode("a chain-rooted statement");
 
@@ -51,9 +56,11 @@ async function setup(): Promise<{
   root: Es256Root;
   rootKey: CryptoKey;
 }> {
-  const inner = new Uint8Array(await crypto.subtle.digest("SHA-256", PAYLOAD));
+  const entryDigest = new Uint8Array(
+    await crypto.subtle.digest("SHA-256", PAYLOAD),
+  );
   const sealer = await newSealer();
-  const fx = await buildChainFixture(inner, sealer);
+  const fx = await buildChainFixture(entryDigest, sealer);
   const root = await newEs256Root();
   const rootKey = await importEs256PublicKeyFromGrantDataXy64(root.keyXy);
   return { fx, sealer, root, rootKey };
@@ -67,13 +74,19 @@ function run(
     attestations?: Ks256Attestation[];
     forestGenesisCbor?: Uint8Array;
     forestChainId?: bigint;
-    idtimestampBe8?: Uint8Array;
+    /** Rewrite the receipt's ts-leaf-data to carry this idtimestamp. */
+    idtimestamp?: bigint;
   } = {},
 ): Promise<CheckpointChainReceiptOutcome> {
+  let receiptCbor = fx.receipt;
+  if (extra.idtimestamp !== undefined) {
+    const r = decodeInclusionReceipt(receiptCbor);
+    r.proofs[0]!.tsLeafData = encodeTsLeafData(extra.idtimestamp);
+    receiptCbor = encodeInclusionReceipt(r);
+  }
   return verifyReceiptAgainstCheckpointChain({
-    receiptCbor: fx.receipt,
-    idtimestampBe8: extra.idtimestampBe8 ?? fx.idtimestampBe8,
-    inner: fx.inner,
+    receiptCbor,
+    entryDigest: fx.entryDigest,
     checkpoints,
     rootKeys,
     attestations: extra.attestations,
@@ -366,15 +379,16 @@ describe("checkpoint-chain: delegation limits per link (ES256 root)", () => {
 
   it("a height-0 peak binds its position: a forged mmrIndex cannot dodge expiry", async () => {
     // Reviewer repro: link 0 (size 1) has accumulator [L0] under an expired
-    // cert; link 1 (size 3) is live. A receipt for L0 has an EMPTY path, so
-    // only the matched peak's position binds its mmrIndex.
+    // cert; link 1 (size 3) is live. A receipt for L0 has an EMPTY path; the
+    // -01 leaf commits its own index (V35), so claiming index 1 for the same
+    // entry rebuilds another value, which no link holds.
     const { fx, sealer, root, rootKey } = await setup();
     const expired = await buildEs256Cert(root, sealer, {
       ...wideLimits(fx),
       expiresAt: leafUnixSeconds(fx) - 10,
     });
     const live = await buildEs256Cert(root, sealer, wideLimits(fx));
-    const l0 = fx.leafHash;
+    const l0 = await leafAt(0n, fx.idtimestamp, fx.entryDigest);
     const checkpoints = await twoLinksOverLeaves(
       l0,
       new Uint8Array(32).fill(0x55),
@@ -382,35 +396,25 @@ describe("checkpoint-chain: delegation limits per link (ES256 root)", () => {
       { sealer, cert: live },
     );
     const leafReceipt = (mmrIndex: bigint) =>
-      encodeCborDeterministic([
-        encodeCborDeterministic(new Map([[1, -7]])),
-        new Map([
-          [
-            396,
-            new Map([
-              [
-                -1,
-                [
-                  new Map<number, unknown>([
-                    [1, mmrIndex],
-                    [2, []],
-                  ]),
-                ],
-              ],
-            ]),
-          ],
-        ]),
-        null,
-        new Uint8Array(64),
-      ]);
+      signedInclusionReceipt({
+        signer: sealer.privateKey,
+        peak: l0,
+        mmrIndex,
+        path: [],
+        idtimestamp: fx.idtimestamp,
+      });
     const honest = fail(
-      await run({ ...fx, receipt: leafReceipt(0n) }, checkpoints, [rootKey]),
+      await run({ ...fx, receipt: await leafReceipt(0n) }, checkpoints, [
+        rootKey,
+      ]),
     );
     expect(honest.stage).toBe("delegation");
     expect(honest.reason).toBe("delegation_expired");
     expect(honest.at).toBe(0);
     const forged = fail(
-      await run({ ...fx, receipt: leafReceipt(1n) }, checkpoints, [rootKey]),
+      await run({ ...fx, receipt: await leafReceipt(1n) }, checkpoints, [
+        rootKey,
+      ]),
     );
     expect(forged.stage).toBe("anchor");
     expect(forged.reason).toBe("peak_not_in_checkpoint_chain");
@@ -456,7 +460,7 @@ describe("checkpoint-chain: delegation limits per link (ES256 root)", () => {
     const cert = await buildEs256Cert(root, sealer, wideLimits(fx));
     const o = fail(
       await run(fx, [await coveringLink(fx, sealer, cert)], [rootKey], {
-        idtimestampBe8: new Uint8Array(8).fill(0xff),
+        idtimestamp: 0xffffffffffffffffn,
       }),
     );
     expect(o.stage).toBe("anchor");
@@ -803,59 +807,55 @@ describe("checkpoint-chain: KS256 roots and several attestations (D8)", () => {
   });
 });
 
-describe("an attached peak must be the one the inclusion proof recomputes", () => {
+describe("an attached peak is malformed (ADR-0072 D10.2)", () => {
   /** The fixture receipt with its peak attached instead of detached. The
    * Sig_structure is the same bytes either way, so the signature holds. */
   function attach(fx: ChainFixture): Uint8Array {
-    const [p, u, , sig] = decodeCborDeterministic(fx.receipt) as unknown[];
-    return encodeCborDeterministic([p, u, fx.peak, sig]);
+    const r = decodeInclusionReceipt(fx.receipt);
+    const tagged = encodeCborDeterministic([
+      r.protectedHeader,
+      new Map<number, unknown>([
+        [
+          396,
+          new Map<number, unknown>([[-1, r.proofs.map(encodeInclusionProof)]]),
+        ],
+      ]),
+      fx.peak,
+      r.signature,
+    ]);
+    return new Uint8Array([0xd2, ...tagged]);
   }
 
-  it("checkpoint chain: an honest attached peak matches", async () => {
-    const { fx, sealer, root, rootKey } = await setup();
-    const cert = await buildEs256Cert(root, sealer, wideLimits(fx));
-    const o = await run(
-      { ...fx, receipt: attach(fx) },
-      [await coveringLink(fx, sealer, cert)],
-      [rootKey],
-    );
-    expect(o.ok).toBe(true);
-  });
-
-  it("checkpoint chain: an anchored attached peak does not carry another payload", async () => {
+  it("checkpoint chain: an honest attached peak is refused", async () => {
     const { fx, sealer, root, rootKey } = await setup();
     const cert = await buildEs256Cert(root, sealer, wideLimits(fx));
     const o = fail(
       await run(
-        { ...fx, receipt: attach(fx), inner: new Uint8Array(32).fill(0x11) },
+        { ...fx, receipt: attach(fx) },
         [await coveringLink(fx, sealer, cert)],
         [rootKey],
       ),
     );
-    expect(o.stage).toBe("anchor");
-    expect(o.reason).toBe("peak_not_in_checkpoint_chain");
+    expect(o.stage).toBe("parse");
+    expect(o.reason).toBe("receipt_malformed");
   });
 
-  it("signature path: a validly signed attached peak does not carry another payload", async () => {
+  it("signature path: a validly signed attached peak is refused", async () => {
     const { fx, sealer } = await setup();
-    const honest = await verifyReceiptOfflineWithKeys({
-      receiptCbor: attach(fx),
-      payload: PAYLOAD,
-      idtimestampBe8: fx.idtimestampBe8,
-      trustKeys: [sealer.publicKey],
-    });
-    expect(honest).toEqual({ ok: true, stage: "binding" });
-    const forged = await verifyReceiptOfflineWithKeys({
-      receiptCbor: attach(fx),
-      payload: new TextEncoder().encode("some other statement"),
-      idtimestampBe8: fx.idtimestampBe8,
-      trustKeys: [sealer.publicKey],
-    });
-    expect(forged).toEqual({
-      ok: false,
-      stage: "inclusion",
-      reason: "inclusion_failed",
-    });
+    expect(
+      await verifyEntryReceiptOfflineWithKeys({
+        receiptCbor: fx.receipt,
+        entryDigest: fx.entryDigest,
+        trustKeys: [sealer.publicKey],
+      }),
+    ).toMatchObject({ ok: true, stage: "binding" });
+    expect(
+      await verifyEntryReceiptOfflineWithKeys({
+        receiptCbor: attach(fx),
+        entryDigest: fx.entryDigest,
+        trustKeys: [sealer.publicKey],
+      }),
+    ).toEqual({ ok: false, stage: "parse", reason: "receipt_malformed" });
   });
 });
 

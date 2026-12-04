@@ -44,6 +44,7 @@
  */
 import {
   COSE_ALG_ES256,
+  COSE_ALG_KS256,
   ProtectedHeaderAlgError,
   isLowS,
   readProtectedAlg,
@@ -168,6 +169,19 @@ export class CheckpointProtectedHeaderAlgError extends Error {
 }
 
 /**
+ * The checkpoint's alg is neither ES256 (-7) nor KS256 (-65799), the two a
+ * Univocity seal verifies. go-merklelog refuses it as a seal verify failure
+ * (FOR-777), so {@link verifyCheckpointChain} reports it as `"signature"`
+ * without calling `verifySignature`.
+ */
+export class CheckpointAlgUnsupportedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CheckpointAlgUnsupportedError";
+  }
+}
+
+/**
  * Decode the embedded consistency proofs (`vdp` 396 key -2, one or more in
  * relay order) and require the LAST proof's declared `tree-size-2` to equal
  * the checkpoint's SIGNED `tree-size-2` from the protected header (ADR-0066
@@ -195,6 +209,8 @@ export class CheckpointProtectedHeaderAlgError extends Error {
  *   with a high-s (malleable) signature
  * @throws {CheckpointProtectedHeaderAlgError} when the protected header
  *   carries no integer `alg` (label 1)
+ * @throws {CheckpointAlgUnsupportedError} when the alg is neither ES256 nor
+ *   KS256
  */
 export function checkpointConsistencyProof(
   checkpointBytes: Uint8Array,
@@ -213,6 +229,11 @@ export function checkpointConsistencyProof(
       );
     }
     throw err;
+  }
+  if (alg !== COSE_ALG_ES256 && alg !== COSE_ALG_KS256) {
+    throw new CheckpointAlgUnsupportedError(
+      `checkpoint alg ${alg} is neither ES256 (-7) nor KS256 (-65799)`,
+    );
   }
   const signature = coseSign1[3];
   if (alg === COSE_ALG_ES256 && signature.length === 64 && !isLowS(signature)) {
@@ -524,7 +545,9 @@ export async function verifyCheckpointChain(opts: {
           ? "size_mismatch"
           : err instanceof CheckpointHighSSignatureError
             ? "signature_malleable"
-            : "proof_malformed";
+            : err instanceof CheckpointAlgUnsupportedError
+              ? "signature"
+              : "proof_malformed";
       return {
         ok: false,
         reason,

@@ -25,6 +25,7 @@ import {
   accumulatorPayload,
   CheckpointHighSSignatureError,
   CheckpointProtectedHeaderAlgError,
+  CheckpointAlgUnsupportedError,
   checkpointConsistencyProof,
   computeCheckpointAccumulator,
   ConsistencyChainNotContiguousError,
@@ -949,6 +950,52 @@ describe("a protected header with no integer alg is rejected (review S-1)", () =
       expect(result.detail).toMatch(/no integer alg/);
       expect(result.links.length).toBe(0);
     }
+  });
+});
+
+describe("a checkpoint is signed with ES256 or KS256 (go-merklelog FOR-777)", () => {
+  const fromHex = (h: string) =>
+    new Uint8Array(h.match(/../g)!.map((b) => parseInt(b, 16)));
+  /** `{1: -35, 395: 3, -65933: 8}`: ES384, which no Univocity verifier takes. */
+  const ES384 = fromHex("a301382219018b033a0001018c08");
+  const node = (b: number) => new Uint8Array(32).fill(b);
+  const checkpoint = encodeCborDeterministic([
+    ES384,
+    new Map<number, unknown>([
+      [
+        396,
+        new Map<number, unknown>([
+          [
+            -2,
+            encodeCborDeterministic([
+              7n,
+              8n,
+              [[node(1), node(2), node(3)]],
+              [],
+            ]),
+          ],
+        ]),
+      ],
+    ]),
+    null,
+    new Uint8Array(64),
+  ]);
+
+  it("checkpointConsistencyProof refuses any other alg", () => {
+    expect(() => checkpointConsistencyProof(checkpoint)).toThrow(
+      CheckpointAlgUnsupportedError,
+    );
+  });
+
+  it("verifyCheckpointChain reports it as a signature failure", async () => {
+    let called = false;
+    const result = await verifyCheckpointChain({
+      checkpoints: [checkpoint],
+      verifySignature: async () => (called = true),
+      trustedBase: { size: 7n, accumulator: peaksAt(6n) },
+    });
+    expect(result).toMatchObject({ ok: false, reason: "signature", at: 0 });
+    expect(called).toBe(false);
   });
 });
 
