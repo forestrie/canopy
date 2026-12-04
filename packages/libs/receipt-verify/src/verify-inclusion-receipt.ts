@@ -198,8 +198,15 @@ export async function verifyPeakReceipt(input: {
         "a peak receipt has an empty path",
       );
     }
+    if (mmrIndex === MAX_UINT64) {
+      // An empty path never reaches the checked walk, so refuse it here (V35).
+      throw new ReceiptRefusal(
+        "path_too_long",
+        "an index whose position does not fit 8 bytes",
+      );
+    }
     refuseInteriorTsLeafData(mmrIndex, tsLeafData);
-    if (mmrIndex < MAX_UINT64 && indexHeight(mmrIndex) === 0) {
+    if (indexHeight(mmrIndex) === 0) {
       readTsLeafData(tsLeafData); // a leaf peak is held to the leaf rule (D1)
     }
     if (input.leafEntryDigest !== undefined && tsLeafData !== null) {

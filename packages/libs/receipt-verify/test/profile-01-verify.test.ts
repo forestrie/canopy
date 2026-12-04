@@ -7,6 +7,10 @@
 import { describe, expect, it } from "vitest";
 import { indexHeight } from "@forestrie/merklelog";
 import {
+  decodeInclusionReceipt,
+  encodeInclusionReceipt,
+} from "../src/inclusion-receipt.js";
+import {
   extractLeafEndorsement,
   grantCommitmentHashFromGrant,
   statementEntryDigest,
@@ -149,6 +153,35 @@ describe("peak_receipts", () => {
     });
     expect(r).toMatchObject({ ok: true, mmrIndex: BigInt(row.peak_index) });
   });
+
+  // V35: index 2^64-1 is refused as path_too_long. The proof is unprotected,
+  // so anyone can rewrite a genuine peak receipt's index to it; with the
+  // entry-digest the leaf cannot even be built.
+  it.each([
+    ["without the entry-digest", false],
+    ["with the entry-digest", true],
+  ] as const)(
+    "refuses a peak receipt at index 2^64-1 as path_too_long, %s",
+    async (_n, withDigest) => {
+      const row = v.peak_receipts.find((r) =>
+        v.log.entries.some((e) => e.mmr_index === r.peak_index),
+      )!;
+      const leaf = v.log.entries.find((e) => e.mmr_index === row.peak_index)!;
+      const receipt = decodeInclusionReceipt(hex(row.receipt_hex));
+      receipt.proofs[0]!.mmrIndex = (1n << 64n) - 1n;
+      const r = await verifyPeakReceipt({
+        receiptCbor: encodeInclusionReceipt(receipt),
+        peak: hex(row.peak_hex),
+        verifyKeys: [sealer],
+        leafEntryDigest: withDigest ? await entryDigestOf(leaf) : undefined,
+      });
+      expect(r).toMatchObject({
+        ok: false,
+        stage: "parse",
+        reason: "path_too_long",
+      });
+    },
+  );
 
   it("refuses a peak receipt under a key that did not sign it", async () => {
     const row = v.peak_receipts[0]!;
