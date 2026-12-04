@@ -23,6 +23,13 @@
  * endorsed session key, KS256 for **20-byte address** `grantData`), enqueues on **`T`**'s shard,
  * and returns **303** to the entry status URL.
  *
+ * **The statement** is read once, as protocol ADR-0072 D2's strict envelope: tag 18 or none,
+ * the protected header as valid CBOR in the signer's own encoding, the unprotected header never
+ * decoded, and an entry whose own alg is -65800 refused (D4). Every check below runs on the
+ * COSE_Sign1 inside the tag. The **entry-digest** (D2's data-hash, one for both forms) is the
+ * content hash enqueued and the status id in `Location`; the queue holds one entry per
+ * (log, entry-digest), so a resubmission in any wrapping gets the first `Location` back.
+ *
  * **Note:** The grant itself is NOT verified against `grantData` because delegated grants are
  * signed by the authority key (of `ownerLogId`), not the key embedded in `grantData`. The grant's
  * authenticity is established via receipt inclusion in {@link grantAuthorize}.
@@ -43,10 +50,9 @@ import { getQueueForLog } from "../sequeue/logshard.js";
 import { getContentSize, parseCborBody } from "../cbor-api/cbor-request.js";
 import { seeOtherResponse } from "../cbor-api/cbor-response.js";
 
-import { verifyCoseSign1 } from "@forestrie/encoding";
 import { grantDataToBytes } from "../grant/grant-data.js";
 import type { ParsedKs256RootKey } from "../grant/parsed-ks256-root-key.js";
-import { verifyKs256CoseSign1, COSE_ALG_KS256 } from "../grant/ks256-verify.js";
+import { verifyKs256Statement, COSE_ALG_KS256 } from "../grant/ks256-verify.js";
 import { Erc1271UnavailableError } from "@forestrie/chain-rpc";
 import {
   GrantAuthErrors,
@@ -55,10 +61,12 @@ import {
 } from "./grant-auth";
 import {
   ReceiptRefusal,
+  dataHashInput,
   protectedByteStringContent,
   protectedHeaderItem,
   readStatementEnvelope,
   verifyEntrySignature,
+  type StatementEnvelope,
 } from "@forestrie/receipt-verify";
 import { resolveEndorsedStatementSigner } from "./endorsed-signer.js";
 import { importEs256PublicKeyFromGrantDataXy64 } from "./custodian-grant.js";
@@ -67,7 +75,7 @@ import {
   isStatementRegistrationGrant,
   statementSignerBindingBytes,
 } from "../grant/statement-signer-binding.js";
-import { bytesToUuid } from "../grant/uuid-bytes.js";
+import { bytesToUuid, uuidToBytes } from "../grant/uuid-bytes.js";
 import {
   getGrantFromRequest,
   grantAuthorize,
@@ -86,12 +94,10 @@ import {
 } from "../env/supported-chains-for-env.js";
 
 /**
- * Statement Registration Request
+ * Key of the signed statement in the `application/cbor` registration
+ * wrapper, a CBOR map `{ "signedStatement": bstr }`.
  */
-export interface RegisterStatementRequest {
-  /** The signed statement to register (COSE Sign1) */
-  signedStatement: Uint8Array;
-}
+const SIGNED_STATEMENT_KEY = "signedStatement";
 
 /**
  * Statement Registration Response
@@ -195,14 +201,23 @@ export async function registerSignedStatement(
       const buffer = await request.arrayBuffer();
       statementData = new Uint8Array(buffer);
     } else if (contentType.includes("cbor")) {
+      // The wrapper carries the statement; the statement is what is hashed.
+      let body: unknown;
       try {
-        const body = await parseCborBody<RegisterStatementRequest>(request);
-        statementData = body.signedStatement;
+        body = await parseCborBody<unknown>(request);
       } catch (error) {
         return ClientErrors.invalidStatement(
           `Failed to parse CBOR body: ${error instanceof Error ? error.message : "Unknown error"}`,
         );
       }
+      const inner =
+        body instanceof Map ? body.get(SIGNED_STATEMENT_KEY) : undefined;
+      if (!(inner instanceof Uint8Array)) {
+        return ClientErrors.invalidStatement(
+          `CBOR body must be a map with a "${SIGNED_STATEMENT_KEY}" byte string.`,
+        );
+      }
+      statementData = inner;
     } else {
       return ClientErrors.unsupportedMediaType(contentType);
     }
@@ -228,9 +243,10 @@ export async function registerSignedStatement(
 
     // Spec §5.0: the strict D2 envelope is read first, so tag 18 or none is
     // admitted and every other shape keeps its stable reason.
+    let envelope: StatementEnvelope;
     let statementSigner: Uint8Array | null;
     try {
-      const envelope = readStatementEnvelope(statementData);
+      envelope = readStatementEnvelope(statementData);
       const kidItem = protectedHeaderItem(envelope, 4);
       statementSigner =
         kidItem === null ? null : protectedByteStringContent(kidItem);
@@ -298,10 +314,10 @@ export async function registerSignedStatement(
           "Grant grantData is not valid ES256 x||y for statement signature verification.",
         );
       }
-      const statementSigOk = await verifyCoseSign1(
+      // The unprotected header is not decoded (spec §5.5): D2 admitted it.
+      const statementSigOk = await verifyEntrySignature(
         statementData,
         statementVerifyKey,
-        { logFailures: true, logPrefix: "register-statement-payload" },
       );
       if (!statementSigOk) {
         return ClientErrors.invalidStatement(
@@ -319,7 +335,7 @@ export async function registerSignedStatement(
         : undefined;
       let statementSigOk: boolean;
       try {
-        statementSigOk = await verifyKs256CoseSign1(statementData, ks256Root, {
+        statementSigOk = await verifyKs256Statement(statementData, ks256Root, {
           rpcUrls: ks256RpcUrls,
           logFailures: true,
           logPrefix: "register-statement-ks256",
@@ -354,26 +370,32 @@ export async function registerSignedStatement(
     }
 
     // --- Enqueue for sequencing ---
-    // Shard by target T = grant.logId (contrast: register-grant shards by owner O). Content hash
-    // identifies the statement until sequencing completes. Response is 303 See Other to the entry
-    // status URL; client polls until sequenced.
-    const contentHash = await calculateSHA256(
-      statementData.buffer as ArrayBuffer,
-    );
-    const logIdBytes = uuidToBytes(statementTargetLogUuid);
+    // Shard by target T = grant.logId (contrast: register-grant shards by owner O). The
+    // entry-digest is the content hash and the status id: tagged or not, any unprotected header,
+    // either content type, one statement is one entry. The queue answers a (T, entry-digest) it
+    // already holds as a duplicate and enqueues nothing, and the Location is the same. Response
+    // is 303 See Other to the entry status URL; client polls until sequenced.
+    const entryDigest = await entryDigestOf(envelope);
+    const contentHash = bytesToHex(entryDigest);
     const queue = getQueueForLog(
       { sequencingQueue, shardCountStr },
       statementTargetLogUuid,
     );
-    await queue.enqueue(logIdBytes, hexToBytes(contentHash), enqueueExtras);
+    const { duplicate } = await queue.enqueue(
+      uuidToBytes(statementTargetLogUuid).buffer as ArrayBuffer,
+      entryDigest.buffer as ArrayBuffer,
+      enqueueExtras,
+    );
 
     const requestUrl = new URL(request.url);
     const location = `${requestUrl.origin}/logs/${bootstrapUrlUuid}/${statementTargetLogUuid}/entries/${contentHash}`;
 
-    console.log("Statement registration accepted", {
-      logId: statementTargetLogUuid,
-      contentHash,
-    });
+    console.log(
+      duplicate
+        ? "Statement already registered in this log"
+        : "Statement registration accepted",
+      { logId: statementTargetLogUuid, contentHash },
+    );
     return seeOtherResponse(location, 5);
   } catch (error) {
     // Queue backpressure: return 503 with Retry-After so clients can back off (DO best practice).
@@ -414,34 +436,16 @@ function logSignerMismatch(
   });
 }
 
-/**
- * Calculate SHA256 hash of content
- */
-async function calculateSHA256(content: ArrayBuffer): Promise<string> {
-  const hashBuffer = await crypto.subtle.digest("SHA-256", content);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+/** The statement's entry-digest: SHA-256 of D2's data-hash input. */
+async function entryDigestOf(envelope: StatementEnvelope): Promise<Uint8Array> {
+  return new Uint8Array(
+    await crypto.subtle.digest(
+      "SHA-256",
+      dataHashInput(envelope) as BufferSource,
+    ),
+  );
 }
 
-/**
- * Convert UUID string to 16-byte ArrayBuffer
- */
-function uuidToBytes(uuid: string): ArrayBuffer {
-  const hex = uuid.replace(/-/g, "");
-  const bytes = new Uint8Array(16);
-  for (let i = 0; i < 16; i++) {
-    bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
-  }
-  return bytes.buffer;
-}
-
-/**
- * Convert hex string to ArrayBuffer
- */
-function hexToBytes(hex: string): ArrayBuffer {
-  const bytes = new Uint8Array(hex.length / 2);
-  for (let i = 0; i < bytes.length; i++) {
-    bytes[i] = parseInt(hex.substr(i * 2, 2), 16);
-  }
-  return bytes.buffer;
+function bytesToHex(bytes: Uint8Array): string {
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
