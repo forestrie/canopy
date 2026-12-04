@@ -7,6 +7,22 @@ export type { Grant } from "@forestrie/encoding";
 export type { VerifyGrantReceiptOfflineInput } from "./verify-grant-receipt-offline.js";
 export type { VerifyReceiptOfflineInput } from "./verify-grant-receipt-offline.js";
 export { parseReceipt } from "./parse-receipt.js";
+/**
+ * Receipts of inclusion in the draft -01 form (protocol ADR-0072 D1, D9,
+ * D10): decode, encode, and the ts-leaf-data rule.
+ */
+export {
+  decodeInclusionProof,
+  decodeInclusionReceipt,
+  encodeInclusionProof,
+  encodeInclusionReceipt,
+  encodeTsLeafData,
+  readTsLeafData,
+  TS_LEAF_DATA_LENGTH,
+  TS_LEAF_DATA_VERSION,
+} from "./inclusion-receipt.js";
+export type { InclusionProof, InclusionReceipt } from "./inclusion-receipt.js";
+export { ReceiptRefusal } from "./receipt-refusal.js";
 export type {
   BuildReceiptOfflineInput,
   ComputedAccumulatorPeak,
