@@ -84,6 +84,24 @@ export function byteStringContent(item: Uint8Array): Uint8Array | null {
 }
 
 /**
+ * The content of a value read out of the protected header, which keeps the
+ * signer's head lengths (spec section 5.5): a byte string with any definite
+ * head or an indefinite one, else `null`.
+ */
+export function protectedByteStringContent(
+  item: Uint8Array,
+): Uint8Array | null {
+  try {
+    const r = new LenientReader(item);
+    if (r.data[0]! >> 5 !== 2) return null;
+    const content = r.byteStringContent();
+    return r.pos === item.length ? content : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Admit a Signed Statement under D2's strict envelope and D4's alg rule and
  * return its elements as submitted.
  *
@@ -480,6 +498,28 @@ class LenientReader {
       throw new Error("a two-byte simple value below 32 is not well-formed");
     }
     return undefined;
+  }
+
+  /** The content of the byte string at the position, chunks joined. */
+  byteStringContent(): Uint8Array {
+    const h = this.head();
+    if (h.arg !== null) return this.take(h.arg);
+    const chunks: Uint8Array[] = [];
+    while (!this.peekBreak()) {
+      const c = this.head();
+      if (c.major !== 2 || c.arg === null) {
+        throw new Error("a bad chunk of an indefinite string");
+      }
+      chunks.push(this.take(c.arg));
+    }
+    this.pos += 1;
+    const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+    let off = 0;
+    for (const c of chunks) {
+      out.set(c, off);
+      off += c.length;
+    }
+    return out;
   }
 
   private take(n: bigint): Uint8Array {

@@ -55,7 +55,7 @@ import {
 } from "./grant-auth";
 import {
   ReceiptRefusal,
-  byteStringContent,
+  protectedByteStringContent,
   protectedHeaderItem,
   readStatementEnvelope,
 } from "@forestrie/receipt-verify";
@@ -231,7 +231,8 @@ export async function registerSignedStatement(
     try {
       const envelope = readStatementEnvelope(statementData);
       const kidItem = protectedHeaderItem(envelope, 4);
-      statementSigner = kidItem === null ? null : byteStringContent(kidItem);
+      statementSigner =
+        kidItem === null ? null : protectedByteStringContent(kidItem);
     } catch (err) {
       if (!(err instanceof ReceiptRefusal)) throw err;
       return GrantAuthErrors.statementRefused(err.reason, err.message);

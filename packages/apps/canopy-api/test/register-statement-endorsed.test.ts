@@ -23,6 +23,8 @@ import {
   COSE_LABEL_SESSION_KEY_ENDORSEMENT,
   WEBAUTHN_ENVELOPE_LABEL,
   encodeCborDeterministic,
+  encodeCoseSign1Raw,
+  encodeSigStructure,
 } from "@forestrie/encoding";
 import {
   buildSessionKeyEndorsementTbs,
@@ -560,5 +562,42 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
     const r = await postStatement(dataLogGrant(rootXy), indefinite);
     expect(r.status).toBe(400);
     expect(r.body?.reason).toBe("envelope_not_shortest_form");
+  });
+
+  it("keeps the signer's head lengths inside the protected header: a non-shortest or indefinite kid head is admitted (spec §5.5)", async () => {
+    const kid = custodianStatementKidFromXyGrantData(rootXy);
+    const heads: [string, Uint8Array][] = [
+      ["58 10 head", new Uint8Array([0x58, kid.length])],
+      ["indefinite", new Uint8Array([0x5f, 0x40 + kid.length])],
+    ];
+    for (const [, head] of heads) {
+      const tail = head[0] === 0x5f ? [0xff] : [];
+      const protectedBstr = new Uint8Array([
+        0xa2,
+        0x01,
+        0x26,
+        0x04,
+        ...head,
+        ...kid,
+        ...tail,
+      ]);
+      const payload = new TextEncoder().encode('{"turn":"hello"}');
+      const signature = new Uint8Array(
+        await crypto.subtle.sign(
+          { name: "ECDSA", hash: "SHA-256" },
+          root.privateKey,
+          new Uint8Array(
+            encodeSigStructure(protectedBstr, new Uint8Array(0), payload),
+          ),
+        ),
+      );
+      const statement = encodeCoseSign1Raw(
+        protectedBstr,
+        new Map(),
+        payload,
+        signature,
+      );
+      expectAdmitted(await postStatement(dataLogGrant(rootXy), statement));
+    }
   });
 });

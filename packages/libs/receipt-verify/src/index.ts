@@ -30,6 +30,7 @@ export { ReceiptRefusal } from "./receipt-refusal.js";
 export {
   byteStringContent,
   dataHashInput,
+  protectedByteStringContent,
   protectedHeaderItem,
   readStatementEnvelope,
   statementEntryDigest,
