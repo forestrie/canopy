@@ -1,6 +1,9 @@
 /**
- * Minimal v2 MMRS checkpoint + massif blobs for buildReceiptForEntry tests.
- * Layout mirrors scrapi-flow.test.ts / resolve-receipt.ts (massif height 3).
+ * Minimal v2 MMRS checkpoint + massif blobs for receipt tests: the massif's
+ * log nodes and its Urkle leaf table keys (each leaf's idtimestamp), and a
+ * checkpoint carrying -01 peak receipts (protocol ADR-0072 D9). The layout
+ * arithmetic is this file's own, not the code under test's (massif height 3
+ * in the tests).
  */
 
 import {
@@ -10,7 +13,16 @@ import {
   encodeCborDeterministic,
 } from "@forestrie/encoding";
 import { v2CheckpointObjectKey, v2MassifObjectKey } from "@forestrie/merklelog";
+import {
+  encodeInclusionReceipt,
+  encodeTsLeafData,
+} from "@forestrie/receipt-verify";
 import { DELEGATION_CERT_LABEL } from "../../src/grant/delegation-verify.js";
+import {
+  RECEIPT_PROTECTED_HEADER,
+  inclusionReceipt,
+  signLowS,
+} from "./grant-receipt-01.js";
 
 export const SEAL_PEAK_RECEIPTS_LABEL = -65931;
 
@@ -42,12 +54,14 @@ export function mmrsMassifKey(
 }
 
 /**
- * Build v2 massif bytes with `logHashes[i]` at MMR log index i (32-byte nodes).
+ * Build v2 massif bytes with `logHashes[i]` at MMR log index i (32-byte nodes)
+ * and `leafIdtimestamps[k]` as the key of leaf ordinal k's Urkle record.
  */
 export function buildV2MassifBytes(opts: {
   massifHeight: number;
   massifIndex: number;
   logHashes: Uint8Array[];
+  leafIdtimestamps?: bigint[];
 }): Uint8Array {
   const { massifHeight, massifIndex, logHashes } = opts;
   const leafCount = 1 << (massifHeight - 1);
@@ -86,16 +100,96 @@ export function buildV2MassifBytes(opts: {
     massifBytes.set(h, logStart + i * VALUE_BYTES);
   }
 
+  // Leaf records follow the bloom bitsets and the frontier state; each is
+  // `key(8) || value(32) || extras`, the key the leaf's idtimestamp.
+  const leafTableStart =
+    trieHeaderEnd + bloomBitsetsBytes + URKLE_FRONTIER_STATE_V1_BYTES;
+  (opts.leafIdtimestamps ?? []).forEach((idtimestamp, ordinal) => {
+    view.setBigUint64(
+      leafTableStart + ordinal * URKLE_LEAF_RECORD_BYTES,
+      idtimestamp,
+      false,
+    );
+  });
+
   return massifBytes;
 }
 
-/** Raw peak receipt COSE Sign1 (no header 396); detached nil payload. */
-export function encodePeakReceiptCoseSign1(
-  protectedHeader: Uint8Array,
-  unprotected: Map<number, unknown>,
-  signature: Uint8Array,
-): Uint8Array {
-  return cborBytes([protectedHeader, unprotected, null, signature]);
+/**
+ * A -01 peak receipt that is well formed but signed by nobody: for tests that
+ * never verify it.
+ */
+export function placeholderPeakReceipt(): Uint8Array {
+  return encodeInclusionReceipt({
+    protectedHeader: RECEIPT_PROTECTED_HEADER,
+    extras: new Map(),
+    proofs: [],
+    signature: new Uint8Array(64),
+  });
+}
+
+/** The draft -01 leaf value: H(0x00 || pos_be8 || H(ts-leaf-data) || d) (D1). */
+export async function leafValue01(
+  mmrIndex: bigint,
+  idtimestamp: bigint,
+  entryDigest: Uint8Array,
+): Promise<Uint8Array> {
+  const pos = new Uint8Array(8);
+  new DataView(pos.buffer).setBigUint64(0, mmrIndex + 1n, false);
+  const tsHash = await sha256(encodeTsLeafData(idtimestamp));
+  return sha256(new Uint8Array([0x00]), pos, tsHash, entryDigest);
+}
+
+/**
+ * A sealed two-leaf -01 log, nodes `[leaf0, leaf1, peak]`: the entries'
+ * leaf values, their idtimestamps for the leaf table, and the checkpoint's
+ * one peak receipt, signed by `sealer` over the peak with the peak's own
+ * empty-path proof (D9).
+ */
+export async function twoLeafLog01(
+  sealer: CryptoKey,
+  entries: [
+    { idtimestamp: bigint; entryDigest: Uint8Array },
+    { idtimestamp: bigint; entryDigest: Uint8Array },
+  ],
+): Promise<{
+  mmrSize: bigint;
+  logHashes: Uint8Array[];
+  leafIdtimestamps: bigint[];
+  peakReceipts: Uint8Array[];
+}> {
+  const [e0, e1] = entries;
+  const leaf0 = await leafValue01(0n, e0.idtimestamp, e0.entryDigest);
+  const leaf1 = await leafValue01(1n, e1.idtimestamp, e1.entryDigest);
+  const { peak } = await inclusionReceipt({
+    signer: sealer,
+    entryDigest: e1.entryDigest,
+    idtimestamp: e1.idtimestamp,
+    mmrIndex: 1n,
+    path: [leaf0],
+  });
+  const peakReceipt = encodeInclusionReceipt({
+    protectedHeader: RECEIPT_PROTECTED_HEADER,
+    extras: new Map(),
+    proofs: [{ mmrIndex: 2n, path: [], tsLeafData: null }],
+    signature: await signLowS(sealer, RECEIPT_PROTECTED_HEADER, peak),
+  });
+  return {
+    mmrSize: 3n,
+    logHashes: [leaf0, leaf1, peak],
+    leafIdtimestamps: [e0.idtimestamp, e1.idtimestamp],
+    peakReceipts: [peakReceipt],
+  };
+}
+
+async function sha256(...parts: Uint8Array[]): Promise<Uint8Array> {
+  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let off = 0;
+  for (const p of parts) {
+    all.set(p, off);
+    off += p.length;
+  }
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", all));
 }
 
 export function buildV2CheckpointBytes(opts: {
@@ -165,6 +259,7 @@ export async function putMmrsFixture(
     declaredTreeSize2?: bigint;
     omitSignedTreeSize2?: boolean;
     logHashes: Uint8Array[];
+    leafIdtimestamps?: bigint[];
     peakReceipts: Uint8Array[];
     delegationCert?: Uint8Array;
   },
@@ -193,6 +288,7 @@ export async function putMmrsFixture(
       massifHeight: opts.massifHeight,
       massifIndex: massifIndexNum,
       logHashes: opts.logHashes,
+      leafIdtimestamps: opts.leafIdtimestamps,
     }),
   );
   return { checkpointKey, massifKey };
@@ -203,67 +299,4 @@ function cborBytes(value: unknown): Uint8Array {
   return encoded instanceof Uint8Array
     ? encoded
     : new Uint8Array(encoded as ArrayLike<number>);
-}
-
-/** go-merklelog/mmr/peaks.go — matches resolve-receipt peak receipt selection. */
-export function peaksBitmap(mmrSize: bigint): bigint {
-  if (mmrSize === 0n) return 0n;
-  let pos = mmrSize;
-  let peakSize = (1n << BigInt(bitLength(mmrSize))) - 1n;
-  let peakMap = 0n;
-  while (peakSize > 0n) {
-    peakMap <<= 1n;
-    if (pos >= peakSize) {
-      pos -= peakSize;
-      peakMap |= 1n;
-    }
-    peakSize >>= 1n;
-  }
-  return peakMap;
-}
-
-function bitLength(num: bigint): number {
-  if (num === 0n) return 0;
-  return num.toString(2).length;
-}
-
-function popcount64(x: bigint): number {
-  let count = 0;
-  let v = x;
-  while (v > 0n) {
-    if ((v & 1n) === 1n) count += 1;
-    v >>= 1n;
-  }
-  return count;
-}
-
-function peakIndex(leafCount: bigint, d: number): number {
-  const peaksMask = (1n << BigInt(d + 1)) - 1n;
-  const n = popcount64(leafCount & peaksMask);
-  const a = popcount64(leafCount);
-  return a - n;
-}
-
-export function peakIndexForLeafProof(
-  mmrSize: bigint,
-  proofLen: number,
-): number {
-  return peakIndex(peaksBitmap(mmrSize), proofLen);
-}
-
-/** Size `peakIndex + 1`; only index `peakIndex` needs a real signed receipt. */
-export function buildPeakReceiptSlots(
-  peakIndex: number,
-  signedReceipt: Uint8Array,
-): Uint8Array[] {
-  const slots: Uint8Array[] = [];
-  const empty = encodePeakReceiptCoseSign1(
-    new Uint8Array(),
-    new Map(),
-    new Uint8Array(),
-  );
-  for (let i = 0; i <= peakIndex; i++) {
-    slots.push(i === peakIndex ? signedReceipt : empty);
-  }
-  return slots;
 }

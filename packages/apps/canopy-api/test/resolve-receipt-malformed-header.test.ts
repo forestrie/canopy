@@ -1,26 +1,23 @@
 /**
- * Review finding O3: `sealedSizeFromCheckpoint` (resolve-receipt.ts) used to
- * wrap the D9 protected-header conformance read in a bare `catch` and return
- * `null` — the same value it returns for a checkpoint that simply carries no
- * consistency proof yet. That made a sealer emitting a header canopy rejects
- * indistinguishable, in the API's own logs, from routine "not sealed yet".
+ * Review finding O3: the checkpoint's sealed size used to be read under a
+ * bare `catch` that returned `null`, the same value as a checkpoint that
+ * simply carries no consistency proof yet. That made a sealer emitting a
+ * header canopy rejects indistinguishable, in the API's own logs, from
+ * routine "not sealed yet".
  *
- * `sealedSizeFromCheckpoint` now lets a D9 conformance failure propagate as a
- * throw instead. `buildReceiptForEntry`'s outer `catch` is the only place
- * that observes it directly (it is exported; `resolveReceipt`'s equivalent
- * internal call is exercised end-to-end in scrapi-flow.test.ts and shares
- * the same fix). This file checks that the throw is (a) still caught —
- * `buildReceiptForEntry`'s documented "returns null on error" contract is
- * unchanged — and (b) now logged, so the failure is attributable.
+ * A D9 conformance failure is a throw: `buildReceiptForEntry` rejects with
+ * the specific reason, where a checkpoint with no proof answers `missing`.
+ * The route's outer `catch` logs the throw and answers the generic 404
+ * (scrapi-flow.test.ts drives that end to end).
  */
 import { encodeCborDeterministic } from "@forestrie/encoding";
 import { env } from "cloudflare:test";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 
 import { buildReceiptForEntry } from "../src/scrapi/resolve-receipt.js";
 import {
-  encodePeakReceiptCoseSign1,
   mmrsCheckpointKey,
+  placeholderPeakReceipt,
 } from "./helpers/mmrs-r2-fixture.js";
 
 const MASSIF_HEIGHT = 3;
@@ -32,19 +29,11 @@ function proveEnvHasMMRSBucket(e: unknown): asserts e is { R2_MMRS: R2Bucket } {
   }
 }
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
 describe("buildReceiptForEntry — D9 protected-header conformance (review finding O3)", () => {
-  it("still returns null (contract unchanged) but now logs the specific reason for a non-canonical protected header", async () => {
+  it("rejects with the specific reason for a non-canonical protected header, not missing", async () => {
     proveEnvHasMMRSBucket(env);
 
-    const placeholderPeak = encodePeakReceiptCoseSign1(
-      new Uint8Array(),
-      new Map(),
-      new Uint8Array(),
-    );
+    const placeholderPeak = placeholderPeakReceipt();
 
     // The sealer's canonical header is `{1: -7, 395: 3, -65933: 8}`
     // (`a3012619018b033a0001018c08`). This vector carries the identical
@@ -75,20 +64,8 @@ describe("buildReceiptForEntry — D9 protected-header conformance (review findi
     // the checkpoint before it ever looks at the massif, so the malformed
     // header is reached (and throws) first.
 
-    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-
-    const result = await buildReceiptForEntry(
-      LOG_ID,
-      MASSIF_HEIGHT,
-      1n,
-      env.R2_MMRS,
-    );
-
-    expect(result).toBeNull();
-    expect(errorSpy).toHaveBeenCalled();
-    const logged = errorSpy.mock.calls
-      .map((call) => call.map((arg) => String(arg)).join(" "))
-      .join("\n");
-    expect(logged).toMatch(/out of canonical order/);
+    await expect(
+      buildReceiptForEntry(LOG_ID, MASSIF_HEIGHT, 1n, env.R2_MMRS),
+    ).rejects.toThrow(/out of canonical order/);
   });
 });

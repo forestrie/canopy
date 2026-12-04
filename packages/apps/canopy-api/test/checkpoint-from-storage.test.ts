@@ -19,8 +19,8 @@ import { describe, expect, it } from "vitest";
 
 import { getCheckpointFromStorage } from "../src/scrapi/checkpoint-from-storage.js";
 import {
-  encodePeakReceiptCoseSign1,
   mmrsCheckpointKey,
+  placeholderPeakReceipt,
   putMmrsFixture,
 } from "./helpers/mmrs-r2-fixture.js";
 
@@ -32,11 +32,7 @@ function proveEnvHasMMRSBucket(e: unknown): asserts e is { R2_MMRS: R2Bucket } {
   }
 }
 
-const placeholderPeak = encodePeakReceiptCoseSign1(
-  new Uint8Array(),
-  new Map(),
-  new Uint8Array(),
-);
+const placeholderPeak = placeholderPeakReceipt();
 const logHashes = [0xaa, 0xbb, 0xcc].map((b) => new Uint8Array(32).fill(b));
 
 describe("getCheckpointFromStorage requires the signed tree-size-2 (ADR-0066 D1 as amended)", () => {
