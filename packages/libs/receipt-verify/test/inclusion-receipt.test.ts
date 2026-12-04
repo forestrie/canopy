@@ -138,7 +138,7 @@ describe("decodeInclusionReceipt", () => {
       "the -00 map form",
       proofsAt396(
         proof([
-          new Map([
+          new Map<number, unknown>([
             [1, 3],
             [2, []],
           ]),
