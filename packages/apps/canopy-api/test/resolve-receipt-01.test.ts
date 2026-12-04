@@ -30,12 +30,23 @@ import { grantAuthorize } from "../src/scrapi/auth-grant.js";
 import { encodeEntryId } from "../src/scrapi/entry-id";
 import { buildReceiptForEntry } from "../src/scrapi/resolve-receipt.js";
 import { encodeCustodianProfileForestrieGrant } from "./helpers/custodian-transparent-grant.js";
+import {
+  RECEIPT_PROTECTED_HEADER,
+  inclusionReceipt,
+  signLowS,
+} from "./helpers/grant-receipt-01.js";
+import { encodeInclusionReceipt } from "@forestrie/receipt-verify";
 import { exportXy, generateP256 } from "./helpers/endorsed-statement.js";
 import {
   seedGenesisChainIdentity,
   validGenesisV2Es256CborMap,
 } from "./helpers/genesis-v2-body.js";
-import { putMmrsFixture, twoLeafLog01 } from "./helpers/mmrs-r2-fixture.js";
+import {
+  leafValue01,
+  placeholderPeakReceipt,
+  putMmrsFixture,
+  twoLeafLog01,
+} from "./helpers/mmrs-r2-fixture.js";
 import { mintTestOnboardToken } from "./helpers/onboard-token.js";
 
 const testEnv = env as unknown as Env & { R2_MMRS: R2Bucket };
@@ -175,6 +186,53 @@ describe("resolve-receipt: -01 receipts of inclusion (ADR-0072 D9, D10)", () => 
       idtimestamp: 0x0badbadbadbadbadn,
       mmrIndex: 1n,
     });
+    expect(res.status).toBe(200);
+    const receipt = new Uint8Array(await res.arrayBuffer());
+    expect(decodeInclusionReceipt(receipt).proofs[0]!.tsLeafData).toEqual(
+      encodeTsLeafData(T1),
+    );
+    expect(await verifies(receipt, d1)).toEqual({
+      signature: true,
+      idtimestamp: T1,
+    });
+  });
+
+  it("reads the leaf table record at the in-massif ordinal in a later massif", async () => {
+    // Massif height 3 holds 4 leaves and 7 nodes, so massif 1 starts at
+    // MMR index 7: its leaves 7 and 8 are leaf indices 4 and 5, whose
+    // records sit at leaf-table ordinals 0 and 1 of massif 1's blob.
+    const logId = crypto.randomUUID();
+    const leaf7 = await leafValue01(7n, T0, d0);
+    const leaf8 = await leafValue01(8n, T1, d1);
+    const { peak } = await inclusionReceipt({
+      signer: sealer.privateKey,
+      entryDigest: d1,
+      idtimestamp: T1,
+      mmrIndex: 8n,
+      path: [leaf7],
+    });
+    const peakReceipt = encodeInclusionReceipt({
+      protectedHeader: RECEIPT_PROTECTED_HEADER,
+      extras: new Map(),
+      proofs: [{ mmrIndex: 9n, path: [], tsLeafData: null }],
+      signature: await signLowS(
+        sealer.privateKey,
+        RECEIPT_PROTECTED_HEADER,
+        peak,
+      ),
+    });
+    await putMmrsFixture(testEnv.R2_MMRS, {
+      logId,
+      massifHeight: MASSIF_HEIGHT,
+      massifIndex: 1n,
+      mmrSize: 10n,
+      logHashes: [leaf7, leaf8, peak],
+      leafIdtimestamps: [T0, T1],
+      // Peaks of a 10-node MMR: node 6, then node 9.
+      peakReceipts: [placeholderPeakReceipt(), peakReceipt],
+      delegationCert: DELEGATION_CERT,
+    });
+    const res = await getReceipt(logId, { idtimestamp: T1, mmrIndex: 8n });
     expect(res.status).toBe(200);
     const receipt = new Uint8Array(await res.arrayBuffer());
     expect(decodeInclusionReceipt(receipt).proofs[0]!.tsLeafData).toEqual(
