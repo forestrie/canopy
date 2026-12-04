@@ -354,7 +354,8 @@ describe("computeAccumulatorPeak (chain-anchored)", () => {
       computeAccumulatorPeak({
         massifBytes: fx.massifBytes,
         mmrIndex: 0n,
-        mmrSize: 12n,
+        // complete (8 leaves), and beyond the fixture's massif
+        mmrSize: 15n,
       }),
     ).rejects.toThrow(/does not cover the requested tree size/);
   });

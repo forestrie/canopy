@@ -9,6 +9,7 @@
  * All arithmetic is BigInt and free of node builtins so the package stays
  * browser-safe (ADR-0048). Function names mirror the go-merklelog originals.
  */
+import { IncompleteTreeSize } from "./errors.js";
 
 /** Reads the 32-byte node at MMR index `i` from some backing store. */
 export type NodeGetter = (i: bigint) => Uint8Array;
@@ -67,6 +68,9 @@ export function indexHeight(i: bigint): number {
  * ending at `mmrLastIndex`. Terminates at the covering peak.
  * (go-merklelog `mmr/proof.go` InclusionProof)
  *
+ * @throws {IncompleteTreeSize} when `mmrLastIndex + 1` is not a complete MMR
+ *   size: a path is computed only against a size a checkpoint can sign
+ *   (protocol ADR-0072 D10.6)
  * @throws if `i > mmrLastIndex`.
  */
 export function inclusionProof(
@@ -74,6 +78,7 @@ export function inclusionProof(
   mmrLastIndex: bigint,
   i: bigint,
 ): Uint8Array[] {
+  requireCompleteSize(mmrLastIndex + 1n);
   if (i > mmrLastIndex) {
     throw new Error("index out of range");
   }
@@ -107,8 +112,12 @@ export function inclusionProof(
  * values at these indices, in order, are the proof. Store-free: pure position
  * arithmetic, so a caller can assemble a proof's node values from any source
  * (a receipt path, consistency-proof paths, tiles).
+ *
+ * @throws {IncompleteTreeSize} when `mmrLastIndex + 1` is not a complete MMR
+ *   size (protocol ADR-0072 D10.6)
  */
 export function inclusionProofPath(mmrLastIndex: bigint, i: bigint): bigint[] {
+  requireCompleteSize(mmrLastIndex + 1n);
   let g = BigInt(indexHeight(i));
   const proof: bigint[] = [];
   for (;;) {
@@ -245,6 +254,13 @@ export function peaksBitmap(mmrSize: bigint): bigint {
  */
 export function mmrSizeForLeafCount(leaves: bigint): bigint {
   return 2n * leaves - BigInt(popcount(leaves));
+}
+
+/** Throw {@link IncompleteTreeSize} unless `size` is a complete MMR size. */
+function requireCompleteSize(size: bigint): void {
+  if (size <= 0n || mmrSizeForLeafCount(peaksBitmap(size)) !== size) {
+    throw new IncompleteTreeSize(size);
+  }
 }
 
 /** Population count of a non-negative BigInt. */

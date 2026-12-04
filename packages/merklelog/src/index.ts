@@ -95,6 +95,20 @@ export {
   SizeMustIncrease,
   SizeNotUint64,
 } from "./mmr/errors.js";
+// Draft -01 leaf value and checked inclusion walk (protocol ADR-0072 D1,
+// D10.4); names mirror go-merklelog `mmr/leafvalue.go`, `mmr/includedroot.go`.
+export { leafValue } from "./mmr/leafvalue.js";
+export {
+  includedRootChecked,
+  MAX_INCLUDED_PATH_HEIGHT,
+} from "./mmr/includedroot.js";
+export {
+  InclusionPathError,
+  PathTooLong,
+  PathElementLength,
+  LeafIndexOverflow,
+  EntryDigestLength,
+} from "./mmr/errors.js";
 export { createSyncHasher } from "./mmr/algorithms-sync.js";
 export type { Proof, Peak } from "./mmr/types.js";
 export type { Hasher } from "./mmr/types.js";

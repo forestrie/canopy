@@ -23,12 +23,16 @@ export class ConsistencyShapeError extends Error {
 }
 
 /**
- * The target size is not a complete MMR size.
+ * A size is not a complete MMR size.
  *
  * `peaksBitmap` rounds an incomplete size down to the largest complete MMR
  * below it, so for an incomplete `sizeTo` the bitmap describes a different
  * tree than the one named. Accepting it would anchor an accumulator that is
  * no MMR's, and a later verifier would read its entries at the wrong heights.
+ * Producers of inclusion paths raise it too ({@link inclusionProof},
+ * {@link inclusionProofPath}): a path is computed only against a size a
+ * checkpoint can sign (protocol ADR-0072 D10.6, reason
+ * `incomplete_tree_size`).
  */
 export class IncompleteTreeSize extends ConsistencyShapeError {
   constructor(readonly size: bigint) {
@@ -132,5 +136,67 @@ export class ConsistencyPathMalformed extends ConsistencyShapeError {
       index === undefined ? `paths: ${detail}` : `path ${index}: ${detail}`,
     );
     this.name = "ConsistencyPathMalformed";
+  }
+}
+
+/**
+ * Refusals of a single inclusion path from an untrusted source (draft -01
+ * section 6.1, protocol ADR-0072 D10.4). `reason` is the shared vector
+ * reason each refusal maps to. Mirrors go-merklelog `mmr/includedroot.go`.
+ */
+export class InclusionPathError extends Error {
+  constructor(
+    readonly reason: "path_too_long" | "receipt_malformed",
+    message: string,
+  ) {
+    super(message);
+    this.name = "InclusionPathError";
+  }
+}
+
+/**
+ * `indexHeight(i) + path.length` exceeds 62, or the index is 2^64-1, whose
+ * position wraps and so has no height within the bound.
+ */
+export class PathTooLong extends InclusionPathError {
+  constructor(
+    readonly height: number,
+    readonly pathLength: number,
+  ) {
+    super(
+      "path_too_long",
+      `index height ${height} plus path length ${pathLength} exceeds 62`,
+    );
+    this.name = "PathTooLong";
+  }
+}
+
+/** A path element is not 32 bytes. */
+export class PathElementLength extends InclusionPathError {
+  constructor(
+    readonly element: number,
+    readonly length: number,
+  ) {
+    super(
+      "receipt_malformed",
+      `path element ${element} has ${length} bytes, not 32`,
+    );
+    this.name = "PathElementLength";
+  }
+}
+
+/** `mmrIndex + 1` does not fit in 64 bits, so the leaf has no position. */
+export class LeafIndexOverflow extends Error {
+  constructor(readonly mmrIndex: bigint) {
+    super(`mmr index ${mmrIndex} + 1 overflows 64 bits`);
+    this.name = "LeafIndexOverflow";
+  }
+}
+
+/** An entry digest is not 32 bytes. */
+export class EntryDigestLength extends Error {
+  constructor(readonly length: number) {
+    super(`entry digest has ${length} bytes, not 32`);
+    this.name = "EntryDigestLength";
   }
 }
