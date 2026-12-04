@@ -29,7 +29,6 @@ import {
   COSE_LABEL_KCWT,
   COSE_LABEL_SESSION_KEY_ENDORSEMENT,
   WEBAUTHN_ENVELOPE_LABEL,
-  decodeCborDeterministic,
   encodeSigStructure,
 } from "@forestrie/encoding";
 import { importEs256PublicKeyFromGrantDataXy64 } from "./decode-trust-root-cbor.js";
@@ -43,6 +42,7 @@ import {
 } from "./session-key-endorsement.js";
 import {
   byteStringContent,
+  protectedByteStringContent,
   protectedHeaderItem,
   readStatementEnvelope,
   unprotectedIntegerLabels,
@@ -218,14 +218,13 @@ export async function verifyEntrySignature(
   }
 }
 
+/**
+ * The kid's bytes, read as admission reads them: head lengths inside the
+ * protected header are the signer's (spec section 5.5), so a non-shortest
+ * or indefinite head gives the same kid.
+ */
 function readKid(item: Uint8Array | null): Uint8Array | null {
-  if (item === null) return null;
-  try {
-    const kid = decodeCborDeterministic(item);
-    return kid instanceof Uint8Array ? kid : null;
-  } catch {
-    return null;
-  }
+  return item === null ? null : protectedByteStringContent(item);
 }
 
 function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {

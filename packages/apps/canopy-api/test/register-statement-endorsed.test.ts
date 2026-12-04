@@ -586,28 +586,39 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
     expectAdmitted(await postStatement(dataLogGrant(rootXy), statement));
   });
 
-  it("keeps the signer's head lengths inside the protected header: a non-shortest or indefinite kid head is admitted (spec §5.5)", async () => {
+  it("keeps the signer's head lengths inside the protected header: a non-shortest or indefinite kid head is admitted, custodian or endorsed (spec §5.5)", async () => {
     const kid = custodianStatementKidFromXyGrantData(rootXy);
-    const heads: [string, Uint8Array][] = [
-      ["58 10 head", new Uint8Array([0x58, kid.length])],
-      ["indefinite", new Uint8Array([0x5f, 0x40 + kid.length])],
+    const x = sessionXy.slice(0, 32);
+    const kcwt = [
+      0x0d,
+      ...(await buildEndorsement(root, sessionXy, windowAround(Date.now()))),
     ];
-    for (const [, head] of heads) {
-      const tail = head[0] === 0x5f ? [0xff] : [];
+    // [row, signer, the kid item, the map's entries after it]
+    const rows: [string, CryptoKeyPair, number[], number[]][] = [
+      ["custodian, 58 10 head", root, [0x58, kid.length, ...kid], []],
+      [
+        "custodian, indefinite",
+        root,
+        [0x5f, 0x40 + kid.length, ...kid, 0xff],
+        [],
+      ],
+      ["endorsed, 59 00 20 head", session, [0x59, 0x00, 0x20, ...x], kcwt],
+      ["endorsed, indefinite", session, [0x5f, 0x58, 0x20, ...x, 0xff], kcwt],
+    ];
+    for (const [, signer, kidItem, rest] of rows) {
       const protectedBstr = new Uint8Array([
-        0xa2,
+        rest.length === 0 ? 0xa2 : 0xa3,
         0x01,
         0x26,
         0x04,
-        ...head,
-        ...kid,
-        ...tail,
+        ...kidItem,
+        ...rest,
       ]);
       const payload = new TextEncoder().encode('{"turn":"hello"}');
       const signature = new Uint8Array(
         await crypto.subtle.sign(
           { name: "ECDSA", hash: "SHA-256" },
-          root.privateKey,
+          signer.privateKey,
           new Uint8Array(
             encodeSigStructure(protectedBstr, new Uint8Array(0), payload),
           ),

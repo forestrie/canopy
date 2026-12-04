@@ -18,6 +18,8 @@ import {
   COSE_LABEL_SESSION_KEY_ENDORSEMENT,
   WEBAUTHN_ENVELOPE_LABEL,
   encodeCborDeterministic,
+  encodeCoseSign1Raw,
+  encodeSigStructure,
 } from "@forestrie/encoding";
 import { readStatementEnvelope } from "../src/statement-entry-digest.js";
 import { ReceiptRefusal } from "../src/receipt-refusal.js";
@@ -288,6 +290,53 @@ describe("verifyEndorsedLeaf (ADR-0071 §4)", () => {
       receiptCbor: f.receipt,
     });
     expect(result.ok).toBe(true);
+  });
+
+  it("keeps the signer's head lengths inside the protected header: a non-shortest or indefinite kid head verifies, as admission admits it (spec §5.1, §5.5)", async () => {
+    const f = await buildEndorsedLeafFixture();
+    const x = f.sessionXy.slice(0, 32);
+    const kids: [string, Uint8Array][] = [
+      ["59 00 20 head", new Uint8Array([0x59, 0x00, 0x20, ...x])],
+      ["indefinite", new Uint8Array([0x5f, 0x58, 0x20, ...x, 0xff])],
+    ];
+    for (const [name, kid] of kids) {
+      const protectedBstr = new Uint8Array([
+        0xa3,
+        0x01,
+        0x26,
+        0x04,
+        ...kid,
+        0x0d,
+        ...f.endorsement,
+      ]);
+      const payload = new TextEncoder().encode("per-turn user envelope");
+      const signature = new Uint8Array(
+        await crypto.subtle.sign(
+          { name: "ECDSA", hash: "SHA-256" },
+          f.session.privateKey,
+          new Uint8Array(
+            encodeSigStructure(protectedBstr, new Uint8Array(0), payload),
+          ),
+        ),
+      );
+      const statement = encodeCoseSign1Raw(
+        protectedBstr,
+        new Map(),
+        payload,
+        signature,
+      );
+      const receipt = await buildReceiptOverStatement({
+        sealer: f.root,
+        statement,
+        idtimestamp: f.idtimestamp,
+      });
+      const result = await verifyEndorsedLeaf({
+        rootPublicKeyXY: f.rootXy,
+        statementCbor: statement,
+        receiptCbor: receipt,
+      });
+      expect(result, name).toMatchObject({ ok: true });
+    }
   });
 
   it("rejects a leaf whose kid is not the endorsed session x", async () => {
