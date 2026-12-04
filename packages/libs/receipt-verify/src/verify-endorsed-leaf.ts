@@ -141,8 +141,16 @@ export function endorsementAdmissionReason(
  *   is a byte string.
  * - `missing`: no endorsement anywhere; the `grantData` binding applies.
  * - `invalid`: an endorsement where none may be (`kcwt` unprotected, or
- *   `-65801` in either header), or a `kcwt` that is not a COSE message, or
- *   an envelope that cannot be read. Present-but-unusable is never absent.
+ *   `-65801` in either header), or a `kcwt` that is not a COSE message.
+ *   Present-but-unusable is never absent.
+ *
+ * The entry is read under the strict envelope first (ADR-0072 D2, D4), as
+ * admission orders it, so that the endorsement is read from the bytes the
+ * entry-digest commits.
+ *
+ * @throws {ReceiptRefusal} the envelope's reasons:
+ *   `envelope_not_shortest_form`, `envelope_malformed`,
+ *   `protected_header_invalid` or `webauthn_entry_unsupported`
  */
 export function extractLeafEndorsement(
   statementCbor: Uint8Array,
@@ -150,29 +158,17 @@ export function extractLeafEndorsement(
   | { kind: "ok"; endorsement: Uint8Array; kid: Uint8Array | null }
   | { kind: "missing" }
   | { kind: "invalid"; detail: string } {
-  let token: Uint8Array | null;
-  let kidItem: Uint8Array | null;
-  try {
-    const envelope = readStatementEnvelope(statementCbor);
-    const unprotected = readUnprotectedHeader(envelope);
-    if (
-      unprotected.has(COSE_LABEL_KCWT) ||
-      unprotected.has(COSE_LABEL_SESSION_KEY_ENDORSEMENT) ||
-      protectedHeaderItem(envelope, COSE_LABEL_SESSION_KEY_ENDORSEMENT) !== null
-    ) {
-      return {
-        kind: "invalid",
-        detail: "an endorsement outside protected kcwt",
-      };
-    }
-    token = protectedHeaderItem(envelope, COSE_LABEL_KCWT);
-    kidItem = protectedHeaderItem(envelope, COSE_KID);
-  } catch (err) {
-    if (err instanceof ReceiptRefusal) {
-      return { kind: "invalid", detail: err.reason };
-    }
-    throw err;
+  const envelope = readStatementEnvelope(statementCbor);
+  const unprotected = readUnprotectedHeader(envelope);
+  if (
+    unprotected.has(COSE_LABEL_KCWT) ||
+    unprotected.has(COSE_LABEL_SESSION_KEY_ENDORSEMENT) ||
+    protectedHeaderItem(envelope, COSE_LABEL_SESSION_KEY_ENDORSEMENT) !== null
+  ) {
+    return { kind: "invalid", detail: "an endorsement outside protected kcwt" };
   }
+  const token = protectedHeaderItem(envelope, COSE_LABEL_KCWT);
+  const kidItem = protectedHeaderItem(envelope, COSE_KID);
   if (token === null) return { kind: "missing" };
   // The value is the COSE message itself, an array, not bytes wrapping one.
   if (token[0]! >> 5 !== 4) {
@@ -228,8 +224,17 @@ export async function verifyEndorsedLeaf(
   }
   const logPrefix = opts?.logPrefix ?? "verify-endorsed-leaf";
 
-  // 1. The endorsement, from the entry's protected kcwt.
-  const extracted = extractLeafEndorsement(input.statementCbor);
+  // 1. The endorsement, from the entry's protected kcwt. An envelope the
+  // strict reader refuses is the leaf's fault, named by its reason.
+  let extracted: ReturnType<typeof extractLeafEndorsement>;
+  try {
+    extracted = extractLeafEndorsement(input.statementCbor);
+  } catch (err) {
+    if (err instanceof ReceiptRefusal) {
+      return { ok: false, stage: "leaf", reason: err.reason };
+    }
+    throw err;
+  }
   if (extracted.kind === "missing") {
     return { ok: false, stage: "endorsement", reason: "endorsement_missing" };
   }

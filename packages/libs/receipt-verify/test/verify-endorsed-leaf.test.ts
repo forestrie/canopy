@@ -19,6 +19,7 @@ import {
   WEBAUTHN_ENVELOPE_LABEL,
   encodeCborDeterministic,
 } from "@forestrie/encoding";
+import { ReceiptRefusal } from "../src/receipt-refusal.js";
 import {
   extractLeafEndorsement,
   verifyEndorsedLeaf,
@@ -212,6 +213,24 @@ describe("verifyEndorsedLeaf (ADR-0071 §4)", () => {
         reason: "endorsement_invalid",
       });
     }
+  });
+
+  it("refuses an entry whose envelope is not strict, with the envelope's reason", async () => {
+    const f = await buildEndorsedLeafFixture();
+    expect(f.statement[0]).toBe(0x84);
+    const longHead = new Uint8Array([0x98, 0x04, ...f.statement.subarray(1)]);
+    expect(() => extractLeafEndorsement(longHead)).toThrow(ReceiptRefusal);
+    expect(
+      await verifyEndorsedLeaf({
+        rootPublicKeyXY: f.rootXy,
+        statementCbor: longHead,
+        receiptCbor: f.receipt,
+      }),
+    ).toEqual({
+      ok: false,
+      stage: "leaf",
+      reason: "envelope_not_shortest_form",
+    });
   });
 
   it("extracts the token from protected kcwt as its own encoded item", async () => {

@@ -66,7 +66,13 @@ describe("statements: entry-digest (D2, V33)", () => {
       0xa2, 0x64, 0xef, 0xbb, 0xbf, 0x61, 0x01, 0x61, 0x61, 0x02,
     ];
     const statement = new Uint8Array([
-      0xd2, 0x84, 0x4a, ...protectedHeader, 0xa0, 0xf6, 0x40,
+      0xd2,
+      0x84,
+      0x4a,
+      ...protectedHeader,
+      0xa0,
+      0xf6,
+      0x40,
     ]);
     await expect(statementEntryDigest(statement)).resolves.toHaveLength(32);
   });
