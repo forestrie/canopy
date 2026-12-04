@@ -353,7 +353,8 @@ function walkProtectedHeader(content: Uint8Array): Map<string, Uint8Array> {
   }
 }
 
-const utf8 = new TextDecoder("utf-8", { fatal: true });
+/** Text kept exactly: a leading BOM is part of the string, as in Python. */
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 
 /** Reads valid CBOR with heads as written, definite or indefinite. */
 class LenientReader {

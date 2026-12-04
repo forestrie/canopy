@@ -59,6 +59,17 @@ describe("statements: entry-digest (D2, V33)", () => {
     }
     expect(got).toEqual(row.expect);
   });
+
+  it("compares text labels by value, a leading BOM included", async () => {
+    // Protected {"\u{feff}a": 1, "a": 2}: two labels, not one twice.
+    const protectedHeader = [
+      0xa2, 0x64, 0xef, 0xbb, 0xbf, 0x61, 0x01, 0x61, 0x61, 0x02,
+    ];
+    const statement = new Uint8Array([
+      0xd2, 0x84, 0x4a, ...protectedHeader, 0xa0, 0xf6, 0x40,
+    ]);
+    await expect(statementEntryDigest(statement)).resolves.toHaveLength(32);
+  });
 });
 
 describe("log entries: entry-digests and leaves", () => {
