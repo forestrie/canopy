@@ -83,7 +83,7 @@ export class CborFloat {
  *   label neither an integer nor a text string), `key_beyond_int64`,
  *   `crit_invalid` (`crit` not a non-empty array of labels present in the
  *   header), `crit_unsupported` (`crit` names a label the reader does not
- *   implement).
+ *   implement, or holds a text string).
  * - A checkpoint's signed size: `size_not_uint`.
  */
 export type CborDecodeReason =
@@ -124,8 +124,11 @@ export const MAX_NESTING_DEPTH = 16;
 
 /**
  * The reader under {@link decodeCborDeterministic}, exported within the
- * package so {@link ./decode-protected-header.ts} can walk a header's pairs
- * with the same item rules. Not part of the package's public API.
+ * package so {@link ./decode-protected-header.ts} can read a header's map
+ * head and labels with it. That module steps over the values with
+ * `CborStepper`, which drops the shortest-form, definite-length, key-order,
+ * float and UTF-8 checks (ADR-0075 D1). Not part of the package's public
+ * API.
  */
 export class CborReader {
   pos = 0;

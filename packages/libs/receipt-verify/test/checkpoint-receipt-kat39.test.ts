@@ -49,7 +49,7 @@ const dir = dirname(fileURLToPath(import.meta.url));
 
 /** Pinned per checkpoint-receipt-format.md / protocol SHA256SUMS. */
 const EXPECTED_SHA256 =
-  "15349461481d2318e8a8c2f8200cdeca99a0fcac14da3a66af9a36b636bda31e";
+  "01214f3905bf7106efd0f9921b04613f99734fcd35a5cc2194da24c241d73436";
 
 interface ReceiptRow {
   name: string;

@@ -69,7 +69,7 @@ type DecodedCheckpointPayload = {
  * one with no proof at all (returns `null`).
  *
  * That equivalence holds only for an ABSENT signed tree-size-2. A PRESENT
- * protected header that is not deterministically encoded (ADR-0066 D9) is a
+ * protected header that breaks the map and label rules of ADR-0075 D2 is a
  * different condition — a sealer-side defect, not an ordinary unsealed
  * checkpoint — and {@link readProtectedTreeSize2} throws for it; this
  * function no longer catches that throw into the same `null` (review

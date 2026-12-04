@@ -6,8 +6,10 @@
  * COSE Sign1 element-0 byte string, not the byte string itself. The header is
  * walked under
  * [protocol ADR-0072](https://github.com/forestrie/protocol/blob/main/adr/adr-0072-mmr-profile-01-adoption.md)
- * D6 ({@link decodeProtectedHeader}) as a receipt of consistency's verifier
- * reads it: implementing `alg`, `vds` and `tree-size-2`, so `crit` may name
+ * D6 as
+ * [ADR-0075](https://github.com/forestrie/protocol/blob/main/adr/adr-0075-receipt-header-values-are-stepped-over.md)
+ * amends it ({@link decodeProtectedHeader}), as a receipt of consistency's
+ * verifier reads it: implementing `alg`, `vds` and `tree-size-2`, so `crit` may name
  * only those. Comparing `vds` (D7) is the verifier's, against its trusted
  * value.
  */
@@ -36,8 +38,8 @@ const CHECKPOINT_HEADER_LABELS = [
  * header map bytes.
  *
  * @returns the signed size as a bigint, or `null` when the label is absent
- * @throws {@link CborDecodeError} when the header breaks ADR-0072 D6, or with
- *   `size_not_uint` when the label's value is not a CBOR unsigned integer
+ * @throws {@link CborDecodeError} when the header breaks ADR-0072 D6 as ADR-0075
+ *   amends it, or with `size_not_uint` when the label's value is not a CBOR unsigned integer
  *   (major type 0): a negative integer, byte string, float, simple value or
  *   tagged value under the label is rejected, never reinterpreted
  */

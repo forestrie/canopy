@@ -404,8 +404,8 @@ function requireCoseSign1(value: unknown, label: string): CoseSign1 {
  * `@forestrie/receipt-verify` for that).
  *
  * Returns `null` only when the proof (and so the size) is genuinely ABSENT.
- * When the protected header IS present but is not deterministically encoded
- * (ADR-0066 D9), {@link readProtectedTreeSize2} throws, and that throw is
+ * When the protected header IS present but breaks the map and label rules
+ * of ADR-0075 D2, {@link readProtectedTreeSize2} throws, and that throw is
  * left to propagate rather than folded into the same `null` an absent proof
  * produces — both callers below already catch and log an unhandled error
  * (see the outer `catch` in {@link resolveReceipt} and in

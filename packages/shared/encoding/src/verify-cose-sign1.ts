@@ -224,7 +224,7 @@ export class ProtectedHeaderAlgError extends Error {
  * @param protectedBstr - Decoded COSE Sign1 `[0]` protected header contents
  * @returns the numeric COSE algorithm id
  * @throws {ProtectedHeaderAlgError} when the header is empty, fails the
- *   ADR-0072 D6 walk (the message names the `CborDecodeError.reason`),
+ *   ADR-0072 D6 walk as ADR-0075 amends it (the message names the `CborDecodeError.reason`),
  *   carries no label 1, or carries a non-integer under it
  */
 export function readProtectedAlg(protectedBstr: Uint8Array): number {
@@ -233,7 +233,7 @@ export function readProtectedAlg(protectedBstr: Uint8Array): number {
       "protected header is empty, so it carries no alg (label 1)",
     );
   }
-  // The ADR-0072 D6 walk, so a value under any label starts at depth 0 and
+  // The ADR-0072 D6 walk as ADR-0075 amends it, so a value under any label starts at depth 0 and
   // this reader accepts exactly the headers readProtectedTreeSize2 does.
   let header: Map<CoseLabel, unknown>;
   try {
@@ -243,11 +243,11 @@ export function readProtectedAlg(protectedBstr: Uint8Array): number {
       COSE_LABEL_TREE_SIZE_2,
     ]);
   } catch (err) {
-    // Keep the ADR-0072 D6 reason (crit_unsupported, label_type, ...) so
+    // Keep the ADR-0072 D6 (as ADR-0075 amends it) reason (crit_unsupported, label_type, ...) so
     // the rejection says why, rather than calling every failure undecodable.
     const reason = err instanceof CborDecodeError ? ` (${err.reason})` : "";
     throw new ProtectedHeaderAlgError(
-      `protected header is rejected by the ADR-0072 D6 walk${reason}: ${
+      `protected header is rejected by the ADR-0072 D6 walk as ADR-0075 amends it${reason}: ${
         err instanceof Error ? err.message : String(err)
       }`,
     );

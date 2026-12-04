@@ -1,34 +1,39 @@
 /**
  * The protected-header walk of
  * [protocol ADR-0072](https://github.com/forestrie/protocol/blob/main/adr/adr-0072-mmr-profile-01-adoption.md)
- * D6, which every Forestrie verifier applies to a receipt's protected header,
- * of inclusion or of consistency. It replaces the -00 allowlist of value types
- * an unread label could carry.
+ * D6 as
+ * [protocol ADR-0075](https://github.com/forestrie/protocol/blob/main/adr/adr-0075-receipt-header-values-are-stepped-over.md)
+ * amends it, which every Forestrie verifier applies to a receipt's protected
+ * header, of inclusion or of consistency.
  *
- * - **The header (D6.2)** is a core deterministic map that occupies the whole
- *   protected byte string, with no duplicate labels. A label is an integer
- *   within int64 or a text string (RFC 9052 §3).
- * - **An unread label is skipped whatever its type (D6.3).** Its value is
- *   checked at every depth against the rules of
- *   {@link ./decode-cbor-deterministic.ts}: shortest heads, definite lengths,
- *   bytewise map keys, valid UTF-8, shortest floats, any tag and any simple
- *   value, and nesting at most 16 deep below the label's value (the value is
- *   depth 0). The label rules bind the header's own labels only: below a
- *   label, a map key may be any item and an integer any size.
- * - **`crit` is read (D6.4).** If label 2 is present it must be a non-empty
- *   array of labels, each present in the header, and each one the caller
- *   implements.
+ * - **The map and its labels are strict (ADR-0075 D2).** The header's major
+ *   type is checked from its first byte: not a map is `malformed`. The map
+ *   head is definite and in shortest form, the labels strictly increase in
+ *   bytewise order (so none repeats), and the map fills the byte string. A
+ *   label's major type is checked before its head: an integer within int64
+ *   or a text string, else `label_type`. A text label has a definite length
+ *   and is not checked as UTF-8. A zero-length header is the empty map.
+ * - **A value is stepped over (D1).** Every label's value is checked only
+ *   for well-formedness and nesting at most 16 deep ({@link CborStepper}):
+ *   no shortest-form, definite-length, key-order, float or UTF-8 check.
+ * - **A value read is read by value (D3).** `alg`, `vds`, `tree-size-2` and
+ *   `crit` are returned as their decoded values whatever their encoding;
+ *   the callers apply the type rules. `crit`, if present, is a non-empty
+ *   array of labels (definite or indefinite length), each integer in it
+ *   present in the header; one the caller does not implement, or any text
+ *   string, is `crit_unsupported`, a text string without being compared.
+ *
+ * Only the two receipt readers call this ({@link readProtectedTreeSize2},
+ * `readProtectedAlg`); the deterministic decoder other callers use is
+ * unchanged (D4).
  *
  * The shared vectors pin every rule: the `protected_headers` rows of
  * [checkpoint-receipt-kat39.json](https://github.com/forestrie/protocol/blob/main/vectors/checkpoint-receipt-format.md).
  * Comparing `vds` (D7) is the verifier's, against its trusted value.
  */
 import { COSE_LABEL_CRIT } from "./cose-labels.js";
-import {
-  CborDecodeError,
-  CborReader,
-  checkKeyOrder,
-} from "./decode-cbor-deterministic.js";
+import { CborDecodeError, checkKeyOrder } from "./decode-cbor-deterministic.js";
+import { CborStepper, decodeText } from "./step-over-cbor.js";
 
 /** A COSE header label: an integer or a text string (RFC 9052 §3). */
 export type CoseLabel = number | bigint | string;
@@ -38,33 +43,39 @@ const INT64_MAX = 9223372036854775807n;
 const INT64_MIN = -9223372036854775808n;
 
 /**
- * Walk a protected header under ADR-0072 D6 and return its labels and values.
+ * Walk a protected header under ADR-0072 D6 as ADR-0075 amends it, and return
+ * its labels and values.
  *
  * @param protectedMapBytes - The protected header map bytes: the contents of
  *   the COSE_Sign1 element-0 byte string, not the byte string itself
  * @param implementedLabels - The labels the caller reads; `crit` may name
  *   only these
- * @returns Every label with its decoded value, in header order
+ * @returns Every label with its value decoded as read, in header order.
+ *   Text labels decode without a UTF-8 check, each invalid sequence
+ *   becoming U+FFFD, so two distinct labels, invalid or valid (`61 ff` and
+ *   `63 ef bf bd`), can map to one key and the later value replaces the
+ *   earlier; key order and duplicates are still checked on the raw bytes.
  * @throws {@link CborDecodeError} with the reason the shared vectors name
  *   (`label_type`, `key_beyond_int64`, `crit_invalid`, `crit_unsupported`,
- *   or any reason of the item rules)
+ *   or any reason of the map head, label and well-formedness rules)
  */
 export function decodeProtectedHeader(
   protectedMapBytes: Uint8Array,
   implementedLabels: Iterable<CoseLabel>,
 ): Map<CoseLabel, unknown> {
-  const reader = new CborReader(protectedMapBytes);
-  const pairs = reader.mapHead();
   const header = new Map<CoseLabel, unknown>();
+  // h'' is the empty map (RFC 9052 section 3).
+  if (protectedMapBytes.length === 0) return header;
+  const reader = new CborStepper(protectedMapBytes);
+  const pairs = reader.headerMapHead();
   let previous: Uint8Array | null = null;
   for (let i = 0; i < pairs; i++) {
     const start = reader.pos;
-    const label = reader.value(0);
+    const label = readLabel(reader);
     const labelBytes = protectedMapBytes.subarray(start, reader.pos);
-    checkLabel(label);
     checkKeyOrder(previous, labelBytes, label);
     previous = labelBytes;
-    header.set(label, reader.value(0));
+    header.set(label, reader.step(0));
   }
   reader.end();
   checkCrit(header, new Set(implementedLabels));
@@ -72,28 +83,48 @@ export function decodeProtectedHeader(
 }
 
 /**
- * D6.2: a label is an integer within int64 or a text string.
+ * ADR-0075 D2: a label's major type comes first, then its head. An integer
+ * within int64 or a text string with a definite length, in shortest form.
  *
- * @throws `label_type` or `key_beyond_int64`
+ * @throws `label_type`, `indefinite_length`, `shortest_form`, `malformed`,
+ *   `truncated` or `key_beyond_int64`
  */
-function checkLabel(label: unknown): asserts label is CoseLabel {
-  if (!isLabel(label)) {
+function readLabel(reader: CborStepper): CoseLabel {
+  const first = reader.u8();
+  reader.pos--;
+  const major = first >> 5;
+  if (major === 3) {
+    reader.pos++;
+    const ai = first & 0x1f;
+    if (ai === 31) {
+      throw new CborDecodeError(
+        "indefinite_length",
+        "decodeProtectedHeader: a text label has a definite length",
+      );
+    }
+    return decodeText(reader.bytes(Number(reader.argument(ai))));
+  }
+  if (major !== 0 && major !== 1) {
     throw new CborDecodeError(
       "label_type",
       "decodeProtectedHeader: a label is an integer or a text string",
     );
   }
+  const label = reader.value(0) as number | bigint;
   if (typeof label === "bigint" && (label > INT64_MAX || label < INT64_MIN)) {
     throw new CborDecodeError(
       "key_beyond_int64",
       `decodeProtectedHeader: label ${label} is beyond int64`,
     );
   }
+  return label;
 }
 
 /**
- * D6.4: `crit`, when present, is a non-empty array of labels present in the
- * header, every one of them implemented.
+ * ADR-0075 D3: `crit`, when present, is a non-empty array of labels, each
+ * integer label present in the header. Every element is checked for that
+ * before any is checked for support; a text string names a label no
+ * Forestrie verifier implements, so it is `crit_unsupported` unread.
  *
  * @throws `crit_invalid` or `crit_unsupported`
  */
@@ -106,7 +137,12 @@ function checkCrit(
   if (
     !Array.isArray(crit) ||
     crit.length === 0 ||
-    !crit.every((label) => isLabel(label) && header.has(label))
+    !crit.every(
+      (label) =>
+        typeof label === "string" ||
+        ((typeof label === "number" || typeof label === "bigint") &&
+          header.has(label)),
+    )
   ) {
     throw new CborDecodeError(
       "crit_invalid",
@@ -114,23 +150,11 @@ function checkCrit(
     );
   }
   for (const label of crit as CoseLabel[]) {
-    if (!implemented.has(label)) {
+    if (typeof label === "string" || !implemented.has(label)) {
       throw new CborDecodeError(
         "crit_unsupported",
-        `decodeProtectedHeader: crit names label ${String(label)}, which this reader does not implement`,
+        `decodeProtectedHeader: crit names label ${JSON.stringify(String(label))}, which this reader does not implement`,
       );
     }
   }
-}
-
-/**
- * An integer or a text string, as the decoder returns them. Floats, simple
- * values and tags decode to their own classes, so none passes for an integer.
- */
-function isLabel(value: unknown): value is CoseLabel {
-  return (
-    typeof value === "number" ||
-    typeof value === "bigint" ||
-    typeof value === "string"
-  );
 }

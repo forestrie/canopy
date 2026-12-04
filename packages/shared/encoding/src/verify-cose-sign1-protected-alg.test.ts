@@ -32,6 +32,13 @@ describe("readProtectedAlg", () => {
     expect(readProtectedAlg(CANONICAL)).toBe(COSE_ALG_ES256);
   });
 
+  it.each([
+    ["a301380619018b033a0001018c08", COSE_ALG_ES256],
+    ["a301380719018b033a0001018c08", -8],
+  ])("reads the alg by value from a non-shortest head: %s", (hex, alg) => {
+    expect(readProtectedAlg(fromHex(hex))).toBe(alg);
+  });
+
   it("rejects a header with no label 1", () => {
     expect(() => readProtectedAlg(NO_ALG)).toThrow(ProtectedHeaderAlgError);
     expect(() => readProtectedAlg(NO_ALG)).toThrow(/no alg/);

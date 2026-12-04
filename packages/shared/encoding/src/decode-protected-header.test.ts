@@ -10,7 +10,7 @@ import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
 
 const fromHex = (h: string) => new Uint8Array(Buffer.from(h, "hex"));
 
-describe("decodeProtectedHeader (ADR-0072 D6)", () => {
+describe("decodeProtectedHeader (ADR-0072 D6, ADR-0075)", () => {
   it("returns every label, unread ones included, with its decoded value", () => {
     // {1: -7, 7: 1([1, {"a": h'01'}]), 395: 3, "x": null}
     const header = decodeProtectedHeader(
@@ -23,7 +23,8 @@ describe("decodeProtectedHeader (ADR-0072 D6)", () => {
     expect(header.get("x")).toBeNull();
   });
 
-  it("honours crit naming a text label the reader implements", () => {
+  it("refuses a text string in crit unread, even one the header carries", () => {
+    // {1: -7, 2: ["typ-ext"], "typ-ext": 1} (ADR-0075 D3)
     const bytes = encodeCborDeterministic(
       new Map<number | string, unknown>([
         [1, -7],
@@ -31,10 +32,32 @@ describe("decodeProtectedHeader (ADR-0072 D6)", () => {
         ["typ-ext", 1],
       ]),
     );
-    expect(decodeProtectedHeader(bytes, [1, "typ-ext"]).get("typ-ext")).toBe(1);
-    expect(() => decodeProtectedHeader(bytes, [1])).toThrow(
+    expect(() => decodeProtectedHeader(bytes, [1, "typ-ext"])).toThrow(
       expect.objectContaining({ reason: "crit_unsupported" }),
     );
+  });
+
+  it("reads h'' as the empty map", () => {
+    expect(decodeProtectedHeader(new Uint8Array(0), [1]).size).toBe(0);
+  });
+
+  it("steps over an unread value without checking its form (ADR-0075 D1)", () => {
+    // {1: -7, 7: _ {_ 1 non-shortest, "bad utf-8": 2 repeated}, 395: 3}
+    const header = decodeProtectedHeader(
+      fromHex(
+        "a3" +
+          "0126" +
+          "07bf1801" +
+          "00" +
+          "61ff" +
+          "02" +
+          "61ff03ff" +
+          "19018b03",
+      ),
+      [1, 395],
+    );
+    expect(header.get(395)).toBe(3);
+    expect(header.get(7)).toBeInstanceOf(Map);
   });
 
   it("checks that a crit label is present before that it is implemented", () => {
@@ -61,6 +84,49 @@ describe("decodeProtectedHeader (ADR-0072 D6)", () => {
     expect(header.size).toBe(2);
     expect(header.get("a")).toBe(1);
     expect(header.get("\uFEFFa")).toBe(2);
+  });
+
+  it.each([
+    ["malformed", "b9ffff" + "0126" + "021c"],
+    ["nesting_too_deep", "b9ffff" + "0126" + "07" + "81".repeat(17) + "00"],
+    ["label_type", "b9ffff" + "0126" + "40"],
+    ["duplicate_key", "b9ffff" + "0126" + "0126"],
+  ])(
+    "gives the first defect's reason, not truncated, when the map head over-declares (%s)",
+    (reason, hex) => {
+      expect(() => decodeProtectedHeader(fromHex(hex), [1])).toThrow(
+        expect.objectContaining({ reason }),
+      );
+    },
+  );
+
+  it.each([
+    ["array", "8a"],
+    ["map", "a9"],
+  ])(
+    "gives the defect's reason, not truncated, after an over-declared nested %s",
+    (_kind, head) => {
+      // {1: -7, 7: <head> 00 02 1c}: the container declares more items than
+      // remain, and its third item, 1c, is malformed.
+      expect(() =>
+        decodeProtectedHeader(fromHex("a3" + "0126" + "07" + head + "00021c"), [
+          1,
+        ]),
+      ).toThrow(expect.objectContaining({ reason: "malformed" }));
+    },
+  );
+
+  it.each([
+    ["definite", "a1", ""],
+    ["indefinite", "bf", "ff"],
+  ])("counts a %s map's key one level below the map", (_form, head, tail) => {
+    // Label 7's value is at depth 0, so the map is at depth 15 and its key at 16.
+    const header = (key: string) =>
+      "a2" + "0126" + "07" + "81".repeat(15) + head + key + "01" + tail;
+    expect(() => decodeProtectedHeader(fromHex(header("8100")), [1])).toThrow(
+      expect.objectContaining({ reason: "nesting_too_deep" }),
+    );
+    expect(decodeProtectedHeader(fromHex(header("80")), [1]).size).toBe(2);
   });
 
   it("refuses a header that is not a map", () => {
