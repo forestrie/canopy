@@ -19,7 +19,6 @@ import {
   encodeCoseSign1Raw,
   encodeSigStructure,
 } from "@forestrie/encoding";
-import { grantFieldsInnerHash } from "@forestrie/receipt-verify";
 import { decodeCborAsObject } from "./helpers/cbor-decode-object.js";
 import { encodeCustodianProfileForestrieGrant } from "./helpers/custodian-transparent-grant.js";
 
@@ -174,54 +173,81 @@ describe("registerGrant derived endorsement", () => {
     expect(res.status).toBe(403);
   });
 
-  it("enqueues the signed payload for a log id with non-zero leading bytes", async () => {
-    const { enqueueGrantForSequencing } = await import(
-      "../src/scrapi/grant-sequencing.js"
-    );
-    vi.mocked(enqueueGrantForSequencing).mockClear();
-    // Re-sign the grant with key 1 as a non-canonical 32-byte log id.
-    const arr = decodeCborDeterministic(
-      await encodeCustodianProfileForestrieGrant(
-        endorsementGrant(),
-        subjectPriv,
-        TEST_KID,
-      ),
-    ) as [Uint8Array, Map<number, unknown>, Uint8Array, Uint8Array];
-    const fields = decodeCborDeterministic(
-      arr[1].get(-65538) as Uint8Array,
-    ) as Map<number, unknown>;
-    fields.set(
+  // The inner hash of log-authority-and-grants.md §4, packed from the
+  // fields as written, so a crafted log id is signed exactly as sent.
+  async function packedInnerHash(f: Map<number, unknown>): Promise<Uint8Array> {
+    const be8 = (n: unknown) => {
+      const out = new Uint8Array(8);
+      new DataView(out.buffer).setBigUint64(0, BigInt(n as number), false);
+      return out;
+    };
+    const flags32 = new Uint8Array(32);
+    flags32.set(f.get(3) as Uint8Array, 24);
+    const preimage = new Uint8Array([
+      ...(f.get(1) as Uint8Array),
+      ...flags32,
+      ...be8(f.get(4)),
+      ...be8(f.get(5)),
+      ...(f.get(2) as Uint8Array),
+      ...(f.get(6) as Uint8Array),
+    ]);
+    return new Uint8Array(await crypto.subtle.digest("SHA-256", preimage));
+  }
+
+  it.each([
+    ["key 1, 16 bytes of 0x77", 1, CHILD, new Uint8Array(16).fill(0x77)],
+    [
+      "key 1, d2 84 then zeros",
       1,
-      new Uint8Array([...new Uint8Array(16).fill(0x77), ...uuidToBytes(CHILD)]),
-    );
-    const container = encodeCborDeterministic(fields);
-    const payload = await grantFieldsInnerHash(container);
-    arr[1].set(-65538, container);
-    const signature = await crypto.subtle.sign(
-      { name: "ECDSA", hash: "SHA-256" },
-      subjectPriv,
-      encodeSigStructure(arr[0], new Uint8Array(0), payload),
-    );
-    const bytes = encodeCoseSign1Raw(
-      arr[0],
-      arr[1],
-      payload,
-      new Uint8Array(signature),
-    );
-    const res = await registerGrant(
-      new Request(`http://test/register/${PARENT}/grants`, {
-        method: "POST",
-        headers: {
-          Authorization: `Forestrie-Grant ${btoa(String.fromCharCode(...bytes))}`,
-        },
-      }),
-      envWith(),
-    );
-    expect(res.status).toBe(303);
-    expect(vi.mocked(enqueueGrantForSequencing).mock.calls[0]![1]).toEqual(
-      payload,
-    );
-  });
+      CHILD,
+      new Uint8Array([0xd2, 0x84, ...new Uint8Array(14)]),
+    ],
+    ["key 2, 16 bytes of 0x77", 2, PARENT, new Uint8Array(16).fill(0x77)],
+  ] as const)(
+    "refuses a log id with non-zero leading bytes (%s) with grant_payload_mismatch",
+    async (_name, key, uuid, high) => {
+      // Re-sign the grant with the log id as a non-canonical 32-byte value.
+      const arr = decodeCborDeterministic(
+        await encodeCustodianProfileForestrieGrant(
+          endorsementGrant(),
+          subjectPriv,
+          TEST_KID,
+        ),
+      ) as [Uint8Array, Map<number, unknown>, Uint8Array, Uint8Array];
+      const fields = decodeCborDeterministic(
+        arr[1].get(-65538) as Uint8Array,
+      ) as Map<number, unknown>;
+      fields.set(key, new Uint8Array([...high, ...uuidToBytes(uuid)]));
+      const container = encodeCborDeterministic(fields);
+      const payload = await packedInnerHash(fields);
+      arr[1].set(-65538, container);
+      const signature = await crypto.subtle.sign(
+        { name: "ECDSA", hash: "SHA-256" },
+        subjectPriv,
+        encodeSigStructure(arr[0], new Uint8Array(0), payload),
+      );
+      const bytes = encodeCoseSign1Raw(
+        arr[0],
+        arr[1],
+        payload,
+        new Uint8Array(signature),
+      );
+      const res = await registerGrant(
+        new Request(`http://test/register/${PARENT}/grants`, {
+          method: "POST",
+          headers: {
+            Authorization: `Forestrie-Grant ${btoa(String.fromCharCode(...bytes))}`,
+          },
+        }),
+        envWith(),
+      );
+      expect(res.status).toBe(400);
+      const body = decodeCborAsObject(new Uint8Array(await res.arrayBuffer()));
+      expect((body as { reason?: string }).reason).toBe(
+        "grant_payload_mismatch",
+      );
+    },
+  );
 
   it("answers a grant with two receipts at 394 with 400 and receipt_count", async () => {
     const arr = decodeCborDeterministic(

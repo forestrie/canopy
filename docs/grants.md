@@ -80,7 +80,7 @@ Keys **7** (`signer`) and **8** (`kind`) are **rejected** by decoders. There is 
 For `**Authorization: Forestrie-Grant**`, the bytes are a **COSE Sign1** “transparent statement” in the MMR profile draft -01 form (protocol ADR-0072 D3, D5), tag 18 or untagged, where:
 
 - **Payload** = the **32-byte grant commitment hash** of §3.3, the inner hash of the grant's fields. It is the grant's **entry-digest**: what the sequencing queue holds and what the leaf commits.
-- **Unprotected** header `**-65538**` = the grant's fields (inner grant v0 CBOR). Decoding recomputes the inner hash from them and refuses a payload that differs (`grant_payload_mismatch`).
+- **Unprotected** header `**-65538**` = the grant's fields (inner grant v0 CBOR). Decoding recomputes the inner hash from them and refuses a payload that differs (`grant_payload_mismatch`). It refuses, with the same reason, a `logId` or `ownerLogId` whose leading 16 bytes are not zero: a grant's pre-image then begins `0x00…` and cannot be a statement's data-hash input, which begins `d2 84` (protocol ADR-0072 D3).
 - `**394**` = the **receipts** array. A **completed** grant carries exactly one receipt of inclusion there (`receipt_count` otherwise): tag 18, a detached payload, one proof `[index, path, ts-leaf-data]` under `396`, signed over the peak. The grant's **idtimestamp** is the receipt's ts-leaf-data; no unprotected header carries it (`-65537` is retired). A grant not yet sequenced carries no 394.
 
 `grantAuthorize` verifies the receipt on the grant's entry-digest (`grant-receipt-verify.ts`): the leaf is rebuilt from that digest and the receipt's own ts-leaf-data, and the signature is checked over the peak the path reaches.
