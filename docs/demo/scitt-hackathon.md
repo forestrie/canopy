@@ -226,7 +226,7 @@ your artifacts:
 ```bash
 pnpm --filter @canopy/scripts verify-grant-receipt \
   --genesis genesis.cbor --receipt receipt.cbor \
-  --grant-b64 "$COMPLETED_GRANT_B64" --idtimestamp-be8 idts.be8
+  --grant-b64 "$COMPLETED_GRANT_B64"
 # prints: ok    (or: verify failed: stage=... reason=...)
 ```
 
@@ -329,7 +329,8 @@ in
 # Variant A — sealer-signed receipt from local blobs (no network at all):
 pnpm --filter @canopy/scripts create-receipt \
   --massif 0000000000000000.log --checkpoint 0000000000000000.sth \
-  --mmr-index "$MMR_INDEX" --out self-receipt.cbor
+  --mmr-index "$MMR_INDEX" --idtimestamp "${ENTRY_ID:0:16}" \
+  --out self-receipt.cbor
 # → local: wrote self-receipt.cbor (144 bytes, sealed size N)
 # Then verify with the Step 7 CLI — the self-created receipt is
 # indistinguishable from an API-issued one.

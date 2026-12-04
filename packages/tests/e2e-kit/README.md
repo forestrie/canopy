@@ -83,6 +83,22 @@ Cross-repo lane specs (forest genesis, Mode B/C registration, BYOK) run in
   (certificate envelope + `onchainAuthenticatorData` / `onchainClientDataJSON`)
 - `establishStandingDelegation` exported; `verifyEndorsedLeaf` re-exported
 
+### 0.20.0 — `@forestrie/receipt-verify` 4.0.0 (MMR profile draft -01)
+
+- Picks up `@forestrie/receipt-verify` 4.0.0: receipts of inclusion in the
+  draft -01 form (protocol ADR-0072) and the version 3 session-key
+  endorsement (protocol ADR-0071)
+- `signEndorsedSessionStatement` carries the v3 token at protected `kcwt`
+  (13), and the unprotected header is empty; `passkeySessionCustody` takes
+  and returns the window as `{ nbf, exp }` in NumericDate seconds
+  (`windowSeconds` replaces `windowMs`; `ENDORSEMENT_NBF_BACKDATE_SECONDS`
+  replaces `ENDORSEMENT_NOT_BEFORE_BACKDATE_MS`)
+- `attachReceiptsToTransparentStatement` (receipts at 394) and
+  `decodeInclusionReceipt` replace the re-exported
+  `attachReceiptAndIdtimestampToTransparentStatement` and `parseReceipt`
+- `buildCompletedGrantBase64` still attaches a grant's receipt at 396 and
+  its idtimestamp at -65537, the form canopy-api's grant admission reads
+
 ## Install
 
 Published to public [npmjs.org](https://www.npmjs.com/package/@forestrie/canopy-e2e-kit)

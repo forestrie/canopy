@@ -1,8 +1,8 @@
 /**
- * Endorsed session leaves (devdocs ADR-0065, plan-2608-14 4.1): a synthetic
- * passkey root endorses a session key (v2, windowed) and the per-turn leaf is
- * signed by the SESSION key with the endorsement riding at unprotected label
- * -65801. What verifies here is what canopy admission and the offline rung
+ * Endorsed session leaves (protocol ADR-0071): a synthetic passkey root
+ * endorses a session key (a v3 CWT, windowed) and the per-turn leaf is
+ * signed by the SESSION key with the token riding at protected `kcwt` (13).
+ * What verifies here is what canopy admission and the offline rung
  * (`verifyEndorsedLeaf`) verify — the kit builds bytes, it never re-implements
  * the verifier.
  */
@@ -19,7 +19,7 @@ import {
 } from "../src/endorsed-session-leaf.js";
 
 describe("endorsed session leaf", () => {
-  it("signs a leaf under the endorsed session key with the v2 endorsement at -65801", async () => {
+  it("signs a leaf under the endorsed session key with the v3 token at protected kcwt", async () => {
     const custody = await passkeySessionCustody();
     const payload = new TextEncoder().encode('{"turn":"hello"}');
     const leaf = await signEndorsedSessionStatement({ custody, payload });
@@ -59,5 +59,18 @@ describe("endorsed session leaf", () => {
     // An unaware verifier must FAIL to verify the leaf under the root
     // (ADR-0065 §1: the root signs ceremonies, never leaves).
     expect(await verifyCoseSign1WithParsedKey(leaf, root)).toBe(false);
+
+    // The window is NumericDate seconds, nbf back-dated a minute.
+    expect(custody.window.exp - custody.window.nbf).toBe(7 * 24 * 60 * 60 + 60);
+  });
+
+  it("omits the endorsement on request, leaving a bare session-signed leaf", async () => {
+    const custody = await passkeySessionCustody();
+    const leaf = await signEndorsedSessionStatement({
+      custody,
+      payload: new Uint8Array([1]),
+      endorsement: null,
+    });
+    expect(extractLeafEndorsement(leaf)).toEqual({ kind: "missing" });
   });
 });

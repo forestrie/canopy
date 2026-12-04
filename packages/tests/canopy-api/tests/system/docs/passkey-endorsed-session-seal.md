@@ -3,15 +3,16 @@
 **Spec:** `tests/system/passkey-endorsed-session-seal.spec.ts`
 **Index:** [README.md](./README.md)
 **Plan:** devdocs [plan-2608-14](https://github.com/forestrie/work/blob/main/archive/2610/plan-2608-14-endorsed-session-key-admission.md) 4.1 (Q12 gate 4);
-[ADR-0065](https://github.com/forestrie/protocol/blob/main/adr/adr-0065-endorsed-session-key-admission.md).
+[ADR-0065](https://github.com/forestrie/protocol/blob/main/adr/adr-0065-endorsed-session-key-admission.md),
+as [ADR-0071](https://github.com/forestrie/protocol/blob/main/adr/adr-0071-session-key-endorsement-in-kcwt.md) amends it.
 
 ## Purpose
 
 A **passkey-rooted data log** (thinker's user log) rebuilt on the deployed
 stack from public artifacts: the log root is a synthetic passkey (`grantData`
 = P-256 x‖y, `GF_REQUIRES_USER_VERIFICATION`), every per-turn leaf is signed
-by an **endorsed session key** and carries the v2 endorsement at unprotected
-label `-65801`. The synthetic assertion is byte-for-byte what an authenticator
+by an **endorsed session key** and carries the v3 endorsement token at
+protected `kcwt` (13). The synthetic assertion is byte-for-byte what an authenticator
 produces (challenge = `sha256(Sig_structure)`, UP|UV, low-s), so no component
 takes a test-only branch.
 
@@ -25,7 +26,7 @@ where it is exercised now.
 R (bootstrap root, sealed)
  └── A (auth log, Custodian custody key)          — thinker grant-authority
       └── U (data log, grantData = passkey x‖y, UV) — thinker user log
-           leaves: kid = session x, -65801 = endorsement(root → session, window)
+           leaves: kid = session x, kcwt = endorsement(root → session, window)
 ```
 
 ## Cases
@@ -37,7 +38,7 @@ R (bootstrap root, sealed)
 | 1          | Negative | endorsement gesture without UV on a UV grant                  | **403** `endorsement_uv_required`                                                                                       |
 | 1          | Happy    | session-signed leaf carrying the endorsement                  | **303** content-hash Location on `U`                                                                                    |
 | 2 (dev)    | Happy    | standing WebAuthn delegation → sealer → receipt               | **200** receipt; cert (label 1000) verifies via the ADR-0063 envelope under the passkey with UV, **not** as plain ES256 |
-| 2          | Happy    | `verifyEndorsedLeaf(root x‖y, leaf, receipt, idtimestamp)`    | `ok`; session key matches; receipted idtimestamp inside the window                                                      |
+| 2          | Happy    | `verifyEndorsedLeaf(root x‖y, leaf, receipt)`                 | `ok`; session key matches; receipted idtimestamp inside the window                                                      |
 
 ## Run
 
@@ -89,11 +90,11 @@ by the 4.2 live re-run; canopy's e2e has no chain writer.
 [Base B on R] ──► auth grant O=R,T=A (custody) ──► receipt on R
 A custody signs user grant O=A,T=U, grantData = passkey xy, UV flag
   (parentGrant = completed A)                          ──► receipt on R
-Passkey: root ──endorse(v2, window)──► session key
-Leaf: session signs {1:-7, 4: session x}, unprotected {-65801: endorsement}
-Canopy: -65801 present ──► verify endorsement under grantData (UV per grant,
-  window vs clock) ──► kid == session x, signature under session key ──► 303
+Passkey: root ──endorse(v3, window)──► session key
+Leaf: session signs {1:-7, 4: session x, 13: endorsement}, unprotected {}
+Canopy: kcwt present ──► verify endorsement under grantData (UV per grant,
+  window vs clock) ──► kid == cnf x, signature under the cnf key ──► 303
 [stretch] coordinator public-root(U) = passkey; standing delegation signed
   WebAuthn (cert envelope + on-chain assertion) ──► sealer lease ──► receipt
-Offline: verifyEndorsedLeaf(root xy, leaf, receipt, idtimestamp) ──► ok
+Offline: verifyEndorsedLeaf(root xy, leaf, receipt) ──► ok
 ```

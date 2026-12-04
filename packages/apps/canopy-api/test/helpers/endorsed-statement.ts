@@ -1,8 +1,8 @@
 /**
  * Endorsed-statement fixtures for register-signed-statement specs
- * (ADR-0065): a passkey-rooted data log whose per-turn leaf is signed by an
- * endorsed SESSION key and carries the v2 endorsement at unprotected label
- * -65801. The passkey is synthetic — a P-256 key whose assertion signs
+ * (protocol ADR-0071): a passkey-rooted data log whose per-turn leaf is
+ * signed by an endorsed SESSION key and carries the v3 endorsement token at
+ * protected `kcwt` (13). The passkey is synthetic — a P-256 key whose assertion signs
  * `authenticatorData ‖ sha256(clientDataJSON)` with the challenge bound to
  * the endorsement's Sig_structure (the encoding package's -65800 test
  * construction; canopy does not pin rpIdHash).
@@ -11,7 +11,8 @@
 import {
   base64UrlEncode,
   COSE_ALG_ES256,
-  COSE_LABEL_SESSION_KEY_ENDORSEMENT,
+  COSE_LABEL_KCWT,
+  decodeCborDeterministic,
   encodeCborDeterministic,
   encodeCoseSign1Raw,
   encodeSigStructure,
@@ -97,22 +98,23 @@ async function synthesizeAssertion(
   return { authenticatorData, clientDataJSON, signature };
 }
 
-/** A window around "now" (unix ms) unless overridden. */
+/** A window (NumericDate seconds) around `nowMs` unless overridden. */
 export function windowAround(
   nowMs: number,
-  opts?: { notBefore?: number; notAfter?: number },
-): { notBefore: number; notAfter: number } {
+  opts?: { nbf?: number; exp?: number },
+): { nbf: number; exp: number } {
+  const now = Math.floor(nowMs / 1000);
   return {
-    notBefore: opts?.notBefore ?? nowMs - 60_000,
-    notAfter: opts?.notAfter ?? nowMs + 7 * 24 * 60 * 60 * 1000,
+    nbf: opts?.nbf ?? now - 60,
+    exp: opts?.exp ?? now + 7 * 24 * 60 * 60,
   };
 }
 
-/** Root endorses `sessionXy` for `window` (v2). */
+/** Root endorses `sessionXy` for `window` (v3). */
 export async function buildEndorsement(
   root: CryptoKeyPair,
   sessionXy: Uint8Array,
-  window: { notBefore: number; notAfter: number },
+  window: { nbf: number; exp: number },
   opts?: { flags?: number; tbsOverride?: SessionKeyEndorsementTbs },
 ): Promise<Uint8Array> {
   const rootXy = await exportXy(root.publicKey);
@@ -152,18 +154,20 @@ export async function buildVariantEndorsement(
 
 /**
  * Plain-ES256 statement signed by `signer` with protected `{1:-7, 4:kid}`
- * and the given unprotected entries.
+ * plus `protectedExtras`, and the given unprotected entries.
  */
 export async function signStatement(
   signer: CryptoKeyPair,
   kid: Uint8Array,
   unprotected: Map<number, unknown>,
+  protectedExtras: Map<number, unknown> = new Map(),
   payload: Uint8Array = new TextEncoder().encode('{"turn":"hello"}'),
 ): Promise<Uint8Array> {
   const protectedBstr = encodeCborDeterministic(
     new Map<number, unknown>([
       [1, COSE_ALG_ES256],
       [4, kid],
+      ...protectedExtras,
     ]),
   );
   const sigStructure = encodeSigStructure(
@@ -181,19 +185,25 @@ export async function signStatement(
   return encodeCoseSign1Raw(protectedBstr, unprotected, payload, signature);
 }
 
-/** ADR-0065 §2 endorsed leaf: kid = session x, -65801 = endorsement bytes. */
+/** The token as the CBOR value `kcwt` carries: a COSE message, not bytes. */
+export function kcwtValue(endorsement: Uint8Array): unknown {
+  return decodeCborDeterministic(endorsement);
+}
+
+/**
+ * ADR-0071 §1 endorsed leaf: kid = session x, the token at protected
+ * `kcwt`, an empty unprotected header unless `unprotected` says otherwise.
+ */
 export async function signEndorsedStatement(
   session: CryptoKeyPair,
-  endorsement: unknown,
-  extraUnprotected?: Map<number, unknown>,
+  endorsement: Uint8Array,
+  unprotected: Map<number, unknown> = new Map(),
 ): Promise<Uint8Array> {
   const sessionXy = await exportXy(session.publicKey);
   return signStatement(
     session,
     sessionXy.slice(0, 32),
-    new Map<number, unknown>([
-      [COSE_LABEL_SESSION_KEY_ENDORSEMENT, endorsement],
-      ...(extraUnprotected ?? []),
-    ]),
+    unprotected,
+    new Map([[COSE_LABEL_KCWT, kcwtValue(endorsement)]]),
   );
 }

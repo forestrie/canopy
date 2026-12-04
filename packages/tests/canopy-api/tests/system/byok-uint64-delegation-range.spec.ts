@@ -40,7 +40,6 @@ import {
   postSigningRouteWithSession,
   WALLET_CHALLENGE_ES256_SCOPES,
 } from "@e2e-utils/wallet-challenge-session-e2e";
-import { entryIdHexToIdtimestampBe8 } from "@e2e-utils/entry-id-e2e";
 import { normalizeForestrieHexId32 } from "@e2e-utils/forestrie-hex-id";
 import {
   extractDelegationCertFromReceipt,
@@ -278,14 +277,13 @@ test.describe("BYOK uint64 delegation range", () => {
 
     // Full offline verify (layers A–C) with the runner-held root as the
     // known log-owner key; the delegated sealer key chains from label 1000.
-    const { grant: grantForVerify } = decodeForestrieGrantCose(
+    const { grant: grantForVerify } = await decodeForestrieGrantCose(
       base64ToBytes(grantBase64),
     );
     const grantOffline = await verifyGrantReceiptOfflineWithKeys({
       trustKeys: [rootKeyPair.publicKey],
       receiptCbor: grantComplete.receiptRes.body,
       grant: grantForVerify,
-      idtimestampBe8: entryIdHexToIdtimestampBe8(grantComplete.entryIdHex),
     });
     expect(
       grantOffline.ok,
@@ -294,8 +292,7 @@ test.describe("BYOK uint64 delegation range", () => {
     const entryOffline = await verifyReceiptOfflineWithKeys({
       trustKeys: [rootKeyPair.publicKey],
       receiptCbor: entryComplete.receiptRes.body,
-      payload: statementSign1,
-      idtimestampBe8: entryIdHexToIdtimestampBe8(entryComplete.entryIdHex),
+      statement: statementSign1,
     });
     expect(
       entryOffline.ok,

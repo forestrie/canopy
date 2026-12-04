@@ -16,8 +16,8 @@
  * ({@link refuseUnlessAnchored}: 409 while pending, 409 when conflicted), then resolves and
  * authorizes the grant via receipt inclusion
  * ({@link grantAuthorize}), checks that it **allows statement registration** on **`T`**, resolves
- * the **signer source** (ADR-0065 §4: `grantData`, or — when the statement carries a `-65801`
- * session-key endorsement — the session key that endorsement binds, verified under the
+ * the **signer source** (ADR-0071 §4: `grantData`, or — when the statement carries a session-key
+ * endorsement at protected `kcwt` — the session key that endorsement binds, verified under the
  * `grantData` root; see {@link resolveEndorsedStatementSigner}), checks **`kid`** against that
  * binding, verifies the **statement** COSE Sign1 (ES256 for **64-byte x‖y** `grantData` or the
  * endorsed session key, KS256 for **20-byte address** `grantData`), enqueues on **`T`**'s shard,
@@ -232,8 +232,8 @@ export async function registerSignedStatement(
       );
     }
 
-    // --- Signer source (ADR-0065 §4): exactly one of grantData / endorsed session key ---
-    // A -65801 session-key endorsement on the statement moves BOTH the kid
+    // --- Signer source (ADR-0071 §4): exactly one of grantData / endorsed session key ---
+    // A session-key endorsement at protected kcwt moves BOTH the kid
     // binding and the verify key to the endorsed session key, after the
     // endorsement verifies under the grantData root (UV per the grant flag,
     // window vs canopy's clock). Present-but-invalid is a 403 here; nothing

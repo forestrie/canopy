@@ -23,10 +23,7 @@ import {
   postSigningRouteWithSession,
   WALLET_CHALLENGE_ES256_SCOPES,
 } from "@e2e-utils/wallet-challenge-session-e2e";
-import {
-  decodeEntryIdHex,
-  entryIdHexToIdtimestampBe8,
-} from "@e2e-utils/entry-id-e2e";
+import { decodeEntryIdHex } from "@e2e-utils/entry-id-e2e";
 import {
   decodeForestrieGrantCose,
   verifyGrantReceiptOfflineWithKeys,
@@ -171,14 +168,13 @@ test.describe("BYOK checkpoint seal e2e", () => {
     // forest genesis in scope; the delegation cert is issued by the runner-held
     // root, so trust that as the known log-owner key (FOR-297 WithKeys entry).
     // The delegated sealer key is chained from the label-1000 cert internally.
-    const { grant: grantForVerify } = decodeForestrieGrantCose(
+    const { grant: grantForVerify } = await decodeForestrieGrantCose(
       forestrieGrantBase64ToBytes(mintGrantB64),
     );
     const grantOffline = await verifyGrantReceiptOfflineWithKeys({
       trustKeys: [rootKeyPair.publicKey],
       receiptCbor: grantComplete.receiptRes.body,
       grant: grantForVerify,
-      idtimestampBe8: entryIdHexToIdtimestampBe8(grantComplete.entryIdHex),
     });
     expect(
       grantOffline.ok,
@@ -238,13 +234,13 @@ test.describe("BYOK checkpoint seal e2e", () => {
     ).toBe(true);
 
     // FOR-299: full offline verify of the sealed statement (entry) receipt. The
-    // leaf commits SHA-256(statementSign1); verify against the same known
-    // log-owner key, chaining the delegated sealer key from the cert.
+    // leaf commits the statement's entry-digest (ADR-0072 D2); verify against
+    // the same known log-owner key, chaining the delegated sealer key from the
+    // cert.
     const entryOffline = await verifyReceiptOfflineWithKeys({
       trustKeys: [rootKeyPair.publicKey],
       receiptCbor: entryComplete.receiptRes.body,
-      payload: statementSign1,
-      idtimestampBe8: entryIdHexToIdtimestampBe8(entryComplete.entryIdHex),
+      statement: statementSign1,
     });
     expect(
       entryOffline.ok,

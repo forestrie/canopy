@@ -54,7 +54,6 @@ import {
 } from "@e2e-utils/register-grant-with-payment";
 import {
   decodeForestrieGrantCose,
-  entryIdHexToIdtimestampBe8,
   verifyGrantReceiptOffline,
 } from "@forestrie/receipt-verify";
 
@@ -172,7 +171,7 @@ test.describe("paid register-grant (GF_CHILD_PAYMENT_REQUIRED)", () => {
       200,
     );
     const genesisCbor = new Uint8Array(await genesisRes.body());
-    const { grant: parentGrantObj } = decodeForestrieGrantCose(
+    const { grant: parentGrantObj } = await decodeForestrieGrantCose(
       forestrieGrantBase64ToBytes(completedAuthB64),
     );
     expect(
@@ -183,7 +182,6 @@ test.describe("paid register-grant (GF_CHILD_PAYMENT_REQUIRED)", () => {
       genesisCbor,
       receiptCbor: authRegComplete.receiptRes.body,
       grant: parentGrantObj,
-      idtimestampBe8: entryIdHexToIdtimestampBe8(authRegComplete.entryIdHex),
     });
     expect(
       offlineVerify.ok,

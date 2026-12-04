@@ -88,9 +88,9 @@ export function signerMatchesStatementRegistrationGrant(
   }
 }
 
-/** Problem detail body for grant auth failures (Concise Problem Details, CBOR). */
+/** Problem detail body for admission failures (Concise Problem Details, CBOR). */
 function grantAuthProblem(
-  status: 401 | 402 | 403,
+  status: 400 | 401 | 402 | 403,
   title: string,
   detail: string,
   reason?: string,
@@ -117,15 +117,23 @@ export const GrantAuthErrors = {
       "signer_mismatch",
     ),
   /**
-   * ADR-0065 §4 endorsement rejections — distinct reasons, and admission
-   * never falls back to the grantData binding when one of these fires.
+   * A statement the strict envelope refuses, or whose own alg is -65800
+   * (protocol ADR-0072 D2, D4): checked before the signer source, under
+   * the envelope's stable reason.
+   */
+  statementRefused: (reason: string, detail: string) =>
+    grantAuthProblem(400, "Invalid Statement", detail, reason),
+  /**
+   * Endorsement rejections (ADR-0065 §4 as protocol ADR-0071 §4 amends
+   * it) — distinct reasons, and admission never falls back to the
+   * grantData binding when one of these fires.
    */
   endorsementInvalid: (detail?: string) =>
     grantAuthProblem(
       403,
       "Forbidden",
       detail ??
-        "Session-key endorsement (-65801) is malformed, wrong alg, wrong content type (v1), or its signature is invalid.",
+        "Session-key endorsement is malformed, misplaced (anywhere but protected kcwt), of the wrong algorithm, or not a version 3 token.",
       "endorsement_invalid",
     ),
   endorsementRootMismatch: (detail?: string) =>

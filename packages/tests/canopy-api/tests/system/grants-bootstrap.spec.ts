@@ -13,10 +13,7 @@ import {
   completeBootstrapGrantWithReceipt,
   mintBootstrapGrant,
 } from "@e2e-utils/bootstrap-grant-flow";
-import {
-  decodeEntryIdHex,
-  entryIdHexToIdtimestampBe8,
-} from "@e2e-utils/entry-id-e2e";
+import { decodeEntryIdHex } from "@e2e-utils/entry-id-e2e";
 import {
   decodeForestrieGrantCose,
   verifyGrantReceiptOffline,
@@ -205,14 +202,13 @@ describeForEachBootstrapPool(
       );
       expect(genesisRes.status(), "GET genesis for offline verify").toBe(200);
       const genesisCbor = new Uint8Array(await genesisRes.body());
-      const { grant: decodedGrant } = decodeForestrieGrantCose(
+      const { grant: decodedGrant } = await decodeForestrieGrantCose(
         forestrieGrantBase64ToBytes(grantBase64),
       );
       const offlineVerify = await verifyGrantReceiptOffline({
         genesisCbor,
         receiptCbor: receiptBytes,
         grant: decodedGrant,
-        idtimestampBe8: entryIdHexToIdtimestampBe8(entryIdHex),
       });
       // Both bootstrap algs verify from the genesis alone: KS256 trust roots
       // joined genesis-derived offline verify in canopy#270 (FOR-609).

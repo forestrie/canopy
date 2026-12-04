@@ -63,8 +63,8 @@ export type {
 } from "@forestrie/scrapi-client";
 
 /** bootstrap suite + lane-suite genesis slice (0.2.0) */
-/** Receipt create/attach — re-exported from @forestrie/receipt-verify (FOR-353). */
-export { attachReceiptAndIdtimestampToTransparentStatement } from "@forestrie/receipt-verify";
+/** Receipts at 394 (ADR-0072 D5) — re-exported from @forestrie/receipt-verify (FOR-353). */
+export { attachReceiptsToTransparentStatement } from "@forestrie/receipt-verify";
 export { genesisBodyEs256 } from "./genesis-body-es256.js";
 export * from "./univocity-genesis-e2e.js";
 export * from "./univocity-contract-pool.js";
@@ -162,7 +162,7 @@ export {
 /** Offline receipt verify slice (0.4.0) — re-exported from @forestrie/receipt-verify (plan-0030, FOR-286) */
 export {
   verifyGrantReceiptOffline,
-  parseReceipt,
+  decodeInclusionReceipt,
   decodeTrustRootFromGenesis,
   type VerifyGrantReceiptOfflineInput,
   type ReceiptVerifyResult,

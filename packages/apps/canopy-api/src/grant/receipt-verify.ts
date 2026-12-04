@@ -1,11 +1,11 @@
 /**
  * Grant receipt verification: parse COSE receipt, verify MMR inclusion, optionally verify signature.
- * Parse and offline verify live in @forestrie/receipt-verify; this module keeps Workers
- * runtime paths (trust-root resolver, delegation verify keys).
+ * This module keeps Workers runtime paths (trust-root resolver, delegation verify keys) and the
+ * draft -00 receipt reader (./parse-receipt.ts) canopy-api's grant path still runs.
  */
 
 import { verifyCoseSign1WithParsedKey } from "@forestrie/encoding";
-import { parseReceipt } from "@forestrie/receipt-verify";
+import { parseReceipt } from "./parse-receipt.js";
 import type { RootVerifyKey } from "../env/trust-root-client.js";
 import { es256ReceiptVerifyKeys } from "../env/decode-trust-root-cbor.js";
 import {
@@ -18,7 +18,7 @@ import type { Grant } from "./grant.js";
 import { grantCommitmentHashFromGrant } from "./grant-commitment.js";
 import { univocityLeafHash } from "./leaf-commitment.js";
 
-export { parseReceipt } from "@forestrie/receipt-verify";
+export { parseReceipt } from "./parse-receipt.js";
 
 /**
  * Hasher for Workers: uses crypto.subtle.digest (no sync crypto in Workers).

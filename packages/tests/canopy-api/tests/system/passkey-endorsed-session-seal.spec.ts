@@ -1,7 +1,7 @@
 /**
  * E2e (plan-2608-14 4.1, devdocs ADR-0065): a PASSKEY-rooted data log whose
- * per-turn leaves are signed by an endorsed SESSION key carrying the v2
- * endorsement at unprotected label -65801.
+ * per-turn leaves are signed by an endorsed SESSION key carrying the v3
+ * endorsement token at protected kcwt (13).
  *
  *   R (bootstrap root) → A (auth log, custody key) → U (data log,
  *   grantData = passkey x‖y, GF_REQUIRES_USER_VERIFICATION)
@@ -66,10 +66,7 @@ import type {
   E2eBootstrapVariant,
   E2eBootstrapVariantPool,
 } from "@e2e-utils/e2e-bootstrap-variant";
-import {
-  decodeEntryIdHex,
-  entryIdHexToIdtimestampBe8,
-} from "@e2e-utils/entry-id-e2e";
+import { decodeEntryIdHex } from "@e2e-utils/entry-id-e2e";
 import { normalizeForestrieHexId32 } from "@e2e-utils/forestrie-hex-id";
 import {
   assert303ContentHashLocation,
@@ -335,7 +332,7 @@ describeForEachBootstrapPool(
         "no-UV endorsement",
       );
 
-      // The endorsed leaf: session-signed, -65801 carried → admitted.
+      // The endorsed leaf: session-signed, kcwt carried → admitted.
       const leaf = await signEndorsedSessionStatement({
         custody,
         payload: e2eTurnPayload(shared.userLogId, 1),
@@ -403,15 +400,15 @@ describeForEachBootstrapPool(
         }),
       ).toBe(false);
 
-      // ADR-0065 §5: the single offline rung, from public artifacts only —
-      // root x‖y (== logRootKey), the EXACT leaf bytes, the receipt and its
-      // idtimestamp. The endorsement is read from inside the leaf.
+      // ADR-0071 §4: the single offline rung, from public artifacts only —
+      // root x‖y (== logRootKey), the leaf bytes and the receipt, whose
+      // ts-leaf-data carries the idtimestamp. The endorsement is read from
+      // the leaf's protected kcwt.
       const verdict = await verifyEndorsedLeaf(
         {
           rootPublicKeyXY: custody.rootPublicKeyXY,
           statementCbor: leaf,
           receiptCbor: sealed.receiptRes.body,
-          idtimestampBe8: entryIdHexToIdtimestampBe8(sealed.entryIdHex),
         },
         { requireUserVerification: true },
       );
@@ -426,10 +423,10 @@ describeForEachBootstrapPool(
           Array.from(custody.sessionPublicKeyXY),
         );
         expect(verdict.leafIdtimestampMs).toBeGreaterThanOrEqual(
-          custody.window.notBefore,
+          custody.window.nbf * 1000,
         );
-        expect(verdict.leafIdtimestampMs).toBeLessThanOrEqual(
-          custody.window.notAfter,
+        expect(verdict.leafIdtimestampMs).toBeLessThan(
+          custody.window.exp * 1000,
         );
       }
       // Sanity: the logIdHex the sealer/publisher key on.
