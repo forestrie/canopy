@@ -139,7 +139,7 @@ export class CheckpointSignedSizeMismatchError extends Error {
  * before any WebCrypto verify is attempted, so a rejected signature never
  * reaches {@link verifyCheckpointChain}'s `verifySignature` callback. Scoped
  * to the checkpoint receipt path only — this module never touches the WebAuthn
- * (-65800) or session-key-endorsement (-65801) signature paths, which stay
+ * (-65800) or session-key-endorsement (kcwt) signature paths, which stay
  * governed by their own canonical-form rules.
  */
 export class CheckpointHighSSignatureError extends Error {

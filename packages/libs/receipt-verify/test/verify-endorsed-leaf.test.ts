@@ -1,11 +1,12 @@
 /**
  * verifyEndorsedLeaf — the single offline rung for a passkey-rooted log
- * (ADR-0065 §5, plan-2608-14 1.2): from public artifacts only,
+ * (ADR-0065 §5 as protocol ADR-0071 §4 amends it): from public artifacts
+ * only,
  *
- *   root (grantData) → endorsement (-65801 inside the leaf) → session key
- *     → leaf (kid = session x, ES256 under the session key)
- *       → receipt (inclusion of the exact leaf bytes; receipted idtimestamp
- *         inside the endorsement window).
+ *   root (grantData) → endorsement (protected kcwt of the leaf) → session
+ *     key → leaf (kid = cnf x, ES256 under the cnf key)
+ *       → window (the receipt's idtimestamp in [nbf, exp))
+ *         → receipt (inclusion of the leaf's entry-digest).
  *
  * Every rejection is a distinct stage/reason so a verifier can say WHICH
  * link broke, and no path verifies the leaf under the root.
@@ -13,15 +14,15 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  COSE_LABEL_KCWT,
   COSE_LABEL_SESSION_KEY_ENDORSEMENT,
   WEBAUTHN_ENVELOPE_LABEL,
   encodeCborDeterministic,
 } from "@forestrie/encoding";
 import {
-  buildSessionKeyEndorsementTbs,
-  SESSION_KEY_ENDORSEMENT_V1_CONTENT_TYPE,
-} from "../src/session-key-endorsement.js";
-import { verifyEndorsedLeaf } from "../src/verify-endorsed-leaf.js";
+  extractLeafEndorsement,
+  verifyEndorsedLeaf,
+} from "../src/verify-endorsed-leaf.js";
 import { generateP256KeyPair } from "./helpers/grant-receipt-fixture.js";
 import {
   assembleSessionKeyEndorsementForTest,
@@ -33,25 +34,28 @@ import {
   exportXy,
   FLAG_UP,
   FLAG_UV,
-  idtimestampBe8ForUnixMs,
+  idtimestampForUnixMs,
+  kcwtValue,
   LEAF_MS,
   WINDOW,
 } from "./helpers/endorsed-leaf-fixture.js";
 
-describe("verifyEndorsedLeaf (ADR-0065 §5)", () => {
+const V2_CONTENT_TYPE =
+  "application/vnd.forestrie.session-key-endorsement.v2+cbor";
+
+describe("verifyEndorsedLeaf (ADR-0071 §4)", () => {
   it("happy path: root → endorsement → session leaf → receipt, window from the receipted idtimestamp", async () => {
     const f = await buildEndorsedLeafFixture();
     const result = await verifyEndorsedLeaf({
       rootPublicKeyXY: f.rootXy,
       statementCbor: f.statement,
       receiptCbor: f.receipt,
-      idtimestampBe8: f.idtimestampBe8,
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.sessionPublicKeyXY).toEqual(f.sessionXy);
-    expect(result.notBefore).toBe(WINDOW.notBefore);
-    expect(result.notAfter).toBe(WINDOW.notAfter);
+    expect(result.nbf).toBe(WINDOW.nbf);
+    expect(result.exp).toBe(WINDOW.exp);
     expect(result.leafIdtimestampMs).toBe(LEAF_MS);
   });
 
@@ -62,7 +66,6 @@ describe("verifyEndorsedLeaf (ADR-0065 §5)", () => {
       rootPublicKeyXY: await exportXy(other.publicKey),
       statementCbor: f.statement,
       receiptCbor: f.receipt,
-      idtimestampBe8: f.idtimestampBe8,
       // Receipt trust is a separate rung; keep it satisfiable so the failure
       // is unambiguously the endorsement's.
       trustKeys: [f.root.publicKey],
@@ -76,21 +79,19 @@ describe("verifyEndorsedLeaf (ADR-0065 §5)", () => {
 
   it("rejects a leaf without an endorsement — never verifies a leaf under the root", async () => {
     // A 4a-shaped leaf (kid = root x, signed by the root) presented to the
-    // endorsed rung: this rung has exactly one route and it starts at -65801.
+    // endorsed rung: this rung has exactly one route and it starts at kcwt.
     const root = await generateP256KeyPair();
     const rootXy = await exportXy(root.publicKey);
     const statement = await buildLeaf(root, rootXy.slice(0, 32), new Map());
-    const idtimestampBe8 = idtimestampBe8ForUnixMs(LEAF_MS);
     const receipt = await buildReceiptOverStatement({
       sealer: root,
       statement,
-      idtimestampBe8,
+      idtimestamp: idtimestampForUnixMs(LEAF_MS),
     });
     const result = await verifyEndorsedLeaf({
       rootPublicKeyXY: rootXy,
       statementCbor: statement,
       receiptCbor: receipt,
-      idtimestampBe8,
     });
     expect(result).toEqual({
       ok: false,
@@ -99,68 +100,127 @@ describe("verifyEndorsedLeaf (ADR-0065 §5)", () => {
     });
   });
 
-  it("rejects when the receipted idtimestamp is outside the window, both directions", async () => {
-    for (const [leafMs, reason] of [
-      [WINDOW.notAfter + 1, "endorsement_expired"],
-      [WINDOW.notBefore - 1, "endorsement_not_yet_valid"],
+  it("checks the receipted idtimestamp against [nbf, exp) at its edges", async () => {
+    const nbfMs = WINDOW.nbf * 1000;
+    const expMs = WINDOW.exp * 1000;
+    for (const [leafMs, want] of [
+      [nbfMs, null],
+      [expMs - 1, null],
+      [nbfMs - 1, "endorsement_not_yet_valid"],
+      [expMs, "endorsement_expired"],
     ] as const) {
       const f = await buildEndorsedLeafFixture({ leafMs });
       const result = await verifyEndorsedLeaf({
         rootPublicKeyXY: f.rootXy,
         statementCbor: f.statement,
         receiptCbor: f.receipt,
-        idtimestampBe8: f.idtimestampBe8,
       });
-      expect(result).toEqual({ ok: false, stage: "window", reason });
-    }
-    // Both ends inclusive.
-    for (const leafMs of [WINDOW.notBefore, WINDOW.notAfter]) {
-      const f = await buildEndorsedLeafFixture({ leafMs });
-      expect(
-        (
-          await verifyEndorsedLeaf({
-            rootPublicKeyXY: f.rootXy,
-            statementCbor: f.statement,
-            receiptCbor: f.receipt,
-            idtimestampBe8: f.idtimestampBe8,
-          })
-        ).ok,
-      ).toBe(true);
+      if (want === null) {
+        expect(result).toMatchObject({ ok: true, leafIdtimestampMs: leafMs });
+      } else {
+        expect(result).toEqual({ ok: false, stage: "window", reason: want });
+      }
     }
   });
 
-  it("rejects a v1 (window-less) endorsement — not grandfathered", async () => {
+  it("rejects a v2 endorsement at kcwt — not grandfathered", async () => {
     const root = await generateP256KeyPair();
     const session = await generateP256KeyPair();
     const rootXy = await exportXy(root.publicKey);
     const sessionXy = await exportXy(session.publicKey);
-    const v1 = await assembleSessionKeyEndorsementForTest(root, {
+    const v2 = await assembleSessionKeyEndorsementForTest(root, {
       protectedMap: new Map<number, unknown>([
         [1, -65800],
-        [3, SESSION_KEY_ENDORSEMENT_V1_CONTENT_TYPE],
+        [3, V2_CONTENT_TYPE],
         [4, rootXy.slice(0, 32)],
       ]),
       payloadBstr: encodeCborDeterministic(
-        new Map<string, unknown>([["sessionKey", sessionXy]]),
+        new Map<string, unknown>([
+          ["sessionKey", sessionXy],
+          ["notBefore", WINDOW.nbf * 1000],
+          ["notAfter", WINDOW.exp * 1000],
+        ]),
       ),
     });
-    const statement = await buildEndorsedLeaf(session, v1);
-    const idtimestampBe8 = idtimestampBe8ForUnixMs(LEAF_MS);
+    const statement = await buildEndorsedLeaf(session, v2);
     const receipt = await buildReceiptOverStatement({
       sealer: root,
       statement,
-      idtimestampBe8,
+      idtimestamp: idtimestampForUnixMs(LEAF_MS),
     });
     const result = await verifyEndorsedLeaf({
       rootPublicKeyXY: rootXy,
       statementCbor: statement,
       receiptCbor: receipt,
-      idtimestampBe8,
     });
     expect(result).toEqual({
       ok: false,
       stage: "endorsement",
       reason: "endorsement_invalid",
+    });
+  });
+
+  it("rejects an endorsement anywhere but protected kcwt (§4)", async () => {
+    const f = await buildEndorsedLeafFixture();
+    const sessionX = f.sessionXy.slice(0, 32);
+    const token = kcwtValue(f.endorsement);
+    const misplaced = [
+      // kcwt in the unprotected header
+      await buildLeaf(f.session, sessionX, new Map([[COSE_LABEL_KCWT, token]])),
+      // -65801 unprotected, the v2 placement, with the token as bytes
+      await buildLeaf(
+        f.session,
+        sessionX,
+        new Map([[COSE_LABEL_SESSION_KEY_ENDORSEMENT, f.endorsement]]),
+      ),
+      // -65801 protected
+      await buildLeaf(
+        f.session,
+        sessionX,
+        new Map(),
+        new Map([[COSE_LABEL_SESSION_KEY_ENDORSEMENT, f.endorsement]]),
+      ),
+      // a valid kcwt, and a stray copy unprotected
+      await buildEndorsedLeaf(
+        f.session,
+        f.endorsement,
+        new Map([[COSE_LABEL_KCWT, token]]),
+      ),
+      // the token at kcwt as a byte string, not a COSE message
+      await buildLeaf(
+        f.session,
+        sessionX,
+        new Map(),
+        new Map([[COSE_LABEL_KCWT, f.endorsement]]),
+      ),
+    ];
+    for (const statement of misplaced) {
+      const receipt = await buildReceiptOverStatement({
+        sealer: f.root,
+        statement,
+        idtimestamp: f.idtimestamp,
+      });
+      expect(
+        await verifyEndorsedLeaf({
+          rootPublicKeyXY: f.rootXy,
+          statementCbor: statement,
+          receiptCbor: receipt,
+        }),
+      ).toEqual({
+        ok: false,
+        stage: "endorsement",
+        reason: "endorsement_invalid",
+      });
+    }
+  });
+
+  it("extracts the token from protected kcwt as its own encoded item", async () => {
+    const f = await buildEndorsedLeafFixture();
+    const extracted = extractLeafEndorsement(f.statement);
+    expect(extracted).toEqual({
+      kind: "ok",
+      endorsement: f.endorsement,
+      kid: f.sessionXy.slice(0, 32),
     });
   });
 
@@ -173,17 +233,15 @@ describe("verifyEndorsedLeaf (ADR-0065 §5)", () => {
         [WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), new Uint8Array(2)]],
       ]),
     );
-    const idtimestampBe8 = idtimestampBe8ForUnixMs(LEAF_MS);
     const receipt = await buildReceiptOverStatement({
       sealer: f.root,
       statement: smuggled,
-      idtimestampBe8,
+      idtimestamp: f.idtimestamp,
     });
     const result = await verifyEndorsedLeaf({
       rootPublicKeyXY: f.rootXy,
       statementCbor: smuggled,
       receiptCbor: receipt,
-      idtimestampBe8,
     });
     expect(result).toEqual({
       ok: false,
@@ -198,13 +256,13 @@ describe("verifyEndorsedLeaf (ADR-0065 §5)", () => {
     const statement = await buildLeaf(
       f.session,
       f.rootXy.slice(0, 32),
-      new Map([[COSE_LABEL_SESSION_KEY_ENDORSEMENT, f.endorsement]]),
+      new Map(),
+      new Map([[COSE_LABEL_KCWT, kcwtValue(f.endorsement)]]),
     );
     const result = await verifyEndorsedLeaf({
       rootPublicKeyXY: f.rootXy,
       statementCbor: statement,
       receiptCbor: f.receipt,
-      idtimestampBe8: f.idtimestampBe8,
     });
     expect(result).toEqual({
       ok: false,
@@ -213,30 +271,28 @@ describe("verifyEndorsedLeaf (ADR-0065 §5)", () => {
     });
   });
 
-  it("tampered endorsement bytes: inclusion fails (contentHash covers the whole Sign1)", async () => {
+  it("tampered endorsement bytes: inclusion fails (the entry-digest covers the protected header)", async () => {
     const f = await buildEndorsedLeafFixture();
     // Re-endorse the same session key under the same root with a wider
     // window: a VALID endorsement, but not the bytes that were committed.
     const reissued = await buildEndorsement(f.root, f.sessionXy, {
-      notBefore: WINDOW.notBefore - 1000,
-      notAfter: WINDOW.notAfter + 1000,
+      nbf: WINDOW.nbf - 1,
+      exp: WINDOW.exp + 1,
     });
     const swapped = await buildEndorsedLeaf(f.session, reissued);
     const result = await verifyEndorsedLeaf({
       rootPublicKeyXY: f.rootXy,
       statementCbor: swapped,
       receiptCbor: f.receipt, // receipt over the ORIGINAL leaf bytes
-      idtimestampBe8: f.idtimestampBe8,
     });
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.stage).toBe("receipt");
-    // canopy emits DETACHED-peak receipts: the peak is recomputed from the
-    // (now different) leaf hash and the seal signature no longer matches it,
-    // so the receipt rung reports `signature_invalid`; an explicit-peak
-    // receipt would report `inclusion_failed`. Either way the rung is the
-    // receipt and the leaf bytes are not the committed ones.
-    expect(["inclusion_failed", "signature_invalid"]).toContain(result.reason);
+    // The peak is recomputed from the (now different) leaf and the seal
+    // signature no longer matches it.
+    expect(result).toMatchObject({
+      stage: "receipt",
+      reason: "signature_invalid",
+    });
   });
 
   it("substituted endorsement (another session key under the same root): the leaf signature fails", async () => {
@@ -252,13 +308,13 @@ describe("verifyEndorsedLeaf (ADR-0065 §5)", () => {
     const spliced = await buildLeaf(
       f.session,
       (await exportXy(attacker.publicKey)).slice(0, 32),
-      new Map([[COSE_LABEL_SESSION_KEY_ENDORSEMENT, attackerEndorsement]]),
+      new Map(),
+      new Map([[COSE_LABEL_KCWT, kcwtValue(attackerEndorsement)]]),
     );
     const result = await verifyEndorsedLeaf({
       rootPublicKeyXY: f.rootXy,
       statementCbor: spliced,
       receiptCbor: f.receipt,
-      idtimestampBe8: f.idtimestampBe8,
     });
     expect(result).toEqual({
       ok: false,
@@ -275,7 +331,6 @@ describe("verifyEndorsedLeaf (ADR-0065 §5)", () => {
           rootPublicKeyXY: upOnly.rootXy,
           statementCbor: upOnly.statement,
           receiptCbor: upOnly.receipt,
-          idtimestampBe8: upOnly.idtimestampBe8,
         },
         { requireUserVerification: true },
       ),
@@ -292,7 +347,6 @@ describe("verifyEndorsedLeaf (ADR-0065 §5)", () => {
             rootPublicKeyXY: upUv.rootXy,
             statementCbor: upUv.statement,
             receiptCbor: upUv.receipt,
-            idtimestampBe8: upUv.idtimestampBe8,
           },
           { requireUserVerification: true },
         )
@@ -300,14 +354,14 @@ describe("verifyEndorsedLeaf (ADR-0065 §5)", () => {
     ).toBe(true);
   });
 
-  it("builder TBS with a malformed window cannot even be constructed", () => {
-    expect(() =>
-      buildSessionKeyEndorsementTbs({
-        rootPublicKeyX: new Uint8Array(32),
-        sessionPublicKeyXY: new Uint8Array(64),
-        notBefore: 10,
-        notAfter: 10,
+  it("reads the window's idtimestamp from the receipt, refusing one it cannot read", async () => {
+    const f = await buildEndorsedLeafFixture();
+    expect(
+      await verifyEndorsedLeaf({
+        rootPublicKeyXY: f.rootXy,
+        statementCbor: f.statement,
+        receiptCbor: new Uint8Array([0xa0]),
       }),
-    ).toThrow();
+    ).toEqual({ ok: false, stage: "receipt", reason: "receipt_malformed" });
   });
 });

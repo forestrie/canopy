@@ -804,7 +804,7 @@ describe("high-s ES256 checkpoint signatures are rejected (FOR-568 rollout item 
   // the univocity contract's P-256 verifier rejects them; a canopy verifier
   // that accepted the high-s twin could pass a receipt the chain refuses.
   // Scoped to the checkpoint receipt path only (checkpointConsistencyProof):
-  // the WebAuthn (-65800) and session-key-endorsement (-65801) paths are
+  // the WebAuthn (-65800) and session-key-endorsement (kcwt) paths are
   // untouched by this change.
 
   it("checkpointConsistencyProof throws CheckpointHighSSignatureError", async () => {

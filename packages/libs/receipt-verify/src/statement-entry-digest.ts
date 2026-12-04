@@ -280,18 +280,43 @@ function envelopeMalformed(detail: string): never {
 }
 
 /**
- * Walk the protected header as submitted (V33) and return its alg when that
- * is an untagged integer, else `null`.
+ * The value at integer `label` of an admitted envelope's protected header,
+ * as its own encoded item with its head as submitted, or `null` when the
+ * label is absent.
+ */
+export function protectedHeaderItem(
+  envelope: StatementEnvelope,
+  label: number,
+): Uint8Array | null {
+  return walkProtectedHeader(envelope.protectedHeader).get(`i${label}`) ?? null;
+}
+
+/**
+ * The protected header's alg when that is an untagged integer, else `null`
+ * (D4: a tagged alg is left out).
  */
 function submittedProtectedAlg(content: Uint8Array): bigint | null {
+  const item = walkProtectedHeader(content).get(`i${COSE_LABEL_ALG}`);
+  if (item === undefined || item[0]! >> 5 === 6) return null;
+  const value = new LenientReader(item).validItem(0);
+  return typeof value === "bigint" ? value : null;
+}
+
+/**
+ * Walk the protected header as submitted (V33) and return each label's
+ * value as its own encoded item, keyed `i<n>` for an integer label and
+ * `t<s>` for a text one.
+ *
+ * @throws {ReceiptRefusal} `protected_header_invalid`
+ */
+function walkProtectedHeader(content: Uint8Array): Map<string, Uint8Array> {
   try {
     const r = new LenientReader(content);
     const h = r.head();
     if (h.major !== 5) {
       throw new ReceiptRefusal("protected_header_invalid", "not a map");
     }
-    const seen = new Set<string>();
-    let alg: bigint | null = null;
+    const values = new Map<string, Uint8Array>();
     for (let i = 0n; h.arg === null || i < h.arg; i++) {
       if (h.arg === null && r.peekBreak()) {
         r.pos += 1;
@@ -305,20 +330,12 @@ function submittedProtectedAlg(content: Uint8Array): bigint | null {
         );
       }
       const key = typeof label === "bigint" ? `i${label}` : `t${label}`;
-      if (seen.has(key)) {
+      if (values.has(key)) {
         throw new ReceiptRefusal("protected_header_invalid", "a label twice");
       }
-      seen.add(key);
       const valueAt = r.pos;
-      const value = r.validItem(0);
-      // D4: a tagged alg is left out; an alg is an integer.
-      if (
-        label === BigInt(COSE_LABEL_ALG) &&
-        content[valueAt]! >> 5 !== 6 &&
-        typeof value === "bigint"
-      ) {
-        alg = value;
-      }
+      r.validItem(0);
+      values.set(key, content.subarray(valueAt, r.pos));
     }
     if (r.pos !== content.length) {
       throw new ReceiptRefusal(
@@ -326,7 +343,7 @@ function submittedProtectedAlg(content: Uint8Array): bigint | null {
         "bytes after the map",
       );
     }
-    return alg;
+    return values;
   } catch (err) {
     if (err instanceof ReceiptRefusal) throw err;
     throw new ReceiptRefusal(

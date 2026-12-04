@@ -24,11 +24,16 @@ the wall clock.
 
 ## Consumers
 
+Version 3 (protocol ADR-0071) refuses this v2 token and the leaf's -65801
+placement. The fixture stays as the cutover's evidence, and because the
+WebAuthn envelope it pins is unchanged in v3.
+
 - `test/session-key-endorsement-real-authenticator-golden.test.ts`
-  (`verifySessionKeyEndorsement`, challenge binding, window, leaf extraction
-  and signature).
+  (challenge binding, the envelope under the shared -65800 branch, and the
+  v2 refusals).
 - `packages/apps/canopy-api/test/endorsed-signer-real-authenticator-golden.test.ts`
-  (`resolveEndorsedStatementSigner`, canopy's admission resolver).
+  (`resolveEndorsedStatementSigner`, canopy's admission resolver, refusing
+  the leaf).
 
 ## Regeneration is an owner ceremony, and is never byte-identical
 

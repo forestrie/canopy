@@ -157,22 +157,18 @@ export {
 export type { Ks256DelegationEvidence } from "./verify-ks256-delegation.js";
 export type { Ks256CertificateDigest } from "@forestrie/delegation-cose";
 /**
- * Passkey session-key endorsement v2 (ADR-0064 as amended by ADR-0065):
- * build, assemble, and verify the artifact chaining a passkey log root to the
- * plain-ES256 per-turn session key for a validity window. The endorsement
- * rides inside every endorsed leaf at unprotected label -65801
- * (`COSE_LABEL_SESSION_KEY_ENDORSEMENT`, @forestrie/encoding).
+ * Passkey session-key endorsement v3 (protocol ADR-0071): build, assemble,
+ * and verify the CWT chaining a passkey log root to the plain-ES256
+ * per-turn session key for a validity window. The token rides in every
+ * endorsed entry's protected header at `kcwt` (`COSE_LABEL_KCWT`,
+ * @forestrie/encoding).
  */
 export {
   assembleSessionKeyEndorsement,
   buildSessionKeyEndorsementTbs,
   checkEndorsementWindow,
-  DEFAULT_ENDORSEMENT_WINDOW_MS,
-  NOT_AFTER_PAYLOAD_KEY,
-  NOT_BEFORE_PAYLOAD_KEY,
-  SESSION_KEY_ENDORSEMENT_CONTENT_TYPE,
-  SESSION_KEY_ENDORSEMENT_V1_CONTENT_TYPE,
-  SESSION_KEY_PAYLOAD_KEY,
+  DEFAULT_ENDORSEMENT_WINDOW_SECONDS,
+  SESSION_KEY_ENDORSEMENT_TYP,
   verifySessionKeyEndorsement,
 } from "./session-key-endorsement.js";
 export type {
@@ -184,8 +180,8 @@ export type {
   VerifySessionKeyEndorsementOptions,
 } from "./session-key-endorsement.js";
 /**
- * The single offline rung for a passkey-rooted log (ADR-0065 §5): root →
- * endorsement (inside the leaf) → session key → leaf → receipt + window.
+ * The single offline rung for a passkey-rooted log (ADR-0071 §4): root →
+ * endorsement (protected kcwt) → session key → leaf → window → receipt.
  */
 export {
   endorsementAdmissionReason,

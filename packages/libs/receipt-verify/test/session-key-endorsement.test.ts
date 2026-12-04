@@ -1,161 +1,111 @@
 /**
- * Session-key endorsement v2 verify (ADR-0064 as amended by ADR-0065 §3): the
- * passkey root endorses the plain-ES256 session key for a validity window
- * `[notBefore, notAfter]` (unix ms, the idtimestamp time domain). Synthetic
- * assertions mirror the encoding package's ES256_WEBAUTHN envelope tests
- * (same challenge-binding construction).
+ * Session-key endorsement v3 (protocol ADR-0071 §2, §3): the passkey root
+ * endorses the plain-ES256 session key in a CWT whose `cnf` claim holds the
+ * session COSE_Key, for the window `[nbf, exp)` in NumericDate seconds.
+ * Synthetic assertions mirror the encoding package's ES256_WEBAUTHN
+ * envelope tests (same challenge-binding construction).
  */
 
 import { describe, expect, it } from "vitest";
 import {
-  base64UrlEncode,
   COSE_ALG_ES256,
+  CborTag,
+  decodeCborDeterministic,
   encodeCborDeterministic,
   encodeCoseSign1Raw,
   encodeSigStructure,
-  WEBAUTHN_ENVELOPE_LABEL,
 } from "@forestrie/encoding";
 import {
   assembleSessionKeyEndorsement,
   buildSessionKeyEndorsementTbs,
-  SESSION_KEY_ENDORSEMENT_CONTENT_TYPE,
-  SESSION_KEY_ENDORSEMENT_V1_CONTENT_TYPE,
+  checkEndorsementWindow,
+  SESSION_KEY_ENDORSEMENT_TYP,
   verifySessionKeyEndorsement,
-  type SessionKeyEndorsementTbs,
 } from "../src/session-key-endorsement.js";
+import { generateP256KeyPair as generateKeyPair } from "./helpers/grant-receipt-fixture.js";
+import {
+  assembleSessionKeyEndorsementForTest as buildVariantEndorsement,
+  buildEndorsement,
+  exportXy,
+  FLAG_UP,
+  FLAG_UV,
+  synthesizeAssertion,
+  WINDOW,
+} from "./helpers/endorsed-leaf-fixture.js";
 
-/** A fixed, plausible 7-day window (unix ms). */
-const WINDOW = { notBefore: 1_790_000_000_000, notAfter: 1_790_604_800_000 };
+const V2_CONTENT_TYPE =
+  "application/vnd.forestrie.session-key-endorsement.v2+cbor";
+const V1_CONTENT_TYPE =
+  "application/vnd.forestrie.session-key-endorsement+cbor";
 
-/** Deterministic v2 payload bytes for hand-rolled negative shapes. */
-function v2Payload(sessionXy: Uint8Array): Uint8Array {
-  return encodeCborDeterministic(
-    new Map<string, unknown>([
-      ["sessionKey", sessionXy],
-      ["notBefore", WINDOW.notBefore],
-      ["notAfter", WINDOW.notAfter],
-    ]),
-  );
-}
-
-const FLAG_UP = 0x01;
-const FLAG_UV = 0x04;
-
-const P256_N = BigInt(
-  "0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551",
-);
-
-function toLowS(signature: Uint8Array): Uint8Array {
-  let s = 0n;
-  for (let i = 32; i < 64; i++) {
-    s = (s << 8n) | BigInt(signature[i]!);
+/** The session COSE_Key, with `over` replacing or (as undefined) removing labels. */
+function coseKeyOf(
+  sessionXy: Uint8Array,
+  over: Record<number, unknown> = {},
+): Map<number, unknown> {
+  const k = new Map<number, unknown>([
+    [1, 2],
+    [-1, 1],
+    [-2, sessionXy.slice(0, 32)],
+    [-3, sessionXy.slice(32, 64)],
+  ]);
+  for (const [label, v] of Object.entries(over)) {
+    if (v === undefined) k.delete(Number(label));
+    else k.set(Number(label), v);
   }
-  if (s <= P256_N >> 1n) return signature;
-  s = P256_N - s;
-  const out = new Uint8Array(64);
-  out.set(signature.subarray(0, 32), 0);
-  for (let i = 0; i < 32; i++) {
-    out[63 - i] = Number((s >> BigInt(8 * i)) & 0xffn);
-  }
-  return out;
+  return k;
 }
 
-async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
-  return new Uint8Array(
-    await crypto.subtle.digest("SHA-256", new Uint8Array(bytes)),
-  );
+/** The v3 claims, with `over` replacing or (as undefined) removing some. */
+function claims(
+  sessionXy: Uint8Array,
+  over: {
+    exp?: unknown;
+    nbf?: unknown;
+    cnf?: unknown;
+    extra?: [number, unknown];
+  } = {},
+): Uint8Array {
+  const m = new Map<number, unknown>([
+    [4, "exp" in over ? over.exp : WINDOW.exp],
+    [5, "nbf" in over ? over.nbf : WINDOW.nbf],
+    [8, "cnf" in over ? over.cnf : new Map([[1, coseKeyOf(sessionXy)]])],
+  ]);
+  for (const [k, v] of [...m]) if (v === undefined) m.delete(k);
+  if (over.extra) m.set(...over.extra);
+  return encodeCborDeterministic(m);
 }
 
-async function generateKeyPair(): Promise<CryptoKeyPair> {
-  return (await crypto.subtle.generateKey(
-    { name: "ECDSA", namedCurve: "P-256" },
-    true,
-    ["sign", "verify"],
-  )) as CryptoKeyPair;
+/**
+ * The claims with nbf the half-precision float 1.5 (`f9 3e00`): exp's
+ * uint32 head and value take bytes 2 to 6, and nbf's value is byte 8.
+ */
+function floatNbf(sessionXy: Uint8Array): Uint8Array {
+  const c = claims(sessionXy, { nbf: 0 });
+  expect(c[8]).toBe(0x00);
+  return new Uint8Array([
+    ...c.subarray(0, 8),
+    0xf9,
+    0x3e,
+    0x00,
+    ...c.subarray(9),
+  ]);
 }
 
-async function exportXy(publicKey: CryptoKey): Promise<Uint8Array> {
-  const raw = new Uint8Array(await crypto.subtle.exportKey("raw", publicKey));
-  return raw.slice(1, 65);
+function v3Protected(rootX: Uint8Array): Map<number, unknown> {
+  return new Map<number, unknown>([
+    [1, -65800],
+    [4, rootX],
+    [16, SESSION_KEY_ENDORSEMENT_TYP],
+  ]);
 }
 
-/** Synthetic passkey gesture: sign the TBS's challenge-bound assertion. */
-async function synthesizeAssertion(
-  root: CryptoKeyPair,
-  sigStructureBytes: Uint8Array,
-  opts?: { flags?: number },
-): Promise<{
-  authenticatorData: Uint8Array;
-  clientDataJSON: Uint8Array;
-  signature: Uint8Array;
-}> {
-  const challenge = base64UrlEncode(await sha256(sigStructureBytes));
-  const clientDataJSON = new TextEncoder().encode(
-    `{"type":"webauthn.get","challenge":"${challenge}","origin":"https://thinker.example","crossOrigin":false}`,
-  );
-  const authenticatorData = new Uint8Array(37);
-  authenticatorData.fill(0xa1, 0, 32);
-  authenticatorData[32] = opts?.flags ?? FLAG_UP;
-  const cdjHash = await sha256(clientDataJSON);
-  const signedBytes = new Uint8Array(authenticatorData.length + 32);
-  signedBytes.set(authenticatorData, 0);
-  signedBytes.set(cdjHash, authenticatorData.length);
-  const signature = toLowS(
-    new Uint8Array(
-      await crypto.subtle.sign(
-        { name: "ECDSA", hash: "SHA-256" },
-        root.privateKey,
-        new Uint8Array(signedBytes),
-      ),
-    ),
-  );
-  return { authenticatorData, clientDataJSON, signature };
-}
-
-async function buildEndorsement(
-  root: CryptoKeyPair,
-  sessionPublicKeyXY: Uint8Array,
-  opts?: { flags?: number; tbsOverride?: SessionKeyEndorsementTbs },
-): Promise<Uint8Array> {
-  const rootXy = await exportXy(root.publicKey);
-  const tbs =
-    opts?.tbsOverride ??
-    buildSessionKeyEndorsementTbs({
-      rootPublicKeyX: rootXy.slice(0, 32),
-      sessionPublicKeyXY,
-      ...WINDOW,
-    });
-  const assertion = await synthesizeAssertion(root, tbs.sigStructureBytes, {
-    flags: opts?.flags,
-  });
-  return assembleSessionKeyEndorsement({ tbs, ...assertion });
-}
-
-/** Hand-rolled variant builder for negative shapes the strict TBS refuses. */
-async function buildVariantEndorsement(
-  root: CryptoKeyPair,
-  protectedMap: Map<number, unknown>,
-  payloadBstr: Uint8Array,
-): Promise<Uint8Array> {
-  const protectedBstr = encodeCborDeterministic(protectedMap);
-  const sigStructureBytes = encodeSigStructure(
-    protectedBstr,
-    new Uint8Array(0),
-    payloadBstr,
-  );
-  const assertion = await synthesizeAssertion(root, sigStructureBytes);
-  return assembleSessionKeyEndorsement({
-    tbs: { protectedBstr, payloadBstr, sigStructureBytes },
-    ...assertion,
-  });
-}
-
-describe("verifySessionKeyEndorsement v2 (ADR-0064 + ADR-0065 §3)", () => {
+describe("verifySessionKeyEndorsement v3 (ADR-0071 §2)", () => {
   it("round-trips: root endorses session key; returned key verifies a leaf signature", async () => {
     const root = await generateKeyPair();
     const session = await generateKeyPair();
     const sessionXy = await exportXy(session.publicKey);
-    const endorsement = await buildEndorsement(root, sessionXy);
+    const endorsement = await buildEndorsement(root, sessionXy, WINDOW);
 
     const result = await verifySessionKeyEndorsement(
       endorsement,
@@ -164,11 +114,9 @@ describe("verifySessionKeyEndorsement v2 (ADR-0064 + ADR-0065 §3)", () => {
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.sessionPublicKeyXY).toEqual(sessionXy);
-    expect(result.notBefore).toBe(WINDOW.notBefore);
-    expect(result.notAfter).toBe(WINDOW.notAfter);
+    expect(result.nbf).toBe(WINDOW.nbf);
+    expect(result.exp).toBe(WINDOW.exp);
 
-    // The chain's last rung: a per-turn leaf signed by the session key
-    // verifies under the key the endorsement yielded.
     const leaf = new TextEncoder().encode("per-turn user envelope bytes");
     const leafSig = await crypto.subtle.sign(
       { name: "ECDSA", hash: "SHA-256" },
@@ -185,78 +133,81 @@ describe("verifySessionKeyEndorsement v2 (ADR-0064 + ADR-0065 §3)", () => {
     ).toBe(true);
   });
 
+  it("is an untagged COSE Sign1 typed v3, with exactly exp, nbf and cnf", async () => {
+    const root = await generateKeyPair();
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
+    const token = decodeCborDeterministic(
+      await buildEndorsement(root, sessionXy, WINDOW),
+    ) as unknown[];
+    expect(Array.isArray(token)).toBe(true);
+    expect(token).toHaveLength(4);
+    const protectedMap = decodeCborDeterministic(token[0] as Uint8Array) as Map<
+      number,
+      unknown
+    >;
+    expect([...protectedMap.keys()]).toEqual([1, 4, 16]);
+    expect(protectedMap.get(1)).toBe(-65800);
+    expect(protectedMap.get(16)).toBe(
+      "application/vnd.forestrie.session-key-endorsement.v3+cwt",
+    );
+    expect(token[2]).toEqual(claims(sessionXy));
+  });
+
   it("verifies under a raw-coordinate anchor and pins kid == root x", async () => {
     const root = await generateKeyPair();
-    const session = await generateKeyPair();
-    const sessionXy = await exportXy(session.publicKey);
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
     const rootXy = await exportXy(root.publicKey);
-    const endorsement = await buildEndorsement(root, sessionXy);
-
-    const good = await verifySessionKeyEndorsement(endorsement, {
+    const anchor = {
       x: rootXy.slice(0, 32),
       y: rootXy.slice(32, 64),
-      curve: "P-256",
-    });
+      curve: "P-256" as const,
+    };
+    const good = await verifySessionKeyEndorsement(
+      await buildEndorsement(root, sessionXy, WINDOW),
+      anchor,
+    );
     expect(good.ok).toBe(true);
 
-    // Same signing root, but the artifact's kid names a different key: a
-    // coordinate anchor must refuse — artifact confusion, not authorization.
-    const other = await generateKeyPair();
-    const otherXy = await exportXy(other.publicKey);
-    const tbs = buildSessionKeyEndorsementTbs({
-      rootPublicKeyX: otherXy.slice(0, 32),
-      sessionPublicKeyXY: sessionXy,
-      ...WINDOW,
+    // Same signing root, but the token's kid names a different key.
+    const otherXy = await exportXy((await generateKeyPair()).publicKey);
+    const mismatched = await buildEndorsement(root, sessionXy, WINDOW, {
+      tbsOverride: buildSessionKeyEndorsementTbs({
+        rootPublicKeyX: otherXy.slice(0, 32),
+        sessionPublicKeyXY: sessionXy,
+        ...WINDOW,
+      }),
     });
-    const mismatched = await buildEndorsement(root, sessionXy, {
-      tbsOverride: tbs,
+    expect(await verifySessionKeyEndorsement(mismatched, anchor)).toEqual({
+      ok: false,
+      reason: "kid_mismatch",
     });
-    const bad = await verifySessionKeyEndorsement(mismatched, {
-      x: rootXy.slice(0, 32),
-      y: rootXy.slice(32, 64),
-      curve: "P-256",
-    });
-    expect(bad).toEqual({ ok: false, reason: "kid_mismatch" });
   });
 
-  it("rejects an endorsement signed by a different root", async () => {
+  it("rejects a token signed by a different root", async () => {
     const root = await generateKeyPair();
     const impostor = await generateKeyPair();
-    const session = await generateKeyPair();
-    const endorsement = await buildEndorsement(
-      impostor,
-      await exportXy(session.publicKey),
-    );
-    const result = await verifySessionKeyEndorsement(
-      endorsement,
-      root.publicKey,
-    );
-    expect(result).toEqual({ ok: false, reason: "signature_invalid" });
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
+    const endorsement = await buildEndorsement(impostor, sessionXy, WINDOW);
+    expect(
+      await verifySessionKeyEndorsement(endorsement, root.publicKey),
+    ).toEqual({ ok: false, reason: "signature_invalid" });
   });
 
-  it("rejects a plain-ES256-signed endorsement — wrong alg, even with a valid signature", async () => {
+  it("rejects a plain-ES256-signed token — wrong alg, even with a valid signature", async () => {
     const root = await generateKeyPair();
-    const session = await generateKeyPair();
-    const sessionXy = await exportXy(session.publicKey);
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
     const rootXy = await exportXy(root.publicKey);
-    const protectedBstr = encodeCborDeterministic(
-      new Map<number, unknown>([
-        [1, COSE_ALG_ES256],
-        [3, SESSION_KEY_ENDORSEMENT_CONTENT_TYPE],
-        [4, rootXy.slice(0, 32)],
-      ]),
-    );
-    const payloadBstr = v2Payload(sessionXy);
-    const sigStructure = encodeSigStructure(
-      protectedBstr,
-      new Uint8Array(0),
-      payloadBstr,
-    );
+    const protectedMap = v3Protected(rootXy.slice(0, 32));
+    protectedMap.set(1, COSE_ALG_ES256);
+    const protectedBstr = encodeCborDeterministic(protectedMap);
+    const payloadBstr = claims(sessionXy);
     const signature = new Uint8Array(
       await crypto.subtle.sign(
         { name: "ECDSA", hash: "SHA-256" },
         root.privateKey,
-        new Uint8Array(sigStructure),
+        new Uint8Array(
+          encodeSigStructure(protectedBstr, new Uint8Array(0), payloadBstr),
+        ),
       ),
     );
     const plain = encodeCoseSign1Raw(
@@ -265,188 +216,201 @@ describe("verifySessionKeyEndorsement v2 (ADR-0064 + ADR-0065 §3)", () => {
       payloadBstr,
       signature,
     );
-    const result = await verifySessionKeyEndorsement(plain, root.publicKey);
-    expect(result).toEqual({ ok: false, reason: "wrong_alg" });
+    expect(await verifySessionKeyEndorsement(plain, root.publicKey)).toEqual({
+      ok: false,
+      reason: "wrong_alg",
+    });
   });
 
-  it("rejects a missing or wrong content type — untyped -65800 artifacts never pass", async () => {
+  it("rejects v2, v1 and untyped tokens — refused, not grandfathered", async () => {
     const root = await generateKeyPair();
-    const session = await generateKeyPair();
-    const sessionXy = await exportXy(session.publicKey);
-    const rootXy = await exportXy(root.publicKey);
-    const payloadBstr = v2Payload(sessionXy);
-    for (const cty of [
-      undefined,
-      "application/cbor",
-      "application/vnd.forestrie.delegation+cbor",
-      // v1 is rejected, not grandfathered (ADR-0065 §3) — even over a v2 payload.
-      SESSION_KEY_ENDORSEMENT_V1_CONTENT_TYPE,
-    ]) {
-      const protectedMap = new Map<number, unknown>([
-        [1, -65800],
-        [4, rootXy.slice(0, 32)],
-      ]);
-      if (cty !== undefined) protectedMap.set(3, cty);
-      const endorsement = await buildVariantEndorsement(
-        root,
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
+    const rootX = (await exportXy(root.publicKey)).slice(0, 32);
+    const v2Payload = encodeCborDeterministic(
+      new Map<string, unknown>([
+        ["sessionKey", sessionXy],
+        ["notBefore", WINDOW.nbf * 1000],
+        ["notAfter", WINDOW.exp * 1000],
+      ]),
+    );
+    const cases: [Map<number, unknown>, Uint8Array][] = [
+      // The v2 and v1 tokens as they were built.
+      [
+        new Map<number, unknown>([
+          [1, -65800],
+          [3, V2_CONTENT_TYPE],
+          [4, rootX],
+        ]),
+        v2Payload,
+      ],
+      [
+        new Map<number, unknown>([
+          [1, -65800],
+          [3, V1_CONTENT_TYPE],
+          [4, rootX],
+        ]),
+        encodeCborDeterministic(new Map([["sessionKey", sessionXy]])),
+      ],
+      // The v3 type as the content type rather than typ.
+      [
+        new Map<number, unknown>([
+          [1, -65800],
+          [3, SESSION_KEY_ENDORSEMENT_TYP],
+          [4, rootX],
+        ]),
+        claims(sessionXy),
+      ],
+      // No type, or another one, over v3 claims.
+      [
+        new Map<number, unknown>([
+          [1, -65800],
+          [4, rootX],
+        ]),
+        claims(sessionXy),
+      ],
+      [
+        new Map<number, unknown>([
+          [1, -65800],
+          [4, rootX],
+          [16, "application/cwt"],
+        ]),
+        claims(sessionXy),
+      ],
+      [
+        new Map<number, unknown>([
+          [1, -65800],
+          [4, rootX],
+          [16, V2_CONTENT_TYPE],
+        ]),
+        claims(sessionXy),
+      ],
+    ];
+    for (const [protectedMap, payloadBstr] of cases) {
+      const endorsement = await buildVariantEndorsement(root, {
         protectedMap,
         payloadBstr,
-      );
-      const result = await verifySessionKeyEndorsement(
-        endorsement,
-        root.publicKey,
-      );
-      expect(result).toEqual({ ok: false, reason: "wrong_content_type" });
+      });
+      expect(
+        await verifySessionKeyEndorsement(endorsement, root.publicKey),
+      ).toEqual({ ok: false, reason: "wrong_typ" });
     }
   });
 
-  it("rejects payloads that are not exactly {sessionKey: 64 bytes, notBefore, notAfter}", async () => {
+  it("rejects claims that are not exactly exp, nbf and cnf of an EC2 P-256 key", async () => {
     const root = await generateKeyPair();
-    const session = await generateKeyPair();
-    const sessionXy = await exportXy(session.publicKey);
-    const rootXy = await exportXy(root.publicKey);
-    const protectedMap = new Map<number, unknown>([
-      [1, -65800],
-      [3, SESSION_KEY_ENDORSEMENT_CONTENT_TYPE],
-      [4, rootXy.slice(0, 32)],
-    ]);
-    const v2 = (over: Record<string, unknown>) =>
-      encodeCborDeterministic(
-        new Map<string, unknown>(
-          Object.entries({
-            sessionKey: sessionXy,
-            notBefore: WINDOW.notBefore,
-            notAfter: WINDOW.notAfter,
-            ...over,
-          }).filter(([, v]) => v !== undefined),
-        ),
-      );
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
+    const protectedMap = v3Protected(
+      (await exportXy(root.publicKey)).slice(0, 32),
+    );
+    const cnf = (over: Record<number, unknown>) =>
+      new Map([[1, coseKeyOf(sessionXy, over)]]);
     const badPayloads: Uint8Array[] = [
-      encodeCborDeterministic(new Map()), // empty map
-      v2({ sessionKey: sessionXy.slice(0, 32) }), // 32 bytes
-      v2({ extra: 1 }), // extra entry
-      v2({ sessionKey: undefined, key: sessionXy }), // wrong label
-      encodeCborDeterministic(
-        new Map<string, unknown>([["sessionKey", sessionXy]]),
-      ), // v1 payload shape (no window) under the v2 content type
-      v2({ notAfter: undefined }), // missing notAfter
-      v2({ notBefore: undefined }), // missing notBefore
-      v2({ notBefore: "soon" }), // wrong type
-      v2({ notBefore: -1 }), // negative (must be an unsigned CBOR int)
-      v2({ notAfter: new Uint8Array(8) }), // bstr where a uint is required
-      encodeCborDeterministic(sessionXy), // bare bstr, not a map
+      encodeCborDeterministic(new Map()),
+      claims(sessionXy, { exp: undefined }),
+      claims(sessionXy, { nbf: undefined }),
+      claims(sessionXy, { cnf: undefined }),
+      claims(sessionXy, { extra: [1, "issuer"] }), // iss: there is none
+      claims(sessionXy, { extra: [6, WINDOW.nbf] }), // iat
+      claims(sessionXy, { nbf: -1 }),
+      claims(sessionXy, { exp: "soon" }),
+      claims(sessionXy, { exp: new CborTag(1, WINDOW.exp) }), // a tagged date
+      floatNbf(sessionXy), // a floating-point date
+      claims(sessionXy, { cnf: new Map([[2, new Uint8Array(32)]]) }), // kid
+      claims(sessionXy, {
+        cnf: new Map<number, unknown>([
+          [1, coseKeyOf(sessionXy)],
+          [3, 1],
+        ]),
+      }),
+      claims(sessionXy, { cnf: cnf({ 1: 1 }) }), // kty OKP
+      claims(sessionXy, { cnf: cnf({ [-1]: 2 }) }), // crv P-384
+      claims(sessionXy, { cnf: cnf({ [-2]: sessionXy.slice(0, 31) }) }),
+      claims(sessionXy, { cnf: cnf({ [-3]: undefined }) }),
+      claims(sessionXy, { cnf: cnf({ 3: -7 }) }), // alg in the key
+      claims(sessionXy, { cnf: cnf({ 2: new Uint8Array(4) }) }), // kid in the key
+      encodeCborDeterministic(sessionXy), // a bare bstr
+      // Not deterministic: exp, nbf and cnf with nbf first.
+      new Uint8Array([0xa3, 0x05, 0x01, 0x04, 0x02, 0x08, 0xa0]),
     ];
     for (const payloadBstr of badPayloads) {
-      const endorsement = await buildVariantEndorsement(
-        root,
+      const endorsement = await buildVariantEndorsement(root, {
         protectedMap,
         payloadBstr,
-      );
-      const result = await verifySessionKeyEndorsement(
-        endorsement,
-        root.publicKey,
-      );
-      expect(result).toEqual({ ok: false, reason: "payload_invalid" });
+      });
+      expect(
+        await verifySessionKeyEndorsement(endorsement, root.publicKey),
+      ).toEqual({ ok: false, reason: "payload_invalid" });
     }
   });
 
-  it("rejects a malformed window: notAfter <= notBefore", async () => {
+  it("rejects a malformed window: exp <= nbf", async () => {
     const root = await generateKeyPair();
-    const session = await generateKeyPair();
-    const sessionXy = await exportXy(session.publicKey);
-    const rootXy = await exportXy(root.publicKey);
-    const protectedMap = new Map<number, unknown>([
-      [1, -65800],
-      [3, SESSION_KEY_ENDORSEMENT_CONTENT_TYPE],
-      [4, rootXy.slice(0, 32)],
-    ]);
-    for (const [notBefore, notAfter] of [
-      [WINDOW.notAfter, WINDOW.notBefore], // inverted
-      [WINDOW.notBefore, WINDOW.notBefore], // empty
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
+    const rootX = (await exportXy(root.publicKey)).slice(0, 32);
+    for (const [nbf, exp] of [
+      [WINDOW.exp, WINDOW.nbf],
+      [WINDOW.nbf, WINDOW.nbf],
     ]) {
-      const payloadBstr = encodeCborDeterministic(
-        new Map<string, unknown>([
-          ["sessionKey", sessionXy],
-          ["notBefore", notBefore],
-          ["notAfter", notAfter],
-        ]),
-      );
-      const endorsement = await buildVariantEndorsement(
-        root,
-        protectedMap,
-        payloadBstr,
-      );
-      const result = await verifySessionKeyEndorsement(
-        endorsement,
-        root.publicKey,
-      );
-      expect(result).toEqual({ ok: false, reason: "window_invalid" });
+      const endorsement = await buildVariantEndorsement(root, {
+        protectedMap: v3Protected(rootX),
+        payloadBstr: claims(sessionXy, { nbf, exp }),
+      });
+      expect(
+        await verifySessionKeyEndorsement(endorsement, root.publicKey),
+      ).toEqual({ ok: false, reason: "window_invalid" });
     }
-    // The builder refuses the same shapes up front.
     expect(() =>
       buildSessionKeyEndorsementTbs({
-        rootPublicKeyX: rootXy.slice(0, 32),
+        rootPublicKeyX: rootX,
         sessionPublicKeyXY: sessionXy,
-        notBefore: WINDOW.notAfter,
-        notAfter: WINDOW.notBefore,
+        nbf: WINDOW.exp,
+        exp: WINDOW.nbf,
       }),
     ).toThrow();
   });
 
-  it("payload bytes are deterministic regardless of how the caller orders the window fields", () => {
-    const rootX = new Uint8Array(32).fill(1);
-    const sessionPublicKeyXY = new Uint8Array(64).fill(2);
-    const a = buildSessionKeyEndorsementTbs({
-      rootPublicKeyX: rootX,
-      sessionPublicKeyXY,
-      notBefore: WINDOW.notBefore,
-      notAfter: WINDOW.notAfter,
-    });
-    // Same inputs, same bytes — the artifact the browser signs is the
-    // artifact everyone verifies (RFC 8949 §4.2.1 key order).
-    const b = buildSessionKeyEndorsementTbs({
-      notAfter: WINDOW.notAfter,
-      sessionPublicKeyXY,
-      notBefore: WINDOW.notBefore,
-      rootPublicKeyX: rootX,
-    });
-    expect(a.payloadBstr).toEqual(b.payloadBstr);
-    expect(a.sigStructureBytes).toEqual(b.sigStructureBytes);
+  it("rejects a token that is not an untagged COSE Sign1", async () => {
+    const root = await generateKeyPair();
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
+    const token = await buildEndorsement(root, sessionXy, WINDOW);
+    for (const bad of [
+      new Uint8Array([0xd2, ...token]),
+      new Uint8Array([0x83, 0x40, 0xa0, 0x40]),
+      new Uint8Array([0xa0]),
+    ]) {
+      expect(await verifySessionKeyEndorsement(bad, root.publicKey)).toEqual({
+        ok: false,
+        reason: "endorsement_malformed",
+      });
+    }
   });
 
   it("rejects a missing or malformed kid", async () => {
     const root = await generateKeyPair();
-    const session = await generateKeyPair();
-    const sessionXy = await exportXy(session.publicKey);
-    const payloadBstr = v2Payload(sessionXy);
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
     for (const kid of [undefined, new Uint8Array(20), "not-bytes"]) {
-      const protectedMap = new Map<number, unknown>([
-        [1, -65800],
-        [3, SESSION_KEY_ENDORSEMENT_CONTENT_TYPE],
-      ]);
-      if (kid !== undefined) protectedMap.set(4, kid);
-      const endorsement = await buildVariantEndorsement(
-        root,
+      const protectedMap = v3Protected(new Uint8Array(32));
+      if (kid === undefined) protectedMap.delete(4);
+      else protectedMap.set(4, kid);
+      const endorsement = await buildVariantEndorsement(root, {
         protectedMap,
-        payloadBstr,
-      );
-      const result = await verifySessionKeyEndorsement(
-        endorsement,
-        root.publicKey,
-      );
-      expect(result).toEqual({ ok: false, reason: "kid_invalid" });
+        payloadBstr: claims(sessionXy),
+      });
+      expect(
+        await verifySessionKeyEndorsement(endorsement, root.publicKey),
+      ).toEqual({ ok: false, reason: "kid_invalid" });
     }
   });
 
-  it("enforces UV only when the caller requires it — distinct reason (ADR-0065 §4)", async () => {
+  it("enforces UV only when the caller requires it — distinct reason", async () => {
     const root = await generateKeyPair();
-    const session = await generateKeyPair();
-    const sessionXy = await exportXy(session.publicKey);
-    const upOnly = await buildEndorsement(root, sessionXy, { flags: FLAG_UP });
-    const upUv = await buildEndorsement(root, sessionXy, {
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
+    const upOnly = await buildEndorsement(root, sessionXy, WINDOW, {
+      flags: FLAG_UP,
+    });
+    const upUv = await buildEndorsement(root, sessionXy, WINDOW, {
       flags: FLAG_UP | FLAG_UV,
     });
-
     expect(
       await verifySessionKeyEndorsement(upOnly, root.publicKey, {
         requireUserVerification: true,
@@ -464,32 +428,28 @@ describe("verifySessionKeyEndorsement v2 (ADR-0064 + ADR-0065 §3)", () => {
     );
   });
 
-  it("rejects a tampered payload — the challenge binds this artifact's bytes", async () => {
+  it("rejects a swapped cnf key — the challenge binds this token's bytes", async () => {
     const root = await generateKeyPair();
-    const session = await generateKeyPair();
-    const attacker = await generateKeyPair();
-    const sessionXy = await exportXy(session.publicKey);
-    const attackerXy = await exportXy(attacker.publicKey);
-    const rootXy = await exportXy(root.publicKey);
-
-    // Assertion gesture bound to the honest TBS, payload swapped after.
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
+    const attackerXy = await exportXy((await generateKeyPair()).publicKey);
     const honest = buildSessionKeyEndorsementTbs({
-      rootPublicKeyX: rootXy.slice(0, 32),
+      rootPublicKeyX: (await exportXy(root.publicKey)).slice(0, 32),
       sessionPublicKeyXY: sessionXy,
       ...WINDOW,
     });
     const assertion = await synthesizeAssertion(root, honest.sigStructureBytes);
     const swapped = assembleSessionKeyEndorsement({
-      tbs: { ...honest, payloadBstr: v2Payload(attackerXy) },
+      tbs: { ...honest, payloadBstr: claims(attackerXy) },
       ...assertion,
     });
-    const result = await verifySessionKeyEndorsement(swapped, root.publicKey);
-    expect(result).toEqual({ ok: false, reason: "signature_invalid" });
+    expect(await verifySessionKeyEndorsement(swapped, root.publicKey)).toEqual({
+      ok: false,
+      reason: "signature_invalid",
+    });
   });
 
   it("builder refuses malformed inputs", async () => {
-    const session = await generateKeyPair();
-    const sessionXy = await exportXy(session.publicKey);
+    const sessionXy = await exportXy((await generateKeyPair()).publicKey);
     expect(() =>
       buildSessionKeyEndorsementTbs({
         rootPublicKeyX: new Uint8Array(20),
@@ -509,10 +469,38 @@ describe("verifySessionKeyEndorsement v2 (ADR-0064 + ADR-0065 §3)", () => {
         buildSessionKeyEndorsementTbs({
           rootPublicKeyX: new Uint8Array(32),
           sessionPublicKeyXY: sessionXy,
-          notBefore: bad,
-          notAfter: WINDOW.notAfter,
+          nbf: bad,
+          exp: WINDOW.exp,
         }),
       ).toThrow();
     }
+  });
+});
+
+describe("checkEndorsementWindow (ADR-0071 §3)", () => {
+  const nbfMs = WINDOW.nbf * 1000;
+  const expMs = WINDOW.exp * 1000;
+
+  it.each([
+    ["nbf exactly", nbfMs, { ok: true }],
+    ["the last millisecond before exp", expMs - 1, { ok: true }],
+    [
+      "one millisecond before nbf",
+      nbfMs - 1,
+      { ok: false, reason: "endorsement_not_yet_valid" },
+    ],
+    ["exp exactly", expMs, { ok: false, reason: "endorsement_expired" }],
+  ])("%s", (_name, atMs, want) => {
+    expect(checkEndorsementWindow(WINDOW, atMs)).toEqual(want);
+  });
+
+  it("tolerates skew only before nbf", () => {
+    expect(
+      checkEndorsementWindow(WINDOW, nbfMs - 1000, { skewMs: 1000 }).ok,
+    ).toBe(true);
+    expect(checkEndorsementWindow(WINDOW, expMs, { skewMs: 1000 })).toEqual({
+      ok: false,
+      reason: "endorsement_expired",
+    });
   });
 });
