@@ -64,7 +64,7 @@ vi.mock("../src/scrapi/grant-sequencing.js", () => ({
     innerHex:
       "abcd0000abcd0000abcd0000abcd0000abcd0000abcd0000abcd0000abcd0000",
     ownerLogIdUuid: PARENT,
-    alreadySequenced: false,
+    duplicate: false,
   })),
 }));
 

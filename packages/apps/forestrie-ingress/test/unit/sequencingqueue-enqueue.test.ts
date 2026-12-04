@@ -11,11 +11,11 @@ describe("SequencingQueue enqueue", () => {
   it("returns incrementing seq numbers", async () => {
     const stub = getStub("enqueue-seq-test");
     const logId = new Uint8Array(16).fill(0x01).buffer;
-    const contentHash = new Uint8Array(32).fill(0xaa).buffer;
+    const hash = (b: number) => new Uint8Array(32).fill(b).buffer;
 
-    const result1 = await stub.enqueue(logId, contentHash);
-    const result2 = await stub.enqueue(logId, contentHash);
-    const result3 = await stub.enqueue(logId, contentHash);
+    const result1 = await stub.enqueue(logId, hash(0xa1));
+    const result2 = await stub.enqueue(logId, hash(0xa2));
+    const result3 = await stub.enqueue(logId, hash(0xa3));
 
     expect(result1.seq).toBe(1);
     expect(result2.seq).toBe(2);
@@ -25,15 +25,14 @@ describe("SequencingQueue enqueue", () => {
   it("persists entries and updates stats", async () => {
     const stub = getStub("enqueue-persist-test");
     const logId = new Uint8Array(16).fill(0x02).buffer;
-    const contentHash = new Uint8Array(32).fill(0xbb).buffer;
 
     // Initially empty
     let stats = await stub.stats();
     expect(stats.pending).toBe(0);
 
     // Enqueue two entries
-    await stub.enqueue(logId, contentHash);
-    await stub.enqueue(logId, contentHash);
+    await stub.enqueue(logId, new Uint8Array(32).fill(0xb1).buffer);
+    await stub.enqueue(logId, new Uint8Array(32).fill(0xb2).buffer);
 
     // Stats should reflect pending count
     stats = await stub.stats();

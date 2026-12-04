@@ -173,8 +173,10 @@ export class SequencingQueue extends DurableObject<Env> {
       CREATE INDEX IF NOT EXISTS idx_attempts
         ON queue_entries (attempts);
 
-      CREATE INDEX IF NOT EXISTS idx_content_hash
-        ON queue_entries (content_hash);
+      -- One entry per statement per log: enqueue and resolveContent look
+      -- a content hash up within its log (plan decision V22).
+      CREATE INDEX IF NOT EXISTS idx_log_content
+        ON queue_entries (log_id, content_hash);
 
       CREATE INDEX IF NOT EXISTS idx_log_leaf
         ON queue_entries (log_id, leaf_index);
@@ -299,13 +301,22 @@ export class SequencingQueue extends DurableObject<Env> {
   }
 
   /**
-   * Enqueue a new entry for sequencing.
+   * Enqueue a new entry for sequencing, once per log.
+   *
+   * The content hash is the entry-digest canopy computed (protocol
+   * ADR-0072 D2 for a statement, D3 for a grant), so a (log, content hash)
+   * this queue already holds, pending or sequenced, is the same entry: it
+   * is answered with that row's seq and `duplicate: true`, and nothing is
+   * enqueued (plan decision V22). The check lasts while the row is
+   * retained ({@link retainedEntryCount}); a resubmission after that is a
+   * new entry. A dead-lettered row is neither pending nor sequenced, so
+   * its statement may be enqueued again.
    */
   async enqueue(
     logId: ArrayBuffer,
     contentHash: ArrayBuffer,
     extras?: EnqueueExtras,
-  ): Promise<{ seq: number }> {
+  ): Promise<{ seq: number; duplicate: boolean }> {
     this.ensureSchema();
 
     // ranger hashes the content hash into a sha256 leaf and fails the whole
@@ -324,6 +335,23 @@ export class SequencingQueue extends DurableObject<Env> {
       this.validateExtraSize(extras.extra1, "extra1");
       this.validateExtraSize(extras.extra2, "extra2");
       this.validateExtraSize(extras.extra3, "extra3");
+    }
+
+    // Before backpressure: a duplicate enqueues nothing, so a full queue
+    // does not refuse it. The lookup and the insert below run with no
+    // await between them, so two concurrent submissions cannot both insert.
+    const held = this.ctx.storage.sql
+      .exec<{ seq: number }>(
+        `SELECT seq FROM queue_entries
+         WHERE log_id = ? AND content_hash = ?
+         ORDER BY seq ASC
+         LIMIT 1`,
+        logId,
+        contentHash,
+      )
+      .toArray()[0];
+    if (held) {
+      return { seq: held.seq, duplicate: true };
     }
 
     // Check backpressure - throw QueueFullError for proper 503 handling
@@ -350,7 +378,7 @@ export class SequencingQueue extends DurableObject<Env> {
 
     this.pendingCount++;
 
-    return { seq };
+    return { seq, duplicate: false };
   }
 
   /**
@@ -685,15 +713,18 @@ export class SequencingQueue extends DurableObject<Env> {
   }
 
   /**
-   * Resolve a content hash to its sequencing result.
+   * Resolve a log's content hash to its sequencing result.
    *
-   * Returns the leaf_index if the entry has been sequenced, or null if still
-   * pending or unknown. Callers derive the massif from it with
-   * `massifIndexFromLeafIndex` (@forestrie/merklelog).
+   * Returns the leaf_index if the entry has been sequenced in `logId`, or
+   * null if still pending or unknown there. One queue shard serves several
+   * logs and one statement may be registered in more than one of them, so
+   * the lookup is per log. Callers derive the massif from the leaf index
+   * with `massifIndexFromLeafIndex` (@forestrie/merklelog).
    *
    * See: arbor/docs/arc-cloudflare-do-ingress.md section 3.12.5
    */
   async resolveContent(
+    logId: ArrayBuffer,
     contentHash: ArrayBuffer,
   ): Promise<{ leafIndex: bigint } | null> {
     this.ensureSchema();
@@ -702,7 +733,8 @@ export class SequencingQueue extends DurableObject<Env> {
       .exec<{ leaf_index: ArrayBuffer }>(
         `SELECT leaf_index
          FROM queue_entries
-         WHERE content_hash = ? AND leaf_index IS NOT NULL`,
+         WHERE log_id = ? AND content_hash = ? AND leaf_index IS NOT NULL`,
+        logId,
         contentHash,
       )
       .toArray();

@@ -410,7 +410,7 @@ async function enqueueAndStoreGrant(
 
   console.log("Grant enqueued for sequencing", {
     statusUrlPath: result.statusUrlPath,
-    alreadySequenced: result.alreadySequenced,
+    duplicate: result.duplicate,
     targetLogUuid,
   });
 

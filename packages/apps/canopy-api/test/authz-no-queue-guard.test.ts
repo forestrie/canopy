@@ -4,7 +4,8 @@
  * (`resolveContent`) nor import the retired `verify-grant-inclusion` primitive.
  *
  * `resolveContent` remains legitimate for NON-authorization use:
- * query-registration-status (polling) and grant-sequencing (enqueue dedupe).
+ * query-registration-status (polling). Registration dedupe is the queue's
+ * own: `enqueue` holds one entry per (log, entry-digest).
  */
 
 import { describe, expect, it } from "vitest";

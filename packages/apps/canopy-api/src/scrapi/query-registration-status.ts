@@ -22,7 +22,7 @@ import { mmrIndex } from "@forestrie/merklelog";
 import { encodeEntryId } from "./entry-id";
 import { readIdtimestampFromMassif } from "./sequencing-result.js";
 import { logIdSegmentToCanonicalUuid } from "../grant/log-id-wire.js";
-import { bytesToUuid } from "../grant/uuid-bytes.js";
+import { bytesToUuid, uuidToBytes } from "../grant/uuid-bytes.js";
 import { getParsedGenesis } from "../forest/genesis-cache.js";
 
 function isSha256Hex(id: string): boolean {
@@ -103,8 +103,13 @@ export async function queryRegistrationStatus(
     // Convert content hash hex to ArrayBuffer for DO query
     const contentHashBytes = hexToBuffer(contentHash);
 
-    // Query the DO for the sequencing result
-    const result = await stub.resolveContent(contentHashBytes);
+    // Query the DO for the sequencing result in this log: a queue serves
+    // several logs, and one statement may be an entry in more than one.
+    const logIdBytes = uuidToBytes(logID);
+    const result = await stub.resolveContent(
+      logIdBytes.buffer as ArrayBuffer,
+      contentHashBytes,
+    );
 
     if (!result) {
       console.log("[query-registration-status] cache miss", {

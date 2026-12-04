@@ -677,6 +677,59 @@ describe("query-registration-status byte-range read", () => {
       });
     });
 
+    // A queue serves several logs: the status looks the entry-digest up in
+    // the path's log, never in whichever log enqueued it first.
+    it("resolves the content hash in the path's log", async () => {
+      const bootstrapLogId = crypto.randomUUID();
+      const genesis = validGenesisV2Es256CborMap();
+      genesis.set(
+        FOREST_GENESIS_LABEL_BOOTSTRAP_LOG_ID,
+        toPaddedWire32(logIdToWireBytes(bootstrapLogId)),
+      );
+      await testEnv.R2_GRANTS.put(
+        `forests/forest/${logIdToStorageSegment(logIdToWireBytes(bootstrapLogId))}/genesis.cbor`,
+        encodeCborDeterministic(genesis) as Uint8Array,
+      );
+      const calls: { logId: Uint8Array; contentHash: Uint8Array }[] = [];
+      const queue = {
+        idFromName: () => ({}) as DurableObjectId,
+        get: () =>
+          ({
+            resolveContent: async (
+              logIdBuf: ArrayBuffer,
+              contentHashBuf: ArrayBuffer,
+            ) => {
+              calls.push({
+                logId: new Uint8Array(logIdBuf),
+                contentHash: new Uint8Array(contentHashBuf),
+              });
+              return null;
+            },
+          }) as never,
+      };
+
+      const contentHash = "ef".repeat(32);
+      const response = await queryRegistrationStatus(
+        new Request(
+          `http://localhost/logs/${bootstrapLogId}/${logId}/entries/${contentHash}`,
+        ),
+        [bootstrapLogId, logId, "entries", contentHash],
+        queue,
+        {} as R2Bucket,
+        14,
+        "1",
+        testEnv.R2_GRANTS,
+      );
+
+      expect(response.status).toBe(303);
+      expect(calls).toEqual([
+        {
+          logId: logIdToWireBytes(logId),
+          contentHash: new Uint8Array(32).fill(0xef),
+        },
+      ]);
+    });
+
     it("reads the idtimestamp for a leaf index above 2^53 at its exact offset", async () => {
       const massifHeight = 24;
       const leafIndex = (1n << 53n) + 1n;

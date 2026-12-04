@@ -46,16 +46,16 @@ describe("forestrie-ingress DO integration", () => {
   it("enqueue → stats → ack round-trip", async () => {
     const stub = getStubByName("integration-roundtrip-test");
     const logId = new Uint8Array(16).fill(0xa1).buffer;
-    const contentHash = new Uint8Array(32).fill(0xb2).buffer;
+    const hash = (b: number) => new Uint8Array(32).fill(b).buffer;
 
     // Start with empty queue
     let stats = await stub.stats();
     expect(stats.pending).toBe(0);
 
     // Enqueue several entries
-    const seq1 = await stub.enqueue(logId, contentHash);
-    const seq2 = await stub.enqueue(logId, contentHash);
-    const seq3 = await stub.enqueue(logId, contentHash);
+    const seq1 = await stub.enqueue(logId, hash(0xb1));
+    const seq2 = await stub.enqueue(logId, hash(0xb2));
+    const seq3 = await stub.enqueue(logId, hash(0xb3));
 
     expect(seq1.seq).toBe(1);
     expect(seq2.seq).toBe(2);
@@ -92,14 +92,14 @@ describe("forestrie-ingress DO integration", () => {
     const stub = getStubByName("integration-isolation-test");
     const logId1 = new Uint8Array(16).fill(0xc1).buffer;
     const logId2 = new Uint8Array(16).fill(0xc2).buffer;
-    const contentHash = new Uint8Array(32).fill(0xd3).buffer;
+    const hash = (b: number) => new Uint8Array(32).fill(b).buffer;
 
     // Enqueue to both logs (interleaved to create non-contiguous seq per log)
-    await stub.enqueue(logId1, contentHash); // seq 1
-    await stub.enqueue(logId1, contentHash); // seq 2
-    await stub.enqueue(logId2, contentHash); // seq 3
-    await stub.enqueue(logId2, contentHash); // seq 4
-    await stub.enqueue(logId2, contentHash); // seq 5
+    await stub.enqueue(logId1, hash(0xd1)); // seq 1
+    await stub.enqueue(logId1, hash(0xd2)); // seq 2
+    await stub.enqueue(logId2, hash(0xd1)); // seq 3
+    await stub.enqueue(logId2, hash(0xd2)); // seq 4
+    await stub.enqueue(logId2, hash(0xd3)); // seq 5
 
     let stats = await stub.stats();
     expect(stats.pending).toBe(5);
@@ -134,10 +134,10 @@ describe("forestrie-ingress DO integration", () => {
 
     // Enqueue entries to two different logs
     await stub.enqueue(logId1, contentHash1, { extra0 });
-    await stub.enqueue(logId1, contentHash1);
+    await stub.enqueue(logId1, new Uint8Array(32).fill(0xf3).buffer);
     await stub.enqueue(logId2, contentHash2);
-    await stub.enqueue(logId1, contentHash1);
-    await stub.enqueue(logId2, contentHash2);
+    await stub.enqueue(logId1, new Uint8Array(32).fill(0xf4).buffer);
+    await stub.enqueue(logId2, new Uint8Array(32).fill(0xf5).buffer);
 
     // Single poller pulls all entries
     const response = await stub.pull({

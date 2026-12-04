@@ -23,7 +23,7 @@ describe("SequencingQueue stats", () => {
   it("reflects counts after enqueue and ack operations", async () => {
     const stub = getStub("stats-operations-test");
     const logId = new Uint8Array(16).fill(0x08).buffer;
-    const contentHash = new Uint8Array(32).fill(0xff).buffer;
+    const hash = (b: number) => new Uint8Array(32).fill(b).buffer;
 
     // Initially empty
     let stats = await stub.stats();
@@ -32,9 +32,9 @@ describe("SequencingQueue stats", () => {
     expect(stats.oldestEntryAgeMs).toBeNull();
 
     // Enqueue entries
-    await stub.enqueue(logId, contentHash);
-    await stub.enqueue(logId, contentHash);
-    await stub.enqueue(logId, contentHash);
+    await stub.enqueue(logId, hash(0xf1));
+    await stub.enqueue(logId, hash(0xf2));
+    await stub.enqueue(logId, hash(0xf3));
 
     stats = await stub.stats();
     expect(stats.pending).toBe(3);

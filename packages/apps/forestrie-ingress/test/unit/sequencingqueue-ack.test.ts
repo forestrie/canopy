@@ -24,7 +24,7 @@ describe("SequencingQueue ackFirst", () => {
   it("marks the pulled batch sequenced and returns its count", async () => {
     const stub = getStub("ack-first-test");
     const logId = new Uint8Array(16).fill(0x40).buffer;
-    for (let i = 0; i < 5; i++) await stub.enqueue(logId, hash(0xdd));
+    for (let i = 0; i < 5; i++) await stub.enqueue(logId, hash(0xd0 + i));
 
     const batch = await pullBatch(stub, logId, { batchSize: 3 });
     expect(batch.count).toBe(3);
@@ -40,11 +40,11 @@ describe("SequencingQueue ackFirst", () => {
     const logIdB = new Uint8Array(16).fill(0x42).buffer;
 
     // Global seq: 1(A), 2(B), 3(A), 4(B), 5(A): A's batch spans seq 1..5.
-    await stub.enqueue(logIdA, hash(0xdd));
-    await stub.enqueue(logIdB, hash(0xdd));
-    await stub.enqueue(logIdA, hash(0xdd));
-    await stub.enqueue(logIdB, hash(0xdd));
-    await stub.enqueue(logIdA, hash(0xdd));
+    await stub.enqueue(logIdA, hash(0xd1));
+    await stub.enqueue(logIdB, hash(0xd2));
+    await stub.enqueue(logIdA, hash(0xd3));
+    await stub.enqueue(logIdB, hash(0xd4));
+    await stub.enqueue(logIdA, hash(0xd5));
 
     const batchA = batchFor(await pullBatches(stub), logIdA);
     expect(batchA).toMatchObject({ seqLo: 1, seqHi: 5, count: 3 });
@@ -58,10 +58,10 @@ describe("SequencingQueue ackFirst", () => {
     const stub = getStub("ack-first-logid-test");
     const logId1 = new Uint8Array(16).fill(0x43).buffer;
     const logId2 = new Uint8Array(16).fill(0x44).buffer;
-    await stub.enqueue(logId1, hash(0xee));
-    await stub.enqueue(logId1, hash(0xee));
-    await stub.enqueue(logId2, hash(0xee));
-    await stub.enqueue(logId2, hash(0xee));
+    await stub.enqueue(logId1, hash(0xe1));
+    await stub.enqueue(logId1, hash(0xe2));
+    await stub.enqueue(logId2, hash(0xe1));
+    await stub.enqueue(logId2, hash(0xe2));
 
     const batches = await pullBatches(stub);
     const result = await stub.ackFirst(ackOf(batchFor(batches, logId1), 0n));
@@ -119,7 +119,7 @@ describe("SequencingQueue ackFirst is bound to its lease (FOR-655)", () => {
     const batch = await pullBatch(stub, logId);
     expect((await stub.ackFirst(ackOf(batch, 0n, 14, 2))).acked).toBe(0);
     expect((await stub.stats()).pending).toBe(3);
-    expect(await stub.resolveContent(hash(0x10))).toBeNull();
+    expect(await stub.resolveContent(logId, hash(0x10))).toBeNull();
   });
 
   it("refuses an ack whose batch was re-pulled, without touching later rows", async () => {
@@ -144,9 +144,13 @@ describe("SequencingQueue ackFirst is bound to its lease (FOR-655)", () => {
     await stub.enqueue(logId, hash(0x23));
     expect((await stub.ackFirst(ackOf(stale, 0n))).acked).toBe(0);
 
-    expect(await stub.resolveContent(hash(0x20))).toEqual({ leafIndex: 100n });
-    expect(await stub.resolveContent(hash(0x21))).toEqual({ leafIndex: 101n });
-    expect(await stub.resolveContent(hash(0x22))).toBeNull();
+    expect(await stub.resolveContent(logId, hash(0x20))).toEqual({
+      leafIndex: 100n,
+    });
+    expect(await stub.resolveContent(logId, hash(0x21))).toEqual({
+      leafIndex: 101n,
+    });
+    expect(await stub.resolveContent(logId, hash(0x22))).toBeNull();
     expect((await stub.stats()).pending).toBe(2);
   });
 
@@ -157,7 +161,9 @@ describe("SequencingQueue ackFirst is bound to its lease (FOR-655)", () => {
 
     const batch = await pullBatch(stub, logId, { visibilityMs: 0 });
     expect((await stub.ackFirst(ackOf(batch, 7n))).acked).toBe(1);
-    expect(await stub.resolveContent(hash(0x30))).toEqual({ leafIndex: 7n });
+    expect(await stub.resolveContent(logId, hash(0x30))).toEqual({
+      leafIndex: 7n,
+    });
   });
 
   it("does not dead-letter a batch that is still leased", async () => {
@@ -248,8 +254,8 @@ describe("SequencingQueue leases name one pull (FOR-655)", () => {
         massifHeight: 14,
       });
       expect(result.acked).toBe(0);
-      expect(await q.resolveContent(hash(0x61))).toBeNull();
-      expect(await q.resolveContent(hash(0x63))).toBeNull();
+      expect(await q.resolveContent(logId, hash(0x61))).toBeNull();
+      expect(await q.resolveContent(logId, hash(0x63))).toBeNull();
     });
   });
 
@@ -300,7 +306,7 @@ describe("SequencingQueue ackFirst massif height (FOR-620)", () => {
     await stub.enqueue(logId, contentHash);
     await stub.ackFirst(ackOf(await pullBatch(stub, logId), 8192n, 14));
 
-    expect(await stub.resolveContent(contentHash)).toEqual({
+    expect(await stub.resolveContent(logId, contentHash)).toEqual({
       leafIndex: 8192n,
     });
   });
@@ -338,7 +344,7 @@ describe("SequencingQueue ackFirst massif height (FOR-620)", () => {
 
     const retained: bigint[] = [];
     for (const contentHash of hashes) {
-      const result = await stub.resolveContent(contentHash);
+      const result = await stub.resolveContent(logId, contentHash);
       if (result) retained.push(result.leafIndex);
     }
 

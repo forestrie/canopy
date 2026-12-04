@@ -26,18 +26,24 @@ export interface EnqueueExtras {
  */
 export interface SequencingQueueStub {
   /**
-   * Enqueue a new entry for sequencing.
+   * Enqueue a new entry for sequencing, once per log.
+   *
+   * The content hash is the entry's entry-digest (protocol ADR-0072 D2, D3).
+   * A (log, content hash) the queue already holds, pending or sequenced, is
+   * the same entry: nothing is enqueued, and the held row's seq comes back
+   * with `duplicate: true` (one entry per statement per log). The check
+   * lasts while the queue retains the row.
    *
    * @param logId - Log identifier (16 bytes)
-   * @param contentHash - SHA-256 content hash (32 bytes)
+   * @param contentHash - SHA-256 entry-digest (32 bytes)
    * @param extras - Optional extra fields (each ≤32 bytes)
-   * @returns The assigned sequence number
+   * @returns The entry's sequence number, and whether it was already held
    */
   enqueue(
     logId: ArrayBuffer,
     contentHash: ArrayBuffer,
     extras?: EnqueueExtras,
-  ): Promise<{ seq: number }>;
+  ): Promise<{ seq: number; duplicate: boolean }>;
 
   /**
    * Pull entries assigned to this poller.
@@ -67,19 +73,24 @@ export interface SequencingQueueStub {
   ackFirst(ack: AckRequest): Promise<{ acked: number }>;
 
   /**
-   * Resolve a content hash to its sequencing result.
+   * Resolve a log's content hash to its sequencing result.
    *
-   * Returns the leaf index if the entry has been sequenced, or null if still
-   * pending or unknown. Derive the massif with `massifIndexFromLeafIndex`
+   * Returns the leaf index if the entry has been sequenced in `logId`, or
+   * null if still pending or unknown there. A queue serves several logs, so
+   * the lookup is per log. Derive the massif with `massifIndexFromLeafIndex`
    * (@forestrie/merklelog).
    *
    * See:
    * [resolveContent RPC](https://github.com/forestrie/arbor/blob/main/docs/arc-cloudflare-do-ingress.md#3125-resolvecontent)
    *
-   * @param contentHash - SHA-256 content hash (32 bytes)
-   * @returns Sequencing result or null if not yet sequenced
+   * @param logId - Log identifier (16 bytes), as enqueued
+   * @param contentHash - SHA-256 entry-digest (32 bytes)
+   * @returns Sequencing result or null if not yet sequenced in that log
    */
-  resolveContent(contentHash: ArrayBuffer): Promise<SequencingResult | null>;
+  resolveContent(
+    logId: ArrayBuffer,
+    contentHash: ArrayBuffer,
+  ): Promise<SequencingResult | null>;
 
   /**
    * Get the current pending count.
