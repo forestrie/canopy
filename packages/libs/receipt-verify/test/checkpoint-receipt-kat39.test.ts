@@ -207,37 +207,33 @@ describe("verifyCheckpointChain vs KAT39 receipt_negatives", () => {
   // is a low-s signature that does not verify over the true payload (reason
   // "signature"). "signature_malleable" is the FOR-568 rollout item 4 high-s
   // rejection, before any WebCrypto verify (reason "signature_malleable").
+  // The vds reasons (ADR-0072 D7) keep the vector's names.
   const REASON_MAP: Record<string, string> = {
     signed_size_mismatch: "size_mismatch",
     signed_size_missing: "proof_malformed",
     signature_invalid: "signature",
     signature_malleable: "signature_malleable",
+    vds_mismatch: "vds_mismatch",
+    vds_unsupported: "vds_unsupported",
   };
 
-  // ADR-0072 D7's vds comparison is not in verifyCheckpointChain yet; the
-  // rows that need it are skipped until it is.
-  const D7_REASONS = new Set(["vds_mismatch", "vds_unsupported"]);
-
   for (const row of data.receipt_negatives) {
-    it.skipIf(D7_REASONS.has(row.expect.reason))(
-      `${row.name}: rejects (${row.expect.reason})`,
-      async () => {
-        const receiptBytes = fromHex(row.receipt_cbor_hex);
-        const result = await verifyCheckpointChain({
-          checkpoints: [receiptBytes],
-          verifySignature: verifyEs256,
-          trustedBase: trustedOrigin(row.tree_size_1),
-        });
-        expect(result.ok, row.note ?? row.name).toBe(false);
-        if (result.ok) return;
-        const expectedReason = REASON_MAP[row.expect.reason];
-        expect(
-          expectedReason,
-          `no reason mapping for ${row.expect.reason}`,
-        ).toBeDefined();
-        expect(result.reason, row.note ?? row.name).toBe(expectedReason);
-      },
-    );
+    it(`${row.name}: rejects (${row.expect.reason})`, async () => {
+      const receiptBytes = fromHex(row.receipt_cbor_hex);
+      const result = await verifyCheckpointChain({
+        checkpoints: [receiptBytes],
+        verifySignature: verifyEs256,
+        trustedBase: trustedOrigin(row.tree_size_1),
+      });
+      expect(result.ok, row.note ?? row.name).toBe(false);
+      if (result.ok) return;
+      const expectedReason = REASON_MAP[row.expect.reason];
+      expect(
+        expectedReason,
+        `no reason mapping for ${row.expect.reason}`,
+      ).toBeDefined();
+      expect(result.reason, row.note ?? row.name).toBe(expectedReason);
+    });
   }
 });
 

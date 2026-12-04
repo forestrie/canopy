@@ -183,9 +183,12 @@ function buildShapedCheckpoint(opts: {
   rightPeaks: Uint8Array[];
   signatureBytes?: Uint8Array;
 }): Uint8Array {
-  const protectedMap = new Map<number, unknown>([[1, -7]]);
+  // vds stays when the signed size goes: it is required (ADR-0072 D7).
+  const protectedMap = new Map<number, unknown>([
+    [1, -7],
+    [COSE_LABEL_VDS, VDS_MMR_CONSISTENCY],
+  ]);
   if (!opts.omitSignedSizes) {
-    protectedMap.set(COSE_LABEL_VDS, VDS_MMR_CONSISTENCY);
     protectedMap.set(COSE_LABEL_TREE_SIZE_2, opts.signedTo ?? opts.declaredTo);
   }
   const protectedBstr = encodeCborDeterministic(protectedMap);

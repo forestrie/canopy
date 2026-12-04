@@ -45,10 +45,14 @@
 import {
   COSE_ALG_ES256,
   COSE_ALG_KS256,
+  COSE_LABEL_VDS,
+  CborDecodeError,
   ProtectedHeaderAlgError,
+  VDS_MMR_CONSISTENCY,
   isLowS,
   readProtectedAlg,
   readProtectedTreeSize2,
+  walkProtectedHeader,
 } from "@forestrie/encoding";
 import {
   consistentRootsForSizes,
@@ -182,6 +186,22 @@ export class CheckpointAlgUnsupportedError extends Error {
 }
 
 /**
+ * The checkpoint's protected `vds` (395) fails ADR-0072 D7, which a receipt
+ * of consistency keeps (D10.9): `vds_unsupported` when it is absent, not an
+ * unsigned integer, or, verifying from the empty tree, not the supported
+ * value 3; `vds_mismatch` when it differs from the trusted value.
+ * {@link verifyCheckpointChain} reports {@link reason} as is.
+ */
+export class CheckpointVdsError extends Error {
+  readonly reason: "vds_unsupported" | "vds_mismatch";
+  constructor(reason: "vds_unsupported" | "vds_mismatch", message: string) {
+    super(message);
+    this.name = "CheckpointVdsError";
+    this.reason = reason;
+  }
+}
+
+/**
  * Decode the embedded consistency proofs (`vdp` 396 key -2, one or more in
  * relay order) and require the LAST proof's declared `tree-size-2` to equal
  * the checkpoint's SIGNED `tree-size-2` from the protected header (ADR-0066
@@ -197,6 +217,14 @@ export class CheckpointAlgUnsupportedError extends Error {
  * subject to this check, since it does not go through the P-256 WebCrypto
  * path this guards.
  *
+ * The protected `vds` (395) is checked first, after the header walk and
+ * before `crit` and the alg read, in the reference's order of verdicts
+ * (ADR-0072 D7, D10.9; spec section 1.2, item 5). `trustedVds` is the
+ * verifier's trusted value; leave it out when verifying from the empty
+ * tree, where the header's value must be the supported one.
+ *
+ * @throws {CheckpointVdsError} when `vds` is absent, not an unsigned
+ *   integer, not supported, or not `trustedVds`
  * @throws {Error} when the unprotected header carries no consistency proof,
  *   a proof is structurally malformed (see
  *   {@link decodeConsistencyProofsFromUnprotected}), or the protected header
@@ -214,8 +242,10 @@ export class CheckpointAlgUnsupportedError extends Error {
  */
 export function checkpointConsistencyProof(
   checkpointBytes: Uint8Array,
+  trustedVds?: number,
 ): CheckpointConsistencyProof {
   const { coseSign1, unprotected } = parseCheckpoint(checkpointBytes);
+  checkCheckpointVds(coseSign1[0], trustedVds);
   // Strict: a header with no integer alg is one the contract rejects, and
   // reading it leniently would switch the high-s rejection below off while
   // the signed size was still taken from it (S-1).
@@ -267,6 +297,49 @@ export function checkpointConsistencyProof(
     treeSize2: last.treeSize2,
     signedTreeSize2,
   };
+}
+
+/**
+ * ADR-0072 D7 over the checkpoint's protected header, as the reference's
+ * `check_vds` applies it. A header the walk refuses is left to the alg
+ * read, which walks it again and reports it as before.
+ *
+ * @throws {CheckpointVdsError} `vds_unsupported` or `vds_mismatch`
+ */
+function checkCheckpointVds(
+  protectedHeader: Uint8Array,
+  trustedVds: number | undefined,
+): void {
+  let vds: unknown;
+  try {
+    vds = walkProtectedHeader(protectedHeader).get(COSE_LABEL_VDS);
+  } catch (err) {
+    if (err instanceof CborDecodeError) return;
+    throw err;
+  }
+  // A float, a tag or a simple value is never a uint, whatever it holds.
+  const value =
+    typeof vds === "bigint"
+      ? vds
+      : typeof vds === "number" && Number.isInteger(vds)
+        ? BigInt(vds)
+        : null;
+  if (
+    value === null ||
+    value < 0n ||
+    (trustedVds === undefined && value !== BigInt(VDS_MMR_CONSISTENCY))
+  ) {
+    throw new CheckpointVdsError(
+      "vds_unsupported",
+      `checkpoint vds (395) is absent, not an unsigned integer, or not the supported value ${VDS_MMR_CONSISTENCY} (ADR-0072 D7)`,
+    );
+  }
+  if (trustedVds !== undefined && value !== BigInt(trustedVds)) {
+    throw new CheckpointVdsError(
+      "vds_mismatch",
+      `checkpoint vds (395) ${vds} is not the trusted value ${trustedVds} (ADR-0072 D7)`,
+    );
+  }
 }
 
 /**
@@ -412,7 +485,15 @@ export type CheckpointChainResult =
          * proof before it reached ({@link
          * ConsistencyChainNotContiguousError}). `detail` names both sizes.
          */
-        | "size_mismatch";
+        | "size_mismatch"
+        /**
+         * The checkpoint's protected `vds` fails ADR-0072 D7 (see
+         * {@link CheckpointVdsError}). The first link of a chain from size
+         * 0 is verified from the empty tree; every other link against the
+         * trusted value 3.
+         */
+        | "vds_unsupported"
+        | "vds_mismatch";
       /** Index of the offending checkpoint. */
       at: number;
       detail: string;
@@ -453,6 +534,9 @@ export type CheckpointChainResult =
  *   ({@link computeCheckpointAccumulator}); either disagreement is
  *   `size_mismatch`. A checkpoint sealing one step is the relay of one and
  *   takes the same path.
+ * - Each link's protected `vds` must be 3 (ADR-0072 D7, D10.9): from size
+ *   0 the first link's must be supported, else `vds_unsupported`; against
+ *   the trusted value any other uint is `vds_mismatch`.
  * - Each link's signature is checked over its computed accumulator via
  *   the injected verifier (the caller owns trust resolution — genesis
  *   roots, caller-known keys, or the label-1000 delegation path). A link
@@ -538,16 +622,23 @@ export async function verifyCheckpointChain(opts: {
     const bytes = opts.checkpoints[i]!;
     let proof: CheckpointConsistencyProof;
     try {
-      proof = checkpointConsistencyProof(bytes);
+      // From the empty tree there is no trusted vds yet (D7); the value
+      // the first link carries is then the supported one, 3.
+      proof = checkpointConsistencyProof(
+        bytes,
+        expectedBase === 0n ? undefined : VDS_MMR_CONSISTENCY,
+      );
     } catch (err) {
       const reason =
-        err instanceof CheckpointSignedSizeMismatchError
-          ? "size_mismatch"
-          : err instanceof CheckpointHighSSignatureError
-            ? "signature_malleable"
-            : err instanceof CheckpointAlgUnsupportedError
-              ? "signature"
-              : "proof_malformed";
+        err instanceof CheckpointVdsError
+          ? err.reason
+          : err instanceof CheckpointSignedSizeMismatchError
+            ? "size_mismatch"
+            : err instanceof CheckpointHighSSignatureError
+              ? "signature_malleable"
+              : err instanceof CheckpointAlgUnsupportedError
+                ? "signature"
+                : "proof_malformed";
       return {
         ok: false,
         reason,

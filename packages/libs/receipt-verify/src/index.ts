@@ -226,6 +226,7 @@ export {
   CheckpointProtectedHeaderAlgError,
   CheckpointAlgUnsupportedError,
   CheckpointSignedSizeMismatchError,
+  CheckpointVdsError,
   ConsistencyChainNotContiguousError,
   EmptyConsistencyProofsError,
   type CheckpointChainLink,
