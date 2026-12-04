@@ -100,6 +100,19 @@ describe("decodeProtectedHeader (ADR-0072 D6, ADR-0075)", () => {
     },
   );
 
+  it.each([
+    ["definite", "a1", ""],
+    ["indefinite", "bf", "ff"],
+  ])("counts a %s map's key one level below the map", (_form, head, tail) => {
+    // Label 7's value is at depth 0, so the map is at depth 15 and its key at 16.
+    const header = (key: string) =>
+      "a2" + "0126" + "07" + "81".repeat(15) + head + key + "01" + tail;
+    expect(() => decodeProtectedHeader(fromHex(header("8100")), [1])).toThrow(
+      expect.objectContaining({ reason: "nesting_too_deep" }),
+    );
+    expect(decodeProtectedHeader(fromHex(header("80")), [1]).size).toBe(2);
+  });
+
   it("refuses a header that is not a map", () => {
     expect(() => decodeProtectedHeader(fromHex("820126"), [1])).toThrow(
       expect.objectContaining({ reason: "malformed" }),
