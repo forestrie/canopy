@@ -549,4 +549,16 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
     expect(r.status).toBe(400);
     expect(r.body?.reason).toBe("webauthn_entry_unsupported");
   });
+
+  it("reads the strict envelope first: tag 18 is admitted, an indefinite array head keeps its D2 reason (spec §5.0)", async () => {
+    const plain = await signStatement(root, rootXy.slice(0, 32), new Map());
+    const tagged = new Uint8Array([0xd2, ...plain]);
+    expectAdmitted(await postStatement(dataLogGrant(rootXy), tagged));
+
+    const indefinite = plain.slice();
+    indefinite[0] = 0x9f;
+    const r = await postStatement(dataLogGrant(rootXy), indefinite);
+    expect(r.status).toBe(400);
+    expect(r.body?.reason).toBe("envelope_not_shortest_form");
+  });
 });

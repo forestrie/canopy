@@ -49,11 +49,16 @@ import type { ParsedKs256RootKey } from "../grant/parsed-ks256-root-key.js";
 import { verifyKs256CoseSign1, COSE_ALG_KS256 } from "../grant/ks256-verify.js";
 import { Erc1271UnavailableError } from "@forestrie/chain-rpc";
 import {
-  getSignerFromCoseSign1,
   GrantAuthErrors,
   signerMatchesGrant,
   signerMatchesStatementRegistrationGrant,
 } from "./grant-auth";
+import {
+  ReceiptRefusal,
+  byteStringContent,
+  protectedHeaderItem,
+  readStatementEnvelope,
+} from "@forestrie/receipt-verify";
 import { resolveEndorsedStatementSigner } from "./endorsed-signer.js";
 import { importEs256PublicKeyFromGrantDataXy64 } from "./custodian-grant.js";
 import { isDataLogStatementGrantFlags } from "../grant/grant-flags.js";
@@ -220,11 +225,17 @@ export async function registerSignedStatement(
       );
     }
 
-    if (!validateCoseSign1Structure(statementData)) {
-      return ClientErrors.invalidStatement("Invalid COSE Sign1 structure");
+    // Spec §5.0: the strict D2 envelope is read first, so tag 18 or none is
+    // admitted and every other shape keeps its stable reason.
+    let statementSigner: Uint8Array | null;
+    try {
+      const envelope = readStatementEnvelope(statementData);
+      const kidItem = protectedHeaderItem(envelope, 4);
+      statementSigner = kidItem === null ? null : byteStringContent(kidItem);
+    } catch (err) {
+      if (!(err instanceof ReceiptRefusal)) throw err;
+      return GrantAuthErrors.statementRefused(err.reason, err.message);
     }
-
-    const statementSigner = getSignerFromCoseSign1(statementData);
     const grantSignerBinding = statementSignerBindingBytes(grant);
     if (grantSignerBinding.length === 0) {
       return ClientErrors.forbidden(
@@ -399,25 +410,6 @@ function logSignerMismatch(
     statementKidLen: statementSigner?.length ?? 0,
     grantSignerLen: grantSigner.length,
   });
-}
-
-/**
- * Basic validation of COSE Sign1 structure
- */
-function validateCoseSign1Structure(data: Uint8Array): boolean {
-  // COSE Sign1 is a CBOR array with 4 elements
-  // This is a basic check - full validation would decode and verify
-
-  if (data.length < 10) return false; // Too small to be valid
-
-  // Check for CBOR array marker (0x84 = array of 4 elements)
-  // or 0x98 followed by 0x04 for indefinite-length array
-  const firstByte = data[0];
-  if (firstByte !== 0x84 && firstByte !== 0x98) {
-    return false;
-  }
-
-  return true;
 }
 
 /**
