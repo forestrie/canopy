@@ -551,6 +551,7 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
     const r = await postStatement(dataLogGrant(rootXy), statement);
     expect(r.status).toBe(400);
     expect(r.body?.reason).toBe("webauthn_entry_unsupported");
+    expect(r.body?.detail).toMatch(/^webauthn_entry_unsupported: /);
   });
 
   it("reads the strict envelope first: tag 18 is admitted, an indefinite array head keeps its D2 reason (spec §5.0)", async () => {
@@ -563,6 +564,7 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
     const r = await postStatement(dataLogGrant(rootXy), indefinite);
     expect(r.status).toBe(400);
     expect(r.body?.reason).toBe("envelope_not_shortest_form");
+    expect(r.body?.detail).toMatch(/^envelope_not_shortest_form: /);
   });
 
   it("admits an endorsed leaf whose unprotected header is not deterministic (spec §5.5)", async () => {
