@@ -57,7 +57,9 @@ describe("SequencingQueue uint64 leaf indices", () => {
 
     for (let i = 0; i < 2; i++) {
       const leafIndex = first + BigInt(i);
-      expect(await stub.resolveContent(hashes[i])).toEqual({ leafIndex });
+      expect(await stub.resolveContent(logId, hashes[i])).toEqual({
+        leafIndex,
+      });
     }
   });
 });
@@ -77,7 +79,7 @@ describe("SequencingQueue retention with uint64 leaf indices", () => {
 
     // Newest is first+9; leaves below first+9-4 are dropped.
     for (let i = 0; i < 10; i++) {
-      const resolved = await stub.resolveContent(hashes[i]);
+      const resolved = await stub.resolveContent(logId, hashes[i]);
       if (i < 5) expect(resolved).toBeNull();
       else expect(resolved?.leafIndex).toBe(first + BigInt(i));
     }

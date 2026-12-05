@@ -1,8 +1,9 @@
 /**
  * Custodian HTTP client for grant signing (Plan 0014): RFC 8152 Sign1 from
  * POST /api/keys/{keyId}/sign; public key from GET /api/keys/{keyId}/public.
- * Custodian COSE payload is the 32-byte SHA-256 digest of the grant payload;
- * full grant bytes are carried in unprotected header HEADER_FORESTRIE_GRANT_V0.
+ * The Custodian COSE payload is the inner hash of the grant's fields
+ * (protocol ADR-0072 D3), sent as `payloadHash`; the grant's fields are
+ * carried in unprotected header HEADER_FORESTRIE_GRANT_V0.
  */
 
 import {
@@ -21,7 +22,7 @@ import {
 } from "@forestrie/encoding";
 import {
   HEADER_FORESTRIE_GRANT_V0,
-  HEADER_IDTIMESTAMP,
+  grantPayloadInnerHash,
 } from "@forestrie/grant-builder";
 
 function trimBase(url: string): string {
@@ -131,7 +132,9 @@ export async function fetchCustodianPublicKey(
 }
 
 /**
- * POST /api/keys/{keyId}/sign — CBOR body { payload: grantPayloadBytes }; Bearer token.
+ * POST /api/keys/{keyId}/sign — CBOR body { payloadHash: inner hash of the
+ * grant's fields }; Bearer token. The Custodian signs the hash as given, so
+ * the COSE payload is the grant's entry-digest (D3).
  * Returns raw COSE_Sign1 bytes (application/cose).
  */
 export async function postCustodianSignGrantPayload(
@@ -142,7 +145,9 @@ export async function postCustodianSignGrantPayload(
 ): Promise<Uint8Array> {
   const base = trimBase(custodianBaseUrl);
   const keySeg = encodeURIComponent(keyId);
-  const cborBody = encodeCborDeterministic({ payload: grantPayloadBytes });
+  const cborBody = encodeCborDeterministic({
+    payloadHash: grantPayloadInnerHash(grantPayloadBytes),
+  });
   const u8 =
     cborBody instanceof Uint8Array
       ? cborBody
@@ -167,8 +172,9 @@ export async function postCustodianSignGrantPayload(
 }
 
 /**
- * After Custodian returns Sign1 (payload = 32-byte digest), attach full grant
- * payload and bootstrap idtimestamp in unprotected headers for Forestrie-Grant decoding.
+ * After Custodian returns Sign1 (payload = the fields' inner hash), attach the
+ * grant's fields at -65538 for Forestrie-Grant decoding. No idtimestamp is
+ * attached (-65537 is retired, D5); a sequenced grant's receipt carries it.
  */
 export function mergeGrantHeadersIntoCustodianSign1(
   coseSign1Bytes: Uint8Array,
@@ -181,7 +187,6 @@ export function mergeGrantHeadersIntoCustodianSign1(
   }
   const unprotected = toHeaderMap(arr[1]);
   unprotected.set(HEADER_FORESTRIE_GRANT_V0, grantPayloadBytes);
-  unprotected.set(HEADER_IDTIMESTAMP, new Uint8Array(8));
   const next = [arr[0], unprotected, arr[2], arr[3]];
   return new Uint8Array(encodeCborDeterministic(next));
 }

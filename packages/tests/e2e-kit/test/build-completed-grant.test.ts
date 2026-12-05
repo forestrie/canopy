@@ -1,7 +1,7 @@
 /**
- * The completed grant the system specs present to canopy-api: the receipt
- * at 396 and the idtimestamp (the entry id's first half) at -65537, the
- * labels canopy-api's grant admission reads until it adopts -01.
+ * The completed grant the system specs present to canopy-api, in the -01
+ * form (protocol ADR-0072 D5): the one receipt in the array at 394, and no
+ * -65537; the receipt carries the idtimestamp.
  */
 import { describe, expect, it } from "vitest";
 import {
@@ -16,7 +16,7 @@ import {
 import { buildCompletedGrantBase64 } from "../src/bootstrap-grant-flow.js";
 
 describe("buildCompletedGrantBase64", () => {
-  it("attaches the receipt at 396 and the idtimestamp at -65537, signed bytes unchanged", () => {
+  it("attaches the one receipt at 394, signed bytes unchanged", () => {
     const protectedBstr = new Uint8Array([0xa1, 0x01, 0x26]);
     const payload = new Uint8Array(32).fill(7);
     const signature = new Uint8Array(64).fill(8);
@@ -28,20 +28,14 @@ describe("buildCompletedGrantBase64", () => {
     );
     const receipt = new Uint8Array([0xd2, 0x84, 0x01]);
     const completed = base64ToBytes(
-      buildCompletedGrantBase64(
-        bytesToForestrieGrantBase64(grant),
-        receipt,
-        "0102030405060708000000000000162e",
-      ),
+      buildCompletedGrantBase64(bytesToForestrieGrantBase64(grant), receipt),
     );
     const decoded = decodeCoseSign1(completed)!;
     expect(decoded.protectedBstr).toEqual(protectedBstr);
     expect(decoded.payloadBstr).toEqual(payload);
     expect(decoded.signature).toEqual(signature);
     const unprotected = coseUnprotectedToMap(decoded.unprotected);
-    expect(unprotected.get(396)).toEqual(receipt);
-    expect(unprotected.get(-65537)).toEqual(
-      new Uint8Array([1, 2, 3, 4, 5, 6, 7, 8]),
-    );
+    expect([...unprotected.keys()]).toEqual([394]);
+    expect(unprotected.get(394)).toEqual([receipt]);
   });
 });

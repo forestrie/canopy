@@ -7,8 +7,8 @@ import {
 } from "@forestrie/encoding";
 import {
   encodeGrantPayload,
+  grantPayloadInnerHash,
   HEADER_FORESTRIE_GRANT_V0,
-  HEADER_IDTIMESTAMP,
   uuidToBytes,
 } from "@forestrie/grant-builder";
 import type { Grant } from "@forestrie/grant-builder";
@@ -58,12 +58,6 @@ function toAbsoluteUrl(baseURL: string, location: string): string {
   if (location.startsWith("http")) return location;
   const base = baseURL.replace(/\/$/, "");
   return `${base}${location.startsWith("/") ? location : `/${location}`}`;
-}
-
-async function sha256(bytes: Uint8Array): Promise<Uint8Array> {
-  return new Uint8Array(
-    await crypto.subtle.digest("SHA-256", toArrayBuffer(bytes)),
-  );
 }
 
 async function signCoseSign1(opts: {
@@ -132,11 +126,11 @@ export async function mintByokBootstrapGrant(opts: {
   const grantPayload = encodeGrantPayload(grant);
   const sign1 = await signCoseSign1({
     keyPair: opts.rootKeyPair,
-    payload: await sha256(grantPayload),
+    // -01 (protocol ADR-0072 D3, D5): the fields' inner hash, no -65537.
+    payload: grantPayloadInnerHash(grantPayload),
     kid: x,
     unprotected: new Map<number, unknown>([
       [HEADER_FORESTRIE_GRANT_V0, grantPayload],
-      [HEADER_IDTIMESTAMP, new Uint8Array(8)],
     ]),
   });
   return { grantBase64: bytesToForestrieGrantBase64(sign1), grantData };

@@ -31,3 +31,14 @@ of the retired keys 7 (`signer`) / 8 (`kind`), and `must_reject: true` with
 `packages/libs/receipt-verify/test/grant-vectors.test.ts` (the latter reads
 this copy via a relative path rather than vendoring a second one, matching
 the pattern in `packages/libs/receipt-verify/test/checkpoint-receipt-kat39.test.ts`).
+
+## erc7710-statements.json
+
+Vendored byte for byte from forestrie/protocol `vectors/fixtures/` at
+[`a81bbd4`](https://github.com/forestrie/protocol/commit/a81bbd4f16403653b2a12d3bc0281c20fc39c6c7), where
+`vectors/SHA256SUMS` lists it as
+`a1b8ccf3f45ea1608d8b84637e60be97cf69b61b9f084c85431feb7ed89dfd67`.
+Regenerate in protocol, never here. Listed in `.prettierignore`.
+`packages/apps/canopy-api/test/register-statement-envelope.test.ts`
+registers its `delegation/D_AB-tag18` statement, a tag-18 COSE_Sign1
+signed KS256.

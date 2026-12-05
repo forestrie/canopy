@@ -1,8 +1,9 @@
 /**
  * KS256 Forestrie-Grant statements and a mocked ERC-1271 RPC for tests.
  *
- * The grant envelope is the custodian profile (payload = SHA-256(grant v0
- * CBOR), grant in unprotected -65538) with protected `alg` -65799 and a 65-byte
+ * The grant envelope is the custodian profile as -01 has it (payload = the
+ * inner hash of the grant's fields, which ride at unprotected -65538; protocol
+ * ADR-0072 D3) with protected `alg` -65799 and a 65-byte
  * Ethereum signature over `keccak256(Sig_structure)`, the digest canopy's
  * `verifyKs256CoseSign1`, arbor's sealer and univocity all use. Keys are
  * generated per test; nothing here is a captured fixture.
@@ -15,14 +16,11 @@ import {
 } from "@forestrie/encoding";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
-import { sha256 } from "@noble/hashes/sha256";
 import { COSE_ALG_KS256 } from "../../src/cose/cose-key.js";
 import { encodeGrantPayload } from "@forestrie/encoding";
 import type { Grant } from "../../src/grant/types.js";
-import {
-  HEADER_FORESTRIE_GRANT_V0,
-  HEADER_IDTIMESTAMP,
-} from "../../src/grant/transparent-statement.js";
+import { grantCommitmentHashFromGrant } from "../../src/grant/grant-commitment.js";
+import { HEADER_FORESTRIE_GRANT_V0 } from "../../src/grant/transparent-statement.js";
 
 /** ERC-1271 `isValidSignature(bytes32,bytes)` selector and magic value. */
 const ERC1271_MAGIC = "1626ba7e";
@@ -44,22 +42,22 @@ function addressOfSecretKey(secretKey: Uint8Array): Uint8Array {
 }
 
 /** `Forestrie-Grant <base64>` for a KS256-signed custodian-profile grant. */
-export function ks256ForestrieGrantAuthorization(
+export async function ks256ForestrieGrantAuthorization(
   grant: Grant,
   key: Ks256TestKey,
-): string {
-  const bytes = encodeKs256ForestrieGrant(grant, key);
+): Promise<string> {
+  const bytes = await encodeKs256ForestrieGrant(grant, key);
   let s = "";
   for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]!);
   return `Forestrie-Grant ${btoa(s)}`;
 }
 
-function encodeKs256ForestrieGrant(
+async function encodeKs256ForestrieGrant(
   grant: Grant,
   key: Ks256TestKey,
-): Uint8Array {
+): Promise<Uint8Array> {
   const grantPayload = encodeGrantPayload(grant);
-  const digest = sha256(grantPayload);
+  const digest = await grantCommitmentHashFromGrant(grant);
   const protectedInner = encodeCborDeterministic(
     new Map<number, unknown>([[1, COSE_ALG_KS256]]),
   );
@@ -67,7 +65,6 @@ function encodeKs256ForestrieGrant(
     encodeSigStructure(protectedInner, new Uint8Array(0), digest),
   );
   const unprot = new Map<number, Uint8Array>([
-    [HEADER_IDTIMESTAMP, new Uint8Array(8)],
     [HEADER_FORESTRIE_GRANT_V0, grantPayload],
   ]);
   return encodeCoseSign1Raw(

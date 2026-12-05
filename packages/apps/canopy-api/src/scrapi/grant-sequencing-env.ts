@@ -5,8 +5,8 @@ export interface GrantSequencingResult {
   innerHex: string;
   /** Owner log UUID (authority log). */
   ownerLogIdUuid: string;
-  /** True if resolveContent(inner) was already non-null (dedupe; did not enqueue). */
-  alreadySequenced: boolean;
+  /** True if the queue already held (owner log, inner), pending or sequenced: nothing was enqueued. */
+  duplicate: boolean;
 }
 
 export interface GrantSequencingEnv {

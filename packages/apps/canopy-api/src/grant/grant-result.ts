@@ -1,17 +1,24 @@
 /**
- * Result of decoding a SCITT transparent statement (Plan 0005): {@link Grant} from payload;
- * idtimestamp from unprotected header -65537 only; receipt from header 396.
+ * Result of decoding a Forestrie-Grant transparent statement: the grant
+ * from its -65538 fields, and its one receipt at 394 when it has been
+ * sequenced (protocol ADR-0072 D3, D5).
  */
 
 import type { Grant } from "./grant.js";
-import type { ParsedReceipt } from "./parsed-receipt.js";
 
 export interface GrantResult {
   /** Decoded grant (v0 wire: keys 1–6 only). */
   grant: Grant;
-  /** 8-byte big-endian idtimestamp from header -65537 (zeros when absent, e.g. bootstrap). */
-  idtimestamp: Uint8Array;
-  receipt?: ParsedReceipt;
-  /** Raw transparent statement bytes (for bootstrap COSE verify, etc.). */
+  /**
+   * The grant's entry-digest (D3): the inner hash of its -65538 fields,
+   * which is the payload its owner signed.
+   */
+  entryDigest: Uint8Array;
+  /**
+   * The receipt of inclusion at 394 (a -01 COSE_Sign1), absent before the
+   * grant is sequenced. Its ts-leaf-data carries the grant's idtimestamp.
+   */
+  receipt?: Uint8Array;
+  /** Raw transparent statement bytes (for the owner's COSE verify). */
   bytes: Uint8Array;
 }

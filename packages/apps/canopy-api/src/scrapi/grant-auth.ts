@@ -112,18 +112,22 @@ export const GrantAuthErrors = {
    * the envelope's stable reason.
    */
   statementRefused: (reason: string, detail: string) =>
-    grantAuthProblem(400, "Invalid Statement", detail, reason),
+    reason === "endorsement_invalid"
+      ? GrantAuthErrors.endorsementInvalid(detail)
+      : grantAuthProblem(400, "Invalid Statement", detail, reason),
   /**
    * Endorsement rejections (ADR-0065 §4 as protocol ADR-0071 §4 amends
    * it) — distinct reasons, and admission never falls back to the
-   * grantData binding when one of these fires.
+   * grantData binding when one of these fires. Only the protected header
+   * is read for an endorsement: the unprotected header is ignored (plan
+   * decision V45), so nothing there is refused.
    */
   endorsementInvalid: (detail?: string) =>
     grantAuthProblem(
       403,
       "Forbidden",
       detail ??
-        "Session-key endorsement is malformed, misplaced (anywhere but protected kcwt), of the wrong algorithm, or not a version 3 token.",
+        "Session-key endorsement is malformed, at the retired protected -65801, of the wrong algorithm, or not a version 3 token.",
       "endorsement_invalid",
     ),
   endorsementRootMismatch: (detail?: string) =>

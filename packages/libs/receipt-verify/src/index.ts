@@ -31,8 +31,10 @@ export {
   byteStringContent,
   dataHashInput,
   protectedByteStringContent,
+  protectedHeaderAlg,
   protectedHeaderItem,
   readStatementEnvelope,
+  readUnprotectedHeader,
   statementEntryDigest,
 } from "./statement-entry-digest.js";
 export type { StatementEnvelope } from "./statement-entry-digest.js";

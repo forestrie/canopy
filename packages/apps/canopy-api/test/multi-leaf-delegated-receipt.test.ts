@@ -1,50 +1,44 @@
 /**
- * Offline reproduction for auth-data-log-chain parent grant verification:
- * delegated seal at mmrIndex > 0 (non-empty inclusion path), detached peak payload.
+ * A delegated -01 grant receipt at mmrIndex 1 (a non-empty inclusion path):
+ * the receipt carries a label-1000 delegation certificate and is signed by
+ * the delegated key over the peak the grant's leaf reaches (protocol
+ * ADR-0072 D1, D10). The resolver chains the certificate to the owner
+ * log's custody root.
  *
  * Distinguishes:
- * - (A) missing delegation cert on hydrated/assembled receipt → signature-failed
- * - (B) wrong peak bytes → signature-failed
- * - happy path with cert + correct peak → ok
+ * - happy path with cert and the true sibling → ok
+ * - (A) missing delegation certificate → signature-failed
+ * - (B) a sibling that reaches another peak → signature-failed
  */
 
+import { encodeTsLeafData, includedPeak } from "@forestrie/receipt-verify";
 import { importEs256PublicKeyFromGrantDataXy64 } from "../src/scrapi/custodian-grant.js";
-import { grantAuthorize } from "../src/scrapi/auth-grant.js";
+import { grantAuthorizeDetailed } from "../src/scrapi/auth-grant.js";
 import type { Grant } from "../src/grant/grant.js";
-import type { GrantResult } from "../src/grant/grant-result.js";
 import { grantCommitmentHashFromGrant } from "../src/grant/grant-commitment.js";
-import {
-  extractDelegationCertBytes,
-  resolveReceiptVerifyKey,
-} from "../src/grant/delegation-verify.js";
-import { univocityLeafHash } from "../src/grant/leaf-commitment.js";
-import {
-  parseReceipt,
-  verifyReceiptInclusionFromParsed,
-} from "../src/grant/receipt-verify.js";
+import { resolveReceiptVerifyKey } from "../src/grant/delegation-verify.js";
+import { decodeTransparentStatement } from "../src/grant/transparent-statement.js";
 import { uuidToBytes } from "../src/grant/uuid-bytes.js";
-import type { Proof } from "@forestrie/merklelog";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
-  buildDelegatedDetachedPeakReceipt,
+  buildDelegationCert,
   generateP256KeyPair,
-  peakForLeafProof,
-  positionCommittedInteriorHash,
 } from "./helpers/delegated-receipt-fixtures.js";
-import { inclusionProofForIndex } from "./helpers/mmr-inclusion-proof.js";
+import { encodeCustodianProfileForestrieGrant } from "./helpers/custodian-transparent-grant.js";
+import {
+  inclusionReceipt,
+  RECEIPT_PROTECTED_HEADER,
+} from "./helpers/grant-receipt-01.js";
 
-const IDTIMESTAMP_LEAF0 = new Uint8Array(8).fill(0x01);
-const IDTIMESTAMP_LEAF1 = new Uint8Array(8).fill(0x02);
+const IDTIMESTAMP_LEAF1 = 0x0202020202020202n;
+const OWNER_LOG_ID = "660e8400-e29b-41d4-a716-446655440001";
 
 let custodyRoot: CryptoKeyPair;
 let delegated: CryptoKeyPair;
 let custodyVerifyKey: CryptoKey;
-
-/** Two-leaf MMR: sibling leaf hashes at indices 0 and 1. */
-let leaf0Hash: Uint8Array;
-let leaf1Hash: Uint8Array;
-let proofLeaf1: Uint8Array[];
-let peakForLeaf1: Uint8Array;
+let delegationCert: Uint8Array;
+/** The node value at index 0, the sibling on leaf 1's path. */
+const leaf0Value = new Uint8Array(32).fill(0x10);
 
 beforeAll(async () => {
   custodyRoot = await generateP256KeyPair();
@@ -58,25 +52,14 @@ beforeAll(async () => {
   custodyVerifyKey = await importEs256PublicKeyFromGrantDataXy64(
     custodyRaw.slice(1),
   );
-
-  const grant0 = grantWithData(new Uint8Array(64).fill(0xaa));
-  const grant1 = grantWithData(new Uint8Array(64).fill(0xbb));
-  const inner0 = await grantCommitmentHashFromGrant(grant0);
-  const inner1 = await grantCommitmentHashFromGrant(grant1);
-  leaf0Hash = await univocityLeafHash(IDTIMESTAMP_LEAF0, inner0);
-  leaf1Hash = await univocityLeafHash(IDTIMESTAMP_LEAF1, inner1);
-
-  const getHash = (i: bigint) => (i === 0n ? leaf0Hash : leaf1Hash);
-  proofLeaf1 = inclusionProofForIndex(getHash, 1n, 1n);
-  expect(proofLeaf1).toHaveLength(1);
-  expect(proofLeaf1[0]).toEqual(leaf0Hash);
-
-  const proof: Proof = { path: proofLeaf1, mmrIndex: 1n };
-  peakForLeaf1 = await peakForLeafProof(leaf1Hash, proof);
+  const delegatedRaw = new Uint8Array(
+    (await crypto.subtle.exportKey("raw", delegated.publicKey)) as ArrayBuffer,
+  );
+  delegationCert = await buildDelegationCert(custodyRoot, delegatedRaw);
 });
 
 function grantWithData(grantData: Uint8Array): Grant {
-  const owner = uuidToBytes("660e8400-e29b-41d4-a716-446655440001");
+  const owner = uuidToBytes(OWNER_LOG_ID);
   return {
     logId: owner,
     ownerLogId: owner,
@@ -87,250 +70,110 @@ function grantWithData(grantData: Uint8Array): Grant {
   };
 }
 
-function grantResultAtLeaf1(
-  grant: Grant,
-  receiptCoseBytes: Uint8Array,
-  explicitPeak: Uint8Array | null,
-): GrantResult {
-  const parsed = parseReceipt(receiptCoseBytes);
-  return {
-    grant,
-    idtimestamp: IDTIMESTAMP_LEAF1,
-    receipt: {
-      coseSign1Bytes: receiptCoseBytes,
-      explicitPeak,
-      proof: parsed.proof,
-    },
-    bytes: new Uint8Array(0),
-  };
+async function authorize(grant: Grant, receipt: Uint8Array) {
+  const grantResult = await decodeTransparentStatement(
+    await encodeCustodianProfileForestrieGrant(
+      grant,
+      custodyRoot.privateKey,
+      new Uint8Array(16).fill(0x42),
+      receipt,
+    ),
+  );
+  return grantAuthorizeDetailed(grantResult, {
+    enforceInclusion: true,
+    resolveReceiptAuthority: async (_owner, receiptCbor) =>
+      (await resolveReceiptVerifyKey(receiptCbor, custodyVerifyKey))
+        ?.verifyKeys ?? null,
+  });
 }
 
-describe("multi-leaf delegated detached receipt (mmrIndex=1)", () => {
-  it("verifies with delegation cert and correct peak (happy path)", async () => {
+describe("multi-leaf delegated -01 receipt (mmrIndex=1)", () => {
+  it("grantAuthorize accepts it with the delegation cert", async () => {
     const grant = grantWithData(new Uint8Array(64).fill(0xbb));
-    const proof: Proof = { path: proofLeaf1, mmrIndex: 1n };
-    const receipt = await buildDelegatedDetachedPeakReceipt({
-      delegated,
-      custodyRoot,
-      peak: peakForLeaf1,
-      proof,
-      includeDelegationCert: true,
+    const { receipt } = await inclusionReceipt({
+      signer: delegated.privateKey,
+      entryDigest: await grantCommitmentHashFromGrant(grant),
+      idtimestamp: IDTIMESTAMP_LEAF1,
+      mmrIndex: 1n,
+      path: [leaf0Value],
+      delegationCert,
     });
-
-    const resolved = await resolveReceiptVerifyKey(receipt, custodyVerifyKey);
-    expect(resolved).not.toBeNull();
-    expect(resolved!.verifyKeys.length).toBeGreaterThanOrEqual(2);
-
-    const outcome = await verifyReceiptInclusionFromParsed(
-      grant,
-      IDTIMESTAMP_LEAF1,
-      null,
-      proof,
-      {
-        receiptCoseBytes: receipt,
-        receiptVerifyKeys: resolved!.verifyKeys,
-      },
-    );
-    expect(outcome).toBe("ok");
+    expect(await authorize(grant, receipt)).toEqual({ ok: true });
   });
 
-  it("verifies a peak built the go way H(pos=3 || leaf0 || leaf1) (non-circular)", async () => {
-    // Build the signed detached peak independently of calculateRoot, mirroring
-    // go-merklelog / the MMR profile: interior node = H(pos_BE8 || left || right).
-    // For the size-3 MMR the peak node's 1-based position is 3. This fails
-    // before the position-commitment fix (calculateRoot omitted pos) and passes
-    // only after it.
+  it("the peak is the go-merklelog node H(pos=3 || leaf0 || leaf1) (non-circular)", async () => {
     const grant = grantWithData(new Uint8Array(64).fill(0xbb));
-    const proof: Proof = { path: proofLeaf1, mmrIndex: 1n };
-    const goPeak = await positionCommittedInteriorHash(
-      3n,
-      leaf0Hash,
-      leaf1Hash,
+    const entryDigest = await grantCommitmentHashFromGrant(grant);
+    const tsLeafData = encodeTsLeafData(IDTIMESTAMP_LEAF1);
+    // leaf1 = H(0x00 || pos=2 || H(ts-leaf-data) || entry-digest) (D1).
+    const leaf1 = await sha256(
+      new Uint8Array([0x00]),
+      u64Be(2n),
+      await sha256(tsLeafData),
+      entryDigest,
     );
-
-    // The fixture peak (via calculateRoot) must agree with the go-derived peak.
-    expect(Buffer.from(peakForLeaf1).toString("hex")).toBe(
-      Buffer.from(goPeak).toString("hex"),
-    );
-
-    const receipt = await buildDelegatedDetachedPeakReceipt({
-      delegated,
-      custodyRoot,
-      peak: goPeak,
-      proof,
-      includeDelegationCert: true,
-    });
-
-    const resolved = await resolveReceiptVerifyKey(receipt, custodyVerifyKey);
-    expect(resolved).not.toBeNull();
-
-    const outcome = await verifyReceiptInclusionFromParsed(
-      grant,
-      IDTIMESTAMP_LEAF1,
-      null,
-      proof,
+    const expected = await sha256(u64Be(3n), leaf0Value, leaf1);
+    const { peak } = await includedPeak(
       {
-        receiptCoseBytes: receipt,
-        receiptVerifyKeys: resolved!.verifyKeys,
+        protectedHeader: RECEIPT_PROTECTED_HEADER,
+        extras: new Map(),
+        proofs: [{ mmrIndex: 1n, path: [leaf0Value], tsLeafData }],
+        payload: null,
+        signature: new Uint8Array(64),
       },
+      entryDigest,
     );
-    expect(outcome).toBe("ok");
+    expect(peak).toEqual(expected);
   });
 
-  it("(A) fails signature when delegation cert is omitted (hydrate without cert copy)", async () => {
+  it("(A) fails signature when the delegation cert is omitted", async () => {
     const grant = grantWithData(new Uint8Array(64).fill(0xbb));
-    const proof: Proof = { path: proofLeaf1, mmrIndex: 1n };
-    const receipt = await buildDelegatedDetachedPeakReceipt({
-      delegated,
-      custodyRoot,
-      peak: peakForLeaf1,
-      proof,
-      includeDelegationCert: false,
+    const { receipt } = await inclusionReceipt({
+      signer: delegated.privateKey,
+      entryDigest: await grantCommitmentHashFromGrant(grant),
+      idtimestamp: IDTIMESTAMP_LEAF1,
+      mmrIndex: 1n,
+      path: [leaf0Value],
     });
-
-    expect(
-      extractDelegationCertBytes(parseReceipt(receipt).coseSign1[1]),
-    ).toBeNull();
-
-    const resolved = await resolveReceiptVerifyKey(receipt, custodyVerifyKey);
-    expect(resolved?.verifyKeys).toEqual([custodyVerifyKey]);
-
-    const outcome = await verifyReceiptInclusionFromParsed(
-      grant,
-      IDTIMESTAMP_LEAF1,
-      null,
-      proof,
-      {
-        receiptCoseBytes: receipt,
-        receiptVerifyKeys: resolved!.verifyKeys,
-      },
-    );
-    expect(outcome).toBe("signature-failed");
+    expect(await authorize(grant, receipt)).toMatchObject({
+      ok: false,
+      outcome: "signature-failed",
+      hasDelegationCert: false,
+    });
   });
 
-  it("(B) fails signature when peak signed does not match inclusion proof path", async () => {
+  it("(B) fails signature when the path reaches another peak", async () => {
     const grant = grantWithData(new Uint8Array(64).fill(0xbb));
-    const proof: Proof = { path: proofLeaf1, mmrIndex: 1n };
-    const wrongPeak = new Uint8Array(32).fill(0xee);
-    const receipt = await buildDelegatedDetachedPeakReceipt({
-      delegated,
-      custodyRoot,
-      peak: wrongPeak,
-      proof,
-      includeDelegationCert: true,
+    const { receipt } = await inclusionReceipt({
+      signer: delegated.privateKey,
+      entryDigest: await grantCommitmentHashFromGrant(grant),
+      idtimestamp: IDTIMESTAMP_LEAF1,
+      mmrIndex: 1n,
+      path: [leaf0Value],
+      delegationCert,
     });
-
-    const resolved = await resolveReceiptVerifyKey(receipt, custodyVerifyKey);
-    expect(resolved).not.toBeNull();
-
-    const outcome = await verifyReceiptInclusionFromParsed(
-      grant,
-      IDTIMESTAMP_LEAF1,
-      null,
-      proof,
-      {
-        receiptCoseBytes: receipt,
-        receiptVerifyKeys: resolved!.verifyKeys,
-      },
-    );
-    expect(outcome).toBe("signature-failed");
-  });
-
-  it("grantAuthorize accepts multi-leaf delegated parent grant with cert", async () => {
-    const grant = grantWithData(new Uint8Array(64).fill(0xbb));
-    const proof: Proof = { path: proofLeaf1, mmrIndex: 1n };
-    const receipt = await buildDelegatedDetachedPeakReceipt({
-      delegated,
-      custodyRoot,
-      peak: peakForLeaf1,
-      proof,
-      includeDelegationCert: true,
+    // The same receipt presented for another grant at leaf 1.
+    const other = grantWithData(new Uint8Array(64).fill(0xcc));
+    expect(await authorize(other, receipt)).toMatchObject({
+      ok: false,
+      outcome: "signature-failed",
+      hasDelegationCert: true,
     });
-
-    const resolveReceiptAuthority = async (
-      _ownerLogIdLowerHex32: string,
-      receiptCoseBytes: Uint8Array,
-    ) => {
-      const r = await resolveReceiptVerifyKey(
-        receiptCoseBytes,
-        custodyVerifyKey,
-      );
-      return r?.verifyKeys ?? null;
-    };
-
-    const result = await grantAuthorize(
-      grantResultAtLeaf1(grant, receipt, null),
-      {
-        enforceInclusion: true,
-        resolveReceiptAuthority,
-      },
-    );
-    expect(result).toBeNull();
-  });
-
-  it("grantAuthorize rejects multi-leaf parent when delegation cert missing", async () => {
-    const grant = grantWithData(new Uint8Array(64).fill(0xbb));
-    const proof: Proof = { path: proofLeaf1, mmrIndex: 1n };
-    const receipt = await buildDelegatedDetachedPeakReceipt({
-      delegated,
-      custodyRoot,
-      peak: peakForLeaf1,
-      proof,
-      includeDelegationCert: false,
-    });
-
-    const resolveReceiptAuthority = async (
-      _ownerLogIdLowerHex32: string,
-      receiptCoseBytes: Uint8Array,
-    ) => {
-      const r = await resolveReceiptVerifyKey(
-        receiptCoseBytes,
-        custodyVerifyKey,
-      );
-      return r?.verifyKeys ?? null;
-    };
-
-    const result = await grantAuthorize(
-      grantResultAtLeaf1(grant, receipt, null),
-      {
-        enforceInclusion: true,
-        resolveReceiptAuthority,
-      },
-    );
-    expect(result).not.toBeNull();
-    expect(result instanceof Response).toBe(true);
-    if (result instanceof Response) {
-      expect(result.status).toBe(403);
-      const body = new Uint8Array(await result.arrayBuffer());
-      const text = new TextDecoder().decode(body);
-      expect(text).toMatch(/signature did not verify/i);
-    }
-  });
-
-  it("assembled receipt without cert matches buildReceiptForEntry omission regression", async () => {
-    const proof: Proof = { path: proofLeaf1, mmrIndex: 1n };
-    const withCert = await buildDelegatedDetachedPeakReceipt({
-      delegated,
-      custodyRoot,
-      peak: peakForLeaf1,
-      proof,
-      includeDelegationCert: true,
-    });
-    const withoutCert = await buildDelegatedDetachedPeakReceipt({
-      delegated,
-      custodyRoot,
-      peak: peakForLeaf1,
-      proof,
-      includeDelegationCert: false,
-    });
-
-    expect(
-      extractDelegationCertBytes(parseReceipt(withCert).coseSign1[1]),
-    ).not.toBeNull();
-    expect(
-      extractDelegationCertBytes(parseReceipt(withoutCert).coseSign1[1]),
-    ).toBeNull();
-    expect(parseReceipt(withoutCert).proof.mmrIndex).toBe(1n);
-    expect(parseReceipt(withoutCert).proof.path).toHaveLength(1);
   });
 });
+
+function u64Be(n: bigint): Uint8Array {
+  const out = new Uint8Array(8);
+  new DataView(out.buffer).setBigUint64(0, n, false);
+  return out;
+}
+
+async function sha256(...parts: Uint8Array[]): Promise<Uint8Array> {
+  const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
+  let off = 0;
+  for (const p of parts) {
+    all.set(p, off);
+    off += p.length;
+  }
+  return new Uint8Array(await crypto.subtle.digest("SHA-256", all));
+}

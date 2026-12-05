@@ -25,20 +25,24 @@
 import type { ReceiptVerifyKey } from "../env/receipt-authority-resolver.js";
 import { isTrustRootUnresolved } from "../env/receipt-authority-resolver.js";
 import { decodeCborDeterministic } from "@forestrie/encoding";
+import {
+  ReceiptRefusal,
+  decodeInclusionReceipt,
+} from "@forestrie/receipt-verify";
 import type { GrantResult } from "../grant/types.js";
 import { decodeTransparentStatement } from "../grant/transparent-statement.js";
-import { parseReceipt } from "../grant/receipt-verify.js";
 import {
-  verifyReceiptInclusionFromParsed,
-  type ReceiptInclusionVerifyOutcome,
-} from "../grant/receipt-verify.js";
-import { extractDelegationCertBytes } from "../grant/delegation-verify.js";
+  verifyGrantReceipt,
+  type GrantReceiptVerifyOutcome,
+} from "../grant/grant-receipt-verify.js";
+import { DELEGATION_CERT_LABEL } from "../grant/delegation-verify.js";
 import { logIdBytesToCustodianLowerHex } from "../grant/uuid-bytes.js";
 import type { ReceiptAuthorityResolver } from "../env/receipt-authority-resolver.js";
 import { CBOR_CONTENT_TYPES } from "../cbor-api/cbor-content-types.js";
 import { cborResponse } from "../cbor-api/cbor-response.js";
 import { getContentSize } from "../cbor-api/cbor-request.js";
 import { ClientErrors, ServerErrors } from "../cbor-api/problem-details.js";
+import { GrantAuthErrors } from "./grant-auth.js";
 
 /**
  * Retry-After (seconds) for a receipt whose trust root is not yet resolvable.
@@ -83,10 +87,15 @@ function readParentGrantField(body: unknown): unknown {
 }
 
 /** Raw transparent-statement bytes → GrantResult; Response (400) on decode failure. */
-function decodeForestrieGrantBytes(bytes: Uint8Array): GrantResult | Response {
+async function decodeForestrieGrantBytes(
+  bytes: Uint8Array,
+): Promise<GrantResult | Response> {
   try {
-    return decodeTransparentStatement(bytes);
+    return await decodeTransparentStatement(bytes);
   } catch (e) {
+    if (e instanceof ReceiptRefusal) {
+      return GrantAuthErrors.statementRefused(e.reason, e.message);
+    }
     const msg =
       e instanceof Error ? e.message : "Invalid transparent statement";
     return ClientErrors.badRequest(msg);
@@ -94,7 +103,9 @@ function decodeForestrieGrantBytes(bytes: Uint8Array): GrantResult | Response {
 }
 
 /** base64 (std or url) → transparent statement → GrantResult; Response on failure. */
-function decodeForestrieGrantToken(token: string): GrantResult | Response {
+async function decodeForestrieGrantToken(
+  token: string,
+): Promise<GrantResult | Response> {
   let bytes: Uint8Array;
   try {
     const binary = atob(token.replace(/-/g, "+").replace(/_/g, "/"));
@@ -131,8 +142,8 @@ export type {
 
 /**
  * Read the signed grant from `Authorization: Forestrie-Grant <base64>`:
- * base64-decode → COSE-decode → GrantResult (grant from payload, idtimestamp from
- * unprotected header -65537, receipt from header 396). No fetch.
+ * base64-decode → COSE-decode → GrantResult (grant from its -65538 fields, whose
+ * inner hash is the payload; its one receipt from header 394). No fetch.
  *
  * This is the **credential** for the request — the COSE signature proves possession of the
  * issuing authority's key. See
@@ -142,7 +153,9 @@ export type {
  *
  * @returns GrantResult or a Response to return (401 missing/wrong scheme, 400/403 invalid).
  */
-export function getGrantFromRequest(request: Request): GrantResult | Response {
+export async function getGrantFromRequest(
+  request: Request,
+): Promise<GrantResult | Response> {
   const auth = request.headers.get("Authorization");
   if (!auth || typeof auth !== "string") {
     return unauthorizedGrantRequired();
@@ -222,30 +235,32 @@ export async function getParentGrantFromRequest(
   return decodeForestrieGrantBytes(parentGrant);
 }
 
-function hasDelegationCertOnReceiptBytes(
-  receiptCoseBytes: Uint8Array,
-): boolean {
+function hasDelegationCertOnReceiptBytes(receiptCbor: Uint8Array): boolean {
   try {
-    const { coseSign1 } = parseReceipt(receiptCoseBytes);
-    return extractDelegationCertBytes(coseSign1[1]) != null;
+    const cert = decodeInclusionReceipt(receiptCbor).extras.get(
+      DELEGATION_CERT_LABEL,
+    );
+    return cert instanceof Uint8Array && cert.length > 0;
   } catch {
     return false;
   }
 }
 
 function forbiddenForReceiptOutcome(
-  outcome: ReceiptInclusionVerifyOutcome,
+  outcome: GrantReceiptVerifyOutcome,
+  reason: string | undefined,
   extensions?: Record<string, unknown>,
 ): Response {
   const detail =
-    outcome === "signature-failed-inclusion-ok"
-      ? "Grant receipt COSE signature did not verify against the owner-log receipt authority, but the MMR inclusion proof matches (check delegation cert, trust-root, and detached peak signing)."
-      : outcome === "signature-failed"
-        ? "Grant receipt COSE signature did not verify against the owner-log receipt authority (check delegation cert on the receipt and trust-root configuration)."
-        : outcome === "inclusion-failed"
-          ? "Grant receipt MMR inclusion proof does not bind this grant commitment to the signed peak (idtimestamp, grant payload, or proof path mismatch)."
-          : "Grant receipt verification could not resolve signing keys.";
-  return ClientErrors.forbidden(detail, extensions);
+    outcome === "signature-failed"
+      ? "Grant receipt COSE signature did not verify over the peak the grant's leaf reaches, under the owner-log receipt authority (check delegation cert on the receipt and trust-root configuration)."
+      : outcome === "inclusion-failed"
+        ? "Grant receipt is not a -01 receipt of inclusion for this grant (its fields, the receipt's ts-leaf-data, or its proof path)."
+        : "Grant receipt verification could not resolve signing keys.";
+  return ClientErrors.forbidden(
+    reason ? `${detail} (${reason})` : detail,
+    reason ? { ...extensions, reason } : extensions,
+  );
 }
 
 /**
@@ -268,24 +283,12 @@ export async function grantAuthorizeDetailed(
 ): Promise<GrantAuthorizeResult> {
   if (!env.enforceInclusion) return { ok: true };
 
-  if (grantResult.receipt == null) {
+  const { grant, entryDigest, receipt } = grantResult;
+  if (receipt == null) {
     return {
       ok: false,
       response: ClientErrors.forbidden(
-        "Grant artifact must be a SCITT transparent statement with receipt (unprotected header 396) when inclusion is required.",
-      ),
-      outcome: "no-verify-keys",
-      verifyKeyCount: 0,
-      hasDelegationCert: false,
-    };
-  }
-
-  const { grant, idtimestamp, receipt } = grantResult;
-  if (!idtimestamp || idtimestamp.length < 8) {
-    return {
-      ok: false,
-      response: ClientErrors.forbidden(
-        "Grant must be completed (idtimestamp required for receipt verification).",
+        "Grant artifact must be a transparent statement with its one receipt at unprotected header 394 when inclusion is required.",
       ),
       outcome: "no-verify-keys",
       verifyKeyCount: 0,
@@ -305,27 +308,13 @@ export async function grantAuthorizeDetailed(
     };
   }
 
-  if (!receipt.coseSign1Bytes?.length) {
-    return {
-      ok: false,
-      response: ClientErrors.forbidden(
-        "Grant receipt is missing raw COSE Sign1 bytes for verification.",
-      ),
-      outcome: "no-verify-keys",
-      verifyKeyCount: 0,
-      hasDelegationCert: false,
-    };
-  }
-
-  const hasDelegationCert = hasDelegationCertOnReceiptBytes(
-    receipt.coseSign1Bytes,
-  );
+  const hasDelegationCert = hasDelegationCertOnReceiptBytes(receipt);
 
   let receiptVerifyKeys: ReceiptVerifyKey[];
   try {
     const keys = await env.resolveReceiptAuthority(
       logIdBytesToCustodianLowerHex(grant.ownerLogId),
-      receipt.coseSign1Bytes,
+      receipt,
       env.ks256ChainId?.trim() || undefined,
     );
     if (!keys?.length) {
@@ -376,15 +365,10 @@ export async function grantAuthorizeDetailed(
     };
   }
 
-  const outcome = await verifyReceiptInclusionFromParsed(
-    grant,
-    idtimestamp,
-    receipt.explicitPeak,
-    receipt.proof,
-    {
-      receiptCoseBytes: receipt.coseSign1Bytes,
-      receiptVerifyKeys,
-    },
+  const { outcome, reason } = await verifyGrantReceipt(
+    entryDigest,
+    receipt,
+    receiptVerifyKeys,
   );
   if (outcome !== "ok") {
     const extensions = options?.problemExtensions
@@ -396,8 +380,9 @@ export async function grantAuthorizeDetailed(
       : undefined;
     return {
       ok: false,
-      response: forbiddenForReceiptOutcome(outcome, extensions),
+      response: forbiddenForReceiptOutcome(outcome, reason, extensions),
       outcome,
+      reason,
       verifyKeyCount: receiptVerifyKeys.length,
       hasDelegationCert,
     };

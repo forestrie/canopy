@@ -77,24 +77,25 @@ Keys **7** (`signer`) and **8** (`kind`) are **rejected** by decoders. There is 
 
 ### 3.2 Custodian transparent statement profile
 
-For `**Authorization: Forestrie-Grant**`, the bytes are a **COSE Sign1** “transparent statement” where:
+For `**Authorization: Forestrie-Grant**`, the bytes are a **COSE Sign1** “transparent statement” in the MMR profile draft -01 form (protocol ADR-0072 D3, D5), tag 18 or untagged, where:
 
-- **Payload** = **32-byte** `SHA-256(inner grant v0 CBOR)` (digest ties signature to exact grant bytes).
-- **Unprotected** header `**-65538**` = **full** grant v0 CBOR (embedded copy).
-- `**-65537**` = **idtimestamp** (8 bytes), required for **completed** grants on receipt paths.
-- `**396**` = embedded **receipt** COSE Sign1 (MMR inclusion proof) when not on a bootstrap / first-grant shortcut path.
+- **Payload** = the **32-byte grant commitment hash** of §3.3, the inner hash of the grant's fields. It is the grant's **entry-digest**: what the sequencing queue holds and what the leaf commits.
+- **Unprotected** header `**-65538**` = the grant's fields (inner grant v0 CBOR). Decoding recomputes the inner hash from them and refuses a payload that differs (`grant_payload_mismatch`). It refuses, with the same reason, a `logId` or `ownerLogId` whose leading 16 bytes are not zero: a grant's pre-image then begins `0x00…` and cannot be a statement's data-hash input, which begins `d2 84` (protocol ADR-0072 D3).
+- `**394**` = the **receipts** array. A **completed** grant carries exactly one receipt of inclusion there (`receipt_count` otherwise): tag 18, a detached payload, one proof `[index, path, ts-leaf-data]` under `396`, signed over the peak. The grant's **idtimestamp** is the receipt's ts-leaf-data; no unprotected header carries it (`-65537` is retired). A grant not yet sequenced carries no 394.
 
-Decoding checks digest **matches** embedded grant bytes (`transparent-statement.ts`).
+`grantAuthorize` verifies the receipt on the grant's entry-digest (`grant-receipt-verify.ts`): the leaf is rebuilt from that digest and the receipt's own ts-leaf-data, and the signature is checked over the peak the path reaches.
+
+The Custodian signs the inner hash as given: canopy sends it as `payloadHash` to `POST /api/keys/{keyId}/sign` and attaches `-65538` to the result (`custodian-grant.ts`).
 
 ### 3.3 Grant commitment (what the chain commits)
 
-The **grant commitment hash** (leaf **inner** hash input, modulo idtimestamp) is:
+The **grant commitment hash** (the grant's **entry-digest**, and its signed payload, §3.2) is:
 
 `SHA-256( logId(32) || grant_flags(32) || maxHeight_be(8) || minGrowth_be(8) || ownerLogId(32) || grantData )`
 
 - `**grant**` on wire is 8 bytes; the preimage pads it to 32 bytes (`grant-commitment.ts`).
 - `**PublishGrant.request**` / `**GC_***` is **not** in this preimage (may exist on-chain only).
-- **Idtimestamp** is **not** in the grant preimage; it participates in the **leaf** hash with the commitment hash (`ARC-0001` §5.3).
+- **Idtimestamp** is **not** in the grant preimage; it participates in the **leaf** value with the commitment hash and the leaf's position, as ts-leaf-data (protocol ADR-0072 D1).
 
 Anything **not** in this preimage cannot be enforced by comparing to on-chain **PublishGrant** commitment—only by ancillary policy.
 
@@ -156,7 +157,7 @@ A **creation** grant has no receipt yet — it is being submitted to be sealed f
 | **B. Child auth first**                | Target uninitialized; `ownerLogId` is an **initialized** parent; `GF_AUTH_LOG` class; create+extend; 64-byte `grantData` | COSE verifies against the grant's own `grantData` x‖y; the parent must be MMRS-initialized                                                                                                                            | none                                                                              |
 | **C. Child data first — root-owned**   | Target uninitialized; `GF_DATA_LOG` (not auth); `ownerLogId ==` the bootstrap root `R`; 64-byte `grantData`              | COSE verifies against the **genesis** key; readiness is `isLogInitializedMmrs(R)`                                                                                                                                     | none (`R` is the anchor)                                                          |
 | **C. Child data first — intermediate** | as above, but `ownerLogId` is an intermediate auth log `A` (`!= R`)                                                      | `grantAuthorize` verifies **`A`'s** completed creation-grant receipt up to `R`; that grant must create `A` (logId match); the data grant's COSE then verifies against **`A`'s** authority key (`A`'s `grantData` x‖y) | **required**: `A`'s completed creation grant                                      |
-| **D. Receipt-backed**                  | Target **initialized** (or no `bootstrapEnv`), or any case not matching A–C                                              | `grantAuthorize`: the grant's own embedded **receipt** (idtimestamp + MMR inclusion + signature by the owner-log receipt authority)                                                                                   | none                                                                              |
+| **D. Receipt-backed**                  | Target **initialized** (or no `bootstrapEnv`), or any case not matching A–C                                              | `grantAuthorize`: the grant's own embedded **receipt** at 394 (ts-leaf-data + MMR inclusion + signature by the owner-log receipt authority)                                                                           | none                                                                              |
 
 Only path **C-intermediate** consumes the request body; every other path ignores it. If `bootstrapEnv` is unset, only **D** applies for acceptance (queue still required).
 
@@ -174,7 +175,8 @@ After resolving `Authorization: Forestrie-Grant` to a `Grant`:
 4. `grantData` non-empty; the **signer source** is resolved from exactly one place ([protocol ADR-0071 §4](https://github.com/forestrie/protocol/blob/main/adr/adr-0071-session-key-endorsement-in-kcwt.md), amending [ADR-0065 §4](https://github.com/forestrie/protocol/blob/main/adr/adr-0065-endorsed-session-key-admission.md); `scrapi/endorsed-signer.ts`):
    - **No endorsement** on the statement: the COSE `kid` must match `statementSignerBindingBytes(grant)` (or the 16-byte custodian kid for a 64-byte `grantData`), and the signature is verified under `grantData` (`signer_mismatch` if the kid does not match).
    - **An endorsement at protected `kcwt` (13)** (a passkey **session-key endorsement**, the version 3 CWT `@forestrie/receipt-verify` builds and verifies): it must verify under the **`grantData` root** (kid pinned to root x; UV required iff the grant carries `GF_REQUIRES_USER_VERIFICATION`; window `[nbf, exp)`, NumericDate seconds, checked against canopy's clock on every request). The binding then becomes the **`cnf` key's x** and the statement is verified under the `cnf` key. Present-but-invalid is a **403** with a distinct reason — `endorsement_invalid`, `endorsement_root_mismatch`, `endorsement_uv_required`, `endorsement_expired` — and admission **never falls back** to `grantData`; the custodian 16-byte branch is not consulted.
-   - An endorsement **anywhere else** — `kcwt` in the unprotected header, or the retired `-65801` in either header — is `endorsement_invalid`, as is a version 2 or version 1 token.
+   - The retired `-65801` in the **protected** header is `endorsement_invalid`, as is a version 2 or version 1 token.
+   - The **unprotected** header is ignored uniformly (plan decision V45; [protocol ADR-0072](https://github.com/forestrie/protocol/blob/main/adr/adr-0072-mmr-profile-01-adoption.md) D4): no label there is an endorsement or a reason to refuse the statement. A `kcwt` or `-65801` there is not read, and a `-65800` there is no WebAuthn envelope; only an entry whose own `alg` is `-65800` is refused (step 3).
    - The endorsement sits in the protected header, so the statement's signature covers it and the leaf commits it; offline, `verifyEndorsedLeaf` walks the same chain from public artifacts.
 
 Full envelope verification on `/entries` against `K(owner)` is a known gap; the `kid` binding is `grantData`-only (or a session key `grantData` has endorsed within its window) and must stay tied to the **commitment** (see [§4](#4-signer-commitments-vs-actual-grant-envelope-signer)).
@@ -267,7 +269,7 @@ The parent grant for an intermediate child-data registration ([§6](#6-register-
 { parentGrant: <bstr> }   ; raw COSE Sign1 bytes of the parent's completed transparent statement
 ```
 
-- `parentGrant` is **raw bytes** (a CBOR byte string), not base64 — the body is binary CBOR. The bytes are exactly the parent's completed grant artifact (embedded grant + idtimestamp + receipt), the same artifact a caller obtained when the parent log was created.
+- `parentGrant` is **raw bytes** (a CBOR byte string), not base64 — the body is binary CBOR. The bytes are exactly the parent's completed grant artifact (embedded grant + its one receipt at 394), the same artifact a caller obtained when the parent log was created.
 - **Size cap:** the body is bounded (16 KiB) before reading; over-size requests get **413**. A grant plus its inclusion receipt is well within this even for tall trees.
 - **Absence semantics:** no body, an empty body, or a CBOR map without `parentGrant` all mean _parent evidence absent_ (the handler proceeds, and path C-intermediate then returns **403**). A body that is not decodable CBOR, or a `parentGrant` that is not a decodable transparent statement, returns **400**.
 - **Who reads it:** only register-grant's path C-intermediate consumes the body; all other shapes ignore it.

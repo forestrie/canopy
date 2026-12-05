@@ -1,0 +1,1876 @@
+{
+  "version": 1,
+  "description": "ERC-7710 delegation, revocation and spend statements (spec/delegated-spend-statements.md): the delegation hash a statement must carry, the statement bytes, the leaf the publication enforcer rebuilds from them, and how auditors classify every TAG ‖ H they find.",
+  "generator": "scripts/gen-delegated-spend-vectors.py (standard library, RFC 6979). Deterministic: rerunning gives these bytes.",
+  "conventions": {
+    "hex": "unprefixed lowercase",
+    "delegation_tag_label": "univocity/erc7710-delegation/v1",
+    "delegation_tag_hex": "b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649",
+    "delegation_typehash_hex": "88c1d2ecf185adf710588203a5f263f0ff61be0d33da39792cde19ba9aa4331e",
+    "caveat_typehash_hex": "80ad7e1b04ee6d994a125f4714ca0720908bd80ed16063ec8aee4b88e9253e2d",
+    "root_authority_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+    "any_delegate_hex": "0000000000000000000000000000000000000a11",
+    "content_types": {
+      "delegation": "application/univocity.erc7710-delegation+cbor",
+      "revocation": "application/univocity.erc7710-revocation+cbor",
+      "spend": "application/univocity.erc7710-spend+cbor"
+    },
+    "framework": "MetaMask Delegation Framework v1.3.0; EIP-712 domain name DelegationManager, version 1",
+    "delegation_signature": "65 bytes r || s || v, v 27 or 28, low s, over the typed-data digest",
+    "statement_signature": "KS256: 65 bytes r || s || v, v the recovery id 0 or 1 (an auditor also accepts 27 or 28), low s",
+    "cose_sign1": "attached payload, empty unprotected header except in the refuse cases; untagged, or a single leading tag 18 (0xd2) in the -tag18 vectors; both forms give one data-hash (ADR-0072 D2)",
+    "audit": "an auditor judges an anchored entry, as PublishedEnforcer does. The entry's preimage is the bytes as given, when their SHA-256 as the entry-digest gives anchored.leaf_hex at anchored.mmr_index with anchored.idtimestamp_hex, or else the data-hash form (0xd2 0x84, protected, 0xa0, payload, signature) rebuilt from the four COSE_Sign1 elements as written, when they can be located and it gives that leaf; otherwise the case gives refused: not_anchored and publishes nothing. Every TAG ‖ H in the preimage publishes H, at its offset there. A preimage that is not a strict data-hash form flags every publication malformed-entry",
+    "test_key": "private_key_d_hex is keccak256 of the label, reduced mod n; a test scalar, never a deployed key",
+    "account": "address_hex is the low 20 bytes of keccak256 of the label; nobody holds its key",
+    "intent_document": "{\"natural_language_description\":\"Pay registration fees and buy research for the household accounts project\",\"intent_expiry\":\"2027-01-01T00:00:00Z\",\"requires_refundability\":true}"
+  },
+  "keys": [
+    {
+      "label": "protocol vectors delegated spend: human root owner",
+      "private_key_d_hex": "4b6005332b9a3740872e6f819747a58f47c1e00a7c504ef183d5740e6c2fad68",
+      "address_hex": "879fdef037e3f42e0fd9d3af848922811c907f71"
+    },
+    {
+      "label": "protocol vectors delegated spend: human statement key",
+      "private_key_d_hex": "baef72f0bfc81afbc171495837a6a1257b59042e13e6b789537f55fe6c14354e",
+      "address_hex": "d0f004c4d234ed64205a886f3d922bc1b4ecc756"
+    },
+    {
+      "label": "protocol vectors delegated spend: agent A spending key",
+      "private_key_d_hex": "3f184b2ddbf41e37ef9be6bf05aba2ed3f14c1e8a6dd44381d4a8daa41b39a1f",
+      "address_hex": "20e240252d8a590e8a1fe2cbbf64c755a1e4a8d2"
+    },
+    {
+      "label": "protocol vectors delegated spend: agent A statement key",
+      "private_key_d_hex": "34073255206c1ad7c757942718a31b4201df1b7882ebd30de73f82a8914cadef",
+      "address_hex": "0facc02b54dc4666c395693a7aa5e572704452a2"
+    },
+    {
+      "label": "protocol vectors delegated spend: agent B spending key",
+      "private_key_d_hex": "018ad30f3351b05cd0bc9d16fbdad5dfc4299848c82e256a12ad53e16dc4fb7a",
+      "address_hex": "2d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b4"
+    },
+    {
+      "label": "protocol vectors delegated spend: agent B statement key",
+      "private_key_d_hex": "55dae9eba4c482e1ad12dd72c51127374bd561b0982ef3640ceaaa726fb718d8",
+      "address_hex": "6513f207a4726d0de9876d4f4714e6f02a8bf3a4"
+    },
+    {
+      "label": "protocol vectors delegated spend: agent B gas account",
+      "private_key_d_hex": "c4a9af037512a207c31201c9d89709f00a12b809cd4c101155d87e2eaa6cc67f",
+      "address_hex": "c7de302f72a1dcd999581665c829e1fcbce2a9c0"
+    },
+    {
+      "label": "protocol vectors delegated spend: stranger spending key",
+      "private_key_d_hex": "9804a341836b8178445561dd4e657c62e4ee61fa11dbe11ffc7f74fe06d946af",
+      "address_hex": "05a1c80f4182a816f7883acf0aab5ad1a199f776"
+    },
+    {
+      "label": "protocol vectors delegated spend: stranger gas account",
+      "private_key_d_hex": "d7ea954f9e2521efca253758d497bab222b5f16939e5dd2109ecbfc9f3e835d3",
+      "address_hex": "3d92c9bb7e4c970102415b15f6edd283afc7a0bd"
+    },
+    {
+      "label": "protocol vectors delegated spend: stranger statement key",
+      "private_key_d_hex": "84cee8883374b25ad35c544de184f04c8cdd7994b69ba9b18733ef72729d6e88",
+      "address_hex": "792d16a5766525db296134962683d1bf2b64273d"
+    }
+  ],
+  "accounts": [
+    {
+      "label": "protocol vectors delegated spend: human root account",
+      "address_hex": "c69f590389a836c5d6fbc151b74c6907fd2ec9a5"
+    },
+    {
+      "label": "protocol vectors delegated spend: payee",
+      "address_hex": "f3ee055a3940308687eee11300d09680a4e7a690"
+    },
+    {
+      "label": "protocol vectors delegated spend: seller",
+      "address_hex": "936f925ecbcdea42c8efbeb50a1788c69162270d"
+    },
+    {
+      "label": "protocol vectors delegated spend: published enforcer (test deployment)",
+      "address_hex": "6fff311c6ef3a201d71dab58d9d6ef25594299b2"
+    },
+    {
+      "label": "protocol vectors delegated spend: univocity instance (test deployment)",
+      "address_hex": "0fe4e9b43fe6ea92ab436d980f3711bb63bcc411"
+    },
+    {
+      "label": "protocol vectors delegated spend: unlisted delegation manager",
+      "address_hex": "fdfc0f338b32b0e83011acb1e92f7bc2175cb1b9"
+    },
+    {
+      "label": "protocol vectors delegated spend: second root account",
+      "address_hex": "a2baece5f1bc76fc15f33a4469be7df240c02ce9"
+    },
+    {
+      "label": "protocol vectors delegated spend: stranger smart account (a contract with code)",
+      "address_hex": "4412e41322104a9bbefe27682c9aa105917058fc"
+    }
+  ],
+  "delegations": [
+    {
+      "name": "D_HA",
+      "note": "the root hop, from the human's smart account to agent A's spending key; the account checks its owner's signature (ERC-1271), so it recovers to the owner, not to the delegator",
+      "chain_id": 84532,
+      "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+      "delegate_hex": "20e240252d8a590e8a1fe2cbbf64c755a1e4a8d2",
+      "delegator_hex": "c69f590389a836c5d6fbc151b74c6907fd2ec9a5",
+      "delegator_kind": "contract",
+      "authority_hex": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff",
+      "caveats": [
+        {
+          "enforcer_hex": "6fff311c6ef3a201d71dab58d9d6ef25594299b2",
+          "terms_hex": "0000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc4110000000000000000000000000000000076cbc600b9858ea8c7404cb745b55118",
+          "note": "publication caveat: abi.encode(instance, L_H)"
+        },
+        {
+          "enforcer_hex": "f100b0819427117ecf76ed94b358b1a5b5c6d2fc",
+          "terms_hex": "036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000004c4b40",
+          "note": "ERC20TransferAmountEnforcer: USDC, at most 5 USDC in all"
+        },
+        {
+          "enforcer_hex": "1046bb45c8d673d4ea75321280db34899413c069",
+          "terms_hex": "000000000000000000000000000000000000000000000000000000006b36ec80",
+          "note": "TimestampEnforcer: usable until 2027-01-01T00:00:00Z"
+        }
+      ],
+      "salt_hex": "0000000000000000000000000000000000000000000000000000000000000001",
+      "signer": "protocol vectors delegated spend: human root owner",
+      "signature_hex": "76f2ca72850405a72793ec9dcde0d46933882f9c537978979ac5ea3208a56fa020b326abe8a88a940ed12ea568e27b1c735b108008232e5c05f7a3668c6984bc1c",
+      "struct_hash_hex": "e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac96",
+      "domain_separator_hex": "e71b8491d8c286677a45fed98624307811de12477341393c8399d0e58648242f",
+      "typed_data_digest_hex": "9f9c4f395ea8010d4eb30ebcfbcc66c0fb2d906ef28995fd35c777ca4f06d8e9"
+    },
+    {
+      "name": "D_AB",
+      "note": "a reusable hop from agent A to agent B, signed by A's spending key, narrower than D_HA",
+      "chain_id": 84532,
+      "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+      "delegate_hex": "2d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b4",
+      "delegator_hex": "20e240252d8a590e8a1fe2cbbf64c755a1e4a8d2",
+      "delegator_kind": "eoa",
+      "authority_hex": "e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac96",
+      "caveats": [
+        {
+          "enforcer_hex": "6fff311c6ef3a201d71dab58d9d6ef25594299b2",
+          "terms_hex": "0000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf",
+          "note": "publication caveat: abi.encode(instance, L_A)"
+        },
+        {
+          "enforcer_hex": "f100b0819427117ecf76ed94b358b1a5b5c6d2fc",
+          "terms_hex": "036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f4240",
+          "note": "ERC20TransferAmountEnforcer: USDC, at most 1 USDC in all"
+        },
+        {
+          "enforcer_hex": "1046bb45c8d673d4ea75321280db34899413c069",
+          "terms_hex": "000000000000000000000000000000000000000000000000000000006b0e0e00",
+          "note": "TimestampEnforcer: usable until 2026-12-01T00:00:00Z"
+        }
+      ],
+      "salt_hex": "0000000000000000000000000000000000000000000000000000000000000001",
+      "signer": "protocol vectors delegated spend: agent A spending key",
+      "signature_hex": "4066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b",
+      "struct_hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+      "domain_separator_hex": "e71b8491d8c286677a45fed98624307811de12477341393c8399d0e58648242f",
+      "typed_data_digest_hex": "8f6eaf7cd1e026d4a4a5ca5bab2bfb4468591f79aac273e6d7c6a327d349aa8f"
+    },
+    {
+      "name": "leaf/credits",
+      "note": "a payment leaf beneath D_AB: open delegate, the exact transfer, one call, the credits nonce as salt",
+      "chain_id": 84532,
+      "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+      "delegate_hex": "0000000000000000000000000000000000000a11",
+      "delegator_hex": "2d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b4",
+      "delegator_kind": "eoa",
+      "authority_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+      "caveats": [
+        {
+          "enforcer_hex": "146713078d39ecc1f5338309c28405ccf85abfbb",
+          "terms_hex": "036cbd53842c5426634e7929541ec2318f3dcf7e0000000000000000000000000000000000000000000000000000000000000000a9059cbb000000000000000000000000f3ee055a3940308687eee11300d09680a4e7a6900000000000000000000000000000000000000000000000000000000000002710",
+          "note": "ExactExecutionEnforcer: USDC, value 0, transfer(payee, 10000)"
+        },
+        {
+          "enforcer_hex": "04658b29f6b82ed55274221a06fc97d318e25416",
+          "terms_hex": "0000000000000000000000000000000000000000000000000000000000000001",
+          "note": "LimitedCallsEnforcer: 1"
+        }
+      ],
+      "salt_hex": "b6ee96fb5bfd3f94a5534ca71e4b9f9e8d9572b20523c4487661f786a7693f5e",
+      "signer": "protocol vectors delegated spend: agent B spending key",
+      "signature_hex": "ea54add28e399f38b8e3c162e91534b46cbcdf2526d612e262f28661c4eb9d511713fa4626794d67d468d252b1c68440488fedc043d579b1d3235d5cc88c5ca61c",
+      "struct_hash_hex": "e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70",
+      "domain_separator_hex": "e71b8491d8c286677a45fed98624307811de12477341393c8399d0e58648242f",
+      "typed_data_digest_hex": "6302146bd2cadcbebfd26687b1bb0d3bf4e242125d8c9a53a25cf5da1ff49906"
+    },
+    {
+      "name": "leaf/seller",
+      "note": "a payment leaf for a seller; a seller's payment carries no payment nonce",
+      "chain_id": 84532,
+      "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+      "delegate_hex": "0000000000000000000000000000000000000a11",
+      "delegator_hex": "2d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b4",
+      "delegator_kind": "eoa",
+      "authority_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+      "caveats": [
+        {
+          "enforcer_hex": "146713078d39ecc1f5338309c28405ccf85abfbb",
+          "terms_hex": "036cbd53842c5426634e7929541ec2318f3dcf7e0000000000000000000000000000000000000000000000000000000000000000a9059cbb000000000000000000000000936f925ecbcdea42c8efbeb50a1788c69162270d000000000000000000000000000000000000000000000000000000000003d090",
+          "note": "ExactExecutionEnforcer: USDC, value 0, transfer(seller, 250000)"
+        },
+        {
+          "enforcer_hex": "04658b29f6b82ed55274221a06fc97d318e25416",
+          "terms_hex": "0000000000000000000000000000000000000000000000000000000000000001",
+          "note": "LimitedCallsEnforcer: 1"
+        }
+      ],
+      "salt_hex": "7924a80a68f01017f3c07ccdf3cadcd1569a6896ef6a6c88c19646c40455eec5",
+      "signer": "protocol vectors delegated spend: agent B spending key",
+      "signature_hex": "db7c67fa4f492f53883b1e4650989dc4ebd9dc3a50429c894ecaf71fecb1b5cf00be6402ecd19daf4e5bb4386b74905fb8949e2b760ebfc183cb834a4dae14461b",
+      "struct_hash_hex": "6447083d29b52296b36f0a69159b8802dfcea28762cb15da44b07b0b6129532f",
+      "domain_separator_hex": "e71b8491d8c286677a45fed98624307811de12477341393c8399d0e58648242f",
+      "typed_data_digest_hex": "f79eeda71d1b683dde67ef1fa61205d5d9a9db5e40490c9cf2a1a18725619fe8"
+    },
+    {
+      "name": "leaf/wrong-root",
+      "note": "a payment leaf beneath D_AB whose salt is the credits nonce over its own delegator, not over the root of its authority chain",
+      "chain_id": 84532,
+      "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+      "delegate_hex": "0000000000000000000000000000000000000a11",
+      "delegator_hex": "2d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b4",
+      "delegator_kind": "eoa",
+      "authority_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+      "caveats": [
+        {
+          "enforcer_hex": "146713078d39ecc1f5338309c28405ccf85abfbb",
+          "terms_hex": "036cbd53842c5426634e7929541ec2318f3dcf7e0000000000000000000000000000000000000000000000000000000000000000a9059cbb000000000000000000000000f3ee055a3940308687eee11300d09680a4e7a6900000000000000000000000000000000000000000000000000000000000002710",
+          "note": "ExactExecutionEnforcer: USDC, value 0, transfer(payee, 10000)"
+        },
+        {
+          "enforcer_hex": "04658b29f6b82ed55274221a06fc97d318e25416",
+          "terms_hex": "0000000000000000000000000000000000000000000000000000000000000001",
+          "note": "LimitedCallsEnforcer: 1"
+        }
+      ],
+      "salt_hex": "add919914d848e59e19284810a5970d12b7bc079c02ea36c19119b334b2ec401",
+      "signer": "protocol vectors delegated spend: agent B spending key",
+      "signature_hex": "0e521c2335e82bac4c80e209848f2dc6d3b2d0833baa4698bc1054438ddabccd33c95bac075fa3f8117c57a6fd612b830fa8c7e7ed6b688f31c6f9336f2061081b",
+      "struct_hash_hex": "533802de9c56d6d40c7517074d3694170692a281b13bfa72e4dd96dfcf376620",
+      "domain_separator_hex": "e71b8491d8c286677a45fed98624307811de12477341393c8399d0e58648242f",
+      "typed_data_digest_hex": "efef1abe8f8c16c99b945be751990c8924588836b90c46b1336a7854b1580df6"
+    }
+  ],
+  "statements": [
+    {
+      "name": "delegation/D_HA",
+      "type": "delegation",
+      "note": "the root hop, published in the human's authority log L_H by the human's statement key",
+      "signer": "protocol vectors delegated spend: human statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation": "D_HA",
+        "delegate_log_id_hex": "000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf",
+        "depth": 3,
+        "purpose": {
+          "description": "Agent A pays registration fees and buys research, up to 5 USDC",
+          "intent_digest_hex": "dca3682052e71b83f546d6c2ec29fa5d22868c5b9abb222c96e321109341430f"
+        }
+      },
+      "cose_sign1_hex": "8458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f720454d0f004c4d234ed64205a886f3d922bc1b4ecc7560fa20178286430663030346334643233346564363432303561383836663364393232626331623465636337353602784065303135623033313434313138383336383062346366346263643432306133323263303237306337343936386463353832636363613434623264363061633936a059027da80101025840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac96031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db305865420e240252d8a590e8a1fe2cbbf64c755a1e4a8d254c69f590389a836c5d6fbc151b74c6907fd2ec9a55820ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff8382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc4110000000000000000000000000000000076cbc600b9858ea8c7404cb745b551188254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000004c4b4082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b36ec8058200000000000000000000000000000000000000000000000000000000000000001584176f2ca72850405a72793ec9dcde0d46933882f9c537978979ac5ea3208a56fa020b326abe8a88a940ed12ea568e27b1c735b108008232e5c05f7a3668c6984bc1c065820000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf07030aa203783e4167656e742041207061797320726567697374726174696f6e206665657320616e6420627579732072657365617263682c20757020746f20352055534443045820dca3682052e71b83f546d6c2ec29fa5d22868c5b9abb222c96e321109341430f5841cb4fe8ecc397ac38b1009d7ac7d8d834692af979083401f942d9d403441a430a109dbc49813ea75cafdb404691d90f895b3e23ebc8a840a35b7e768fa161e93001",
+      "publication": {
+        "delegation_hash_hex": "e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac96",
+        "prefix_hex": "d28458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f720454d0f004c4d234ed64205a886f3d922bc1b4ecc7560fa20178286430663030346334643233346564363432303561383836663364393232626331623465636337353602784065303135623033313434313138383336383062346366346263643432306133323263303237306337343936386463353832636363613434623264363061633936a059027da80101025840",
+        "suffix_hex": "031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db305865420e240252d8a590e8a1fe2cbbf64c755a1e4a8d254c69f590389a836c5d6fbc151b74c6907fd2ec9a55820ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff8382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc4110000000000000000000000000000000076cbc600b9858ea8c7404cb745b551188254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000004c4b4082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b36ec8058200000000000000000000000000000000000000000000000000000000000000001584176f2ca72850405a72793ec9dcde0d46933882f9c537978979ac5ea3208a56fa020b326abe8a88a940ed12ea568e27b1c735b108008232e5c05f7a3668c6984bc1c065820000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf07030aa203783e4167656e742041207061797320726567697374726174696f6e206665657320616e6420627579732072657365617263682c20757020746f20352055534443045820dca3682052e71b83f546d6c2ec29fa5d22868c5b9abb222c96e321109341430f5841cb4fe8ecc397ac38b1009d7ac7d8d834692af979083401f942d9d403441a430a109dbc49813ea75cafdb404691d90f895b3e23ebc8a840a35b7e768fa161e93001",
+        "mmr_index": 3,
+        "idtimestamp_hex": "019a8f6e2c000001",
+        "ts_leaf_data_hex": "01019a8f6e2c000001",
+        "entry_digest_hex": "704f51934d268a5df8422ddbd9c96d7eb146214a10b75fc72b2643977b0528f2",
+        "leaf_hex": "71d518239dafe9e40c0bd7a70452ab4aec588e753f3604ebdcd6286c817f008f"
+      }
+    },
+    {
+      "name": "delegation/D_AB",
+      "type": "delegation",
+      "note": "a reusable hop, published in agent A's log L_A by A's statement key, never its spending key",
+      "signer": "protocol vectors delegated spend: agent A statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation": "D_AB",
+        "delegate_log_id_hex": "00000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f",
+        "depth": 2,
+        "purpose": {
+          "description": "Agent B pays the registration fees of log L_B"
+        }
+      },
+      "cose_sign1_hex": "8458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a0590249a80101025840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e005820000000000000000000000000000000000000000000000000000000000000000158414066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa103782d4167656e74204220706179732074686520726567697374726174696f6e2066656573206f66206c6f67204c5f4258414e4c2b2f54c2f77a4db2c5bff2fe8187b9c2a09673c9f7e3a9ecdaf1569717bc747ee0ebd17410acbc06928b4338779dda90233bf61b5d520e085a70d829cf8f00",
+      "publication": {
+        "delegation_hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+        "prefix_hex": "d28458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a0590249a80101025840",
+        "suffix_hex": "031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e005820000000000000000000000000000000000000000000000000000000000000000158414066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa103782d4167656e74204220706179732074686520726567697374726174696f6e2066656573206f66206c6f67204c5f4258414e4c2b2f54c2f77a4db2c5bff2fe8187b9c2a09673c9f7e3a9ecdaf1569717bc747ee0ebd17410acbc06928b4338779dda90233bf61b5d520e085a70d829cf8f00",
+        "mmr_index": 7,
+        "idtimestamp_hex": "019a8f7a11000003",
+        "ts_leaf_data_hex": "01019a8f7a11000003",
+        "entry_digest_hex": "c523439396084ec2cce6af8553ab3829f9a1be9d718f035e4a458b2388fb8981",
+        "leaf_hex": "d248a8249189dd4a0b5c9251b1b2cb728e3c93833d6b2127d4dc17859ce5defc"
+      }
+    },
+    {
+      "name": "delegation/D_AB-tag18",
+      "type": "delegation",
+      "note": "delegation/D_AB registered as a tag-18 COSE_Sign1: its entry-digest, the data-hash, is delegation/D_AB's (ADR-0072 D2), so it is the same entry, at delegation/D_AB's node index and idtimestamp, as the queue holds one entry per statement per log (plan decision V22); the publication's prefix and suffix are the same, and an auditor, which scans the data-hash form, finds the publication at delegation/D_AB's offset",
+      "signer": "protocol vectors delegated spend: agent A statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation": "D_AB",
+        "delegate_log_id_hex": "00000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f",
+        "depth": 2,
+        "purpose": {
+          "description": "Agent B pays the registration fees of log L_B"
+        }
+      },
+      "cose_sign1_hex": "d28458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a0590249a80101025840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e005820000000000000000000000000000000000000000000000000000000000000000158414066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa103782d4167656e74204220706179732074686520726567697374726174696f6e2066656573206f66206c6f67204c5f4258414e4c2b2f54c2f77a4db2c5bff2fe8187b9c2a09673c9f7e3a9ecdaf1569717bc747ee0ebd17410acbc06928b4338779dda90233bf61b5d520e085a70d829cf8f00",
+      "publication": {
+        "delegation_hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+        "prefix_hex": "d28458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a0590249a80101025840",
+        "suffix_hex": "031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e005820000000000000000000000000000000000000000000000000000000000000000158414066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa103782d4167656e74204220706179732074686520726567697374726174696f6e2066656573206f66206c6f67204c5f4258414e4c2b2f54c2f77a4db2c5bff2fe8187b9c2a09673c9f7e3a9ecdaf1569717bc747ee0ebd17410acbc06928b4338779dda90233bf61b5d520e085a70d829cf8f00",
+        "mmr_index": 7,
+        "idtimestamp_hex": "019a8f7a11000003",
+        "ts_leaf_data_hex": "01019a8f7a11000003",
+        "entry_digest_hex": "c523439396084ec2cce6af8553ab3829f9a1be9d718f035e4a458b2388fb8981",
+        "leaf_hex": "d248a8249189dd4a0b5c9251b1b2cb728e3c93833d6b2127d4dc17859ce5defc"
+      }
+    },
+    {
+      "name": "revocation/D_AB",
+      "type": "revocation",
+      "note": "agent A records, in L_A, that it disabled D_AB on chain; the revoked hash is bare",
+      "signer": "protocol vectors delegated spend: agent A statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation_hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+        "transaction_hash_hex": "0fca18cd163328d29e1ab5f53b156c54ef339119aecf35cc681d92442d3cd3c0",
+        "reason": "Agent B's task is finished"
+      },
+      "cose_sign1_hex": "8458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d7265766f636174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a05882a60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c0958200fca18cd163328d29e1ab5f53b156c54ef339119aecf35cc681d92442d3cd3c00b781a4167656e7420422773207461736b2069732066696e69736865645841fabb0b82470478ce4435b8941c2dcadb4b421dc0617a554486b490394d227f100e77a8f8c3c45a23fbdd84fd2d6d0b904b37af147ffbdeff08117a511d5eabb800"
+    },
+    {
+      "name": "spend/credits",
+      "type": "spend",
+      "note": "agent B records, in L_B, the payment leaf/credits made; amount, asset and payee are read from the transaction, and the purpose digest is the credits nonce's",
+      "signer": "protocol vectors delegated spend: agent B statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation_hash_hex": "e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70",
+        "transaction_hash_hex": "b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a33253",
+        "purpose": {
+          "kind": 3,
+          "digest_hex": "4cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237",
+          "description": "100 credits for the test instance"
+        }
+      },
+      "paid_by": {
+        "delegation": "leaf/credits",
+        "root_hex": "c69f590389a836c5d6fbc151b74c6907fd2ec9a5",
+        "receipt_checked": true
+      },
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a058b0a60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa301030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237037821313030206372656469747320666f7220746865207465737420696e7374616e63655841e1bd4409fc78cc53d53673b65a88dca09d05133a177645b6a55048a43c5984d7520f44596b2d957a4f0d3353b5696a959d8af02d2fbe65c22d2e7095646079a500"
+    },
+    {
+      "name": "spend/seller",
+      "type": "spend",
+      "note": "agent B records a purchase from a seller; the purpose digest is the seller's reference for what was bought",
+      "signer": "protocol vectors delegated spend: agent B statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation_hash_hex": "6447083d29b52296b36f0a69159b8802dfcea28762cb15da44b07b0b6129532f",
+        "transaction_hash_hex": "3b884904ce6361350ebe4a8855305b320a7bdbb97aa3eb2497cbe6f7a5de5c15",
+        "purpose": {
+          "kind": 4,
+          "digest_hex": "7924a80a68f01017f3c07ccdf3cadcd1569a6896ef6a6c88c19646c40455eec5",
+          "description": "A research report"
+        }
+      },
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784036343437303833643239623532323936623336663061363931353962383830326466636561323837363263623135646134346230376230623631323935333266a0589fa60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30858206447083d29b52296b36f0a69159b8802dfcea28762cb15da44b07b0b6129532f0958203b884904ce6361350ebe4a8855305b320a7bdbb97aa3eb2497cbe6f7a5de5c150aa301040258207924a80a68f01017f3c07ccdf3cadcd1569a6896ef6a6c88c19646c40455eec5037141207265736561726368207265706f72745841ab1cb6668c6d4503569a4ca8d5bf7a91f28ef7a2f323f0a5ab978e7370dac9a86202652113457df831414ca32e9a1f4180ba4de758df59f041cf77f48c87ed6e01"
+    }
+  ],
+  "refused_spends": [
+    {
+      "name": "spend/credits-under-salted-hop",
+      "type": "spend",
+      "note": "a credits spend naming a leaf whose salt is the credits nonce, but which pays nothing: the receipt's binding delegation is the salted hop above it (payment-nonce-and-binding.md §3.2), so the leaf is not a payment, and an auditor refuses the spend although the nonce over its purpose and root is the leaf's salt",
+      "signer": "protocol vectors delegated spend: agent B statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation_hash_hex": "4c1907e10b3d9d7a33a464c1f7f15de5de41159b3dc4cc080cff426bebf8b268",
+        "transaction_hash_hex": "4c509d19013dbf80b1fa57a72dae6e3f9645ce3f98cc496df3fd8245c3c14268",
+        "purpose": {
+          "kind": 3,
+          "digest_hex": "4cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237",
+          "description": "100 credits for the test instance"
+        }
+      },
+      "paid_by": {
+        "root_hex": "c69f590389a836c5d6fbc151b74c6907fd2ec9a5",
+        "receipt_checked": true
+      },
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784034633139303765313062336439643761333361343634633166376631356465356465343131353962336463346363303830636666343236626562663862323638a058b0a60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30858204c1907e10b3d9d7a33a464c1f7f15de5de41159b3dc4cc080cff426bebf8b2680958204c509d19013dbf80b1fa57a72dae6e3f9645ce3f98cc496df3fd8245c3c142680aa301030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237037821313030206372656469747320666f7220746865207465737420696e7374616e63655841a7e0b9d0648e02d6b8a7181b6282f937bf06256e0166486f512ce598d6532fbc0b7c375b3603d37d97a2b0673174d7ef76094ba2ac58a4fd59aeda5f96e560ef01",
+      "refused": "binding"
+    },
+    {
+      "name": "spend/credits-pays-the-agent",
+      "type": "spend",
+      "note": "a credits spend whose leaf is salted with the credits nonce over the root, and pins the transfer to agent B's own account: an auditor runs the binding rule with the registration service's payee from its own configuration, not the leaf's pin, so the leaf binds nothing and the spend is refused",
+      "signer": "protocol vectors delegated spend: agent B statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation_hash_hex": "d0da6845c421fcbd31de48254c8b4aea7e3950f2209c57ab2da809d3df2971d7",
+        "transaction_hash_hex": "7b8d9499dbbd2012a9126af04eff377431c15ceb205efe17c4a16dda2e97d81d",
+        "purpose": {
+          "kind": 3,
+          "digest_hex": "4cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237",
+          "description": "100 credits for the test instance"
+        }
+      },
+      "paid_by": {
+        "root_hex": "c69f590389a836c5d6fbc151b74c6907fd2ec9a5",
+        "receipt_checked": true
+      },
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784064306461363834356334323166636264333164653438323534633862346165613765333935306632323039633537616232646138303964336466323937316437a058b0a60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820d0da6845c421fcbd31de48254c8b4aea7e3950f2209c57ab2da809d3df2971d70958207b8d9499dbbd2012a9126af04eff377431c15ceb205efe17c4a16dda2e97d81d0aa301030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237037821313030206372656469747320666f7220746865207465737420696e7374616e63655841cc3be52315159c6d8af66b3d2dc70af50ab09bbb132989a60cff1b0ab7363201596f696e647f948d24b5231831271e918e40ffb25a806930c83cf275a9c6917401",
+      "refused": "binding"
+    },
+    {
+      "name": "spend/credits-another-purchase",
+      "type": "spend",
+      "note": "a credits spend that names leaf/credits, a genuine payment of the receipt, but states the purpose digest of credits/another-purchase: the nonce over it is not the payment's salt, so the spend misstates what was bought and an auditor refuses it",
+      "signer": "protocol vectors delegated spend: agent B statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation_hash_hex": "e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70",
+        "transaction_hash_hex": "b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a33253",
+        "purpose": {
+          "kind": 3,
+          "description": "100 credits for the test instance",
+          "digest_hex": "e219f82357b2e02501446c222f87a1ebd007d309494bb326f0252f13a4781e7e"
+        }
+      },
+      "paid_by": {
+        "root_hex": "c69f590389a836c5d6fbc151b74c6907fd2ec9a5",
+        "receipt_checked": true
+      },
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a058b0a60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa30103025820e219f82357b2e02501446c222f87a1ebd007d309494bb326f0252f13a4781e7e037821313030206372656469747320666f7220746865207465737420696e7374616e63655841570120cddcfd6311a545a1063c69e2f8762098cd80ee70b1df49d5060b758ae06527ce49d3037dca51077ab17feb9504239337d9f07a1629f008f4c17dbb77ef00",
+      "refused": "purpose"
+    },
+    {
+      "name": "spend/credits-claimed-as-grant",
+      "type": "spend",
+      "note": "a kind 1 spend with the grant's digest that names leaf/credits, a genuine payment of the receipt: the nonce over a grant is not the payment's salt, so an auditor refuses it",
+      "signer": "protocol vectors delegated spend: agent B statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation_hash_hex": "e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70",
+        "transaction_hash_hex": "b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a33253",
+        "purpose": {
+          "kind": 1,
+          "digest_hex": "c598b0af292282a90929e35213d5a06952f6ba26c9a8c70af3aaa42cad5859bb",
+          "description": "a grant"
+        }
+      },
+      "paid_by": {
+        "root_hex": "c69f590389a836c5d6fbc151b74c6907fd2ec9a5",
+        "receipt_checked": true
+      },
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a05895a60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa30101025820c598b0af292282a90929e35213d5a06952f6ba26c9a8c70af3aaa42cad5859bb036761206772616e745841c642a5ac20215b4a055c3b04af5521a7ee427e5aa0cd454ba47a7ec1865594914a739468d5ac4f20a43377a02a4a705c512ebe665835ff40d8f2c0ed621b8e1400",
+      "refused": "purpose"
+    },
+    {
+      "name": "spend/credits-on-another-chain",
+      "type": "spend",
+      "note": "a credits spend that names the one-payment payment on chain 1: the payment is on the receipt's chain, so an auditor refuses it",
+      "signer": "protocol vectors delegated spend: agent B statement key",
+      "fields": {
+        "chain_id": 1,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation_hash_hex": "e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70",
+        "transaction_hash_hex": "b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a33253",
+        "purpose": {
+          "kind": 3,
+          "digest_hex": "4cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237",
+          "description": "100 credits for the test instance"
+        }
+      },
+      "paid_by": {
+        "root_hex": "c69f590389a836c5d6fbc151b74c6907fd2ec9a5",
+        "receipt_checked": true
+      },
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a058aca6010103010454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa301030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237037821313030206372656469747320666f7220746865207465737420696e7374616e636558415da052a040f63a7faff75e4f5e8bb93fe1f41f0a6e5cd5f498f859866defeabe5efd5896dbc0259fe925e8a6f50c5d0536efc1c07019a207c1b3328b7ba30b4901",
+      "refused": "chain"
+    },
+    {
+      "name": "spend/credits-under-another-manager",
+      "type": "spend",
+      "note": "a credits spend that names the one-payment payment under another delegation manager: the payment is the listed manager's, so an auditor refuses it",
+      "signer": "protocol vectors delegated spend: agent B statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "fdfc0f338b32b0e83011acb1e92f7bc2175cb1b9",
+        "delegation_hash_hex": "e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70",
+        "transaction_hash_hex": "b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a33253",
+        "purpose": {
+          "kind": 3,
+          "digest_hex": "4cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237",
+          "description": "100 credits for the test instance"
+        }
+      },
+      "paid_by": {
+        "root_hex": "c69f590389a836c5d6fbc151b74c6907fd2ec9a5",
+        "receipt_checked": true
+      },
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a058b0a60101031a00014a340454fdfc0f338b32b0e83011acb1e92f7bc2175cb1b9085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa301030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237037821313030206372656469747320666f7220746865207465737420696e7374616e63655841bcb021ae8c0d54f9ef881dfbd125d5feebdf72ab24b5fc97dde8682573734ab233ef93d79a81336169af3ab490d9c674e9cc387d0f62fa567e1705b50650396e01",
+      "refused": "manager"
+    },
+    {
+      "name": "spend/credits-wrong-receipt",
+      "type": "spend",
+      "note": "a credits spend whose leaf pays in the one-payment transaction but whose key 9 names another transaction, whose receipt holds no payment of that leaf: an auditor reads the receipt key 9 names, so it refuses the spend, and one that ignores key 9 would pass it",
+      "signer": "protocol vectors delegated spend: agent B statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation_hash_hex": "e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70",
+        "transaction_hash_hex": "f2d44ce35a8190665a2304dec939994d87ae1b4b62637123544fc290a87a599e",
+        "purpose": {
+          "kind": 3,
+          "digest_hex": "4cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237",
+          "description": "100 credits for the test instance"
+        }
+      },
+      "paid_by": {
+        "root_hex": "c69f590389a836c5d6fbc151b74c6907fd2ec9a5",
+        "receipt_checked": true
+      },
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a058b0a60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820f2d44ce35a8190665a2304dec939994d87ae1b4b62637123544fc290a87a599e0aa301030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237037821313030206372656469747320666f7220746865207465737420696e7374616e63655841dda10ff61a38ada0c17b3eaaad4e9320d351e581cbb2582d38db472bb48c1dfa51ab4c2eb5b0dad8c71af7e0e3426c8fa4008220a1a0738f744d746b914581ac00",
+      "refused": "binding"
+    },
+    {
+      "name": "spend/credits-salted-over-own-delegator",
+      "type": "spend",
+      "note": "a credits spend whose leaf is salted with the nonce over the leaf's own delegator, and whose root_hex says that delegator is the root: the nonce matches, but the root of the leaf's authority chain is the human's account, so an auditor refuses it",
+      "signer": "protocol vectors delegated spend: agent B statement key",
+      "fields": {
+        "chain_id": 84532,
+        "delegation_manager_hex": "db9b1e94b5b69df7e401ddbede43491141047db3",
+        "delegation_hash_hex": "533802de9c56d6d40c7517074d3694170692a281b13bfa72e4dd96dfcf376620",
+        "transaction_hash_hex": "b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a33253",
+        "purpose": {
+          "kind": 3,
+          "digest_hex": "4cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237",
+          "description": "100 credits for the test instance"
+        }
+      },
+      "paid_by": {
+        "delegation": "leaf/wrong-root",
+        "root_hex": "2d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b4"
+      },
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784035333338303264653963353664366434306337353137303734643336393431373036393261323831623133626661373265346464393664666366333736363230a058b0a60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820533802de9c56d6d40c7517074d3694170692a281b13bfa72e4dd96dfcf376620095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa301030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237037821313030206372656469747320666f7220746865207465737420696e7374616e636558419dae57f0ecca5863748331686a6281ad94638171bdd8fa31944edd210212dac842ac08ad589f3956d1e64f8c6a73d56c2080690769730ea39fc221a73ae6d5b701",
+      "refused": "root"
+    }
+  ],
+  "decode_negatives": [
+    {
+      "name": "head-not-shortest",
+      "type": "spend",
+      "note": "spend/credits with its outer array's head written 0x98 0x04 for 0x84: a head longer than it needs",
+      "cose_sign1_hex": "980458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a058b0a60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa301030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d456237037821313030206372656469747320666f7220746865207465737420696e7374616e63655841e1bd4409fc78cc53d53673b65a88dca09d05133a177645b6a55048a43c5984d7520f44596b2d957a4f0d3353b5696a959d8af02d2fbe65c22d2e7095646079a500"
+    },
+    {
+      "name": "payload-key-not-defined",
+      "type": "spend",
+      "note": "a spend payload with key 12, which no statement type defines",
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a0588fa70101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa201030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d4562370c410058419246b0aebcf2c51b76c30ecc34eebea669689c4a30d1f29d099b8adff98589cb12d5fb42a753d7ee7989ec59042822b3117709b0fb9283f5b8f5bf1b63ae858100"
+    },
+    {
+      "name": "purpose-kind-text",
+      "type": "spend",
+      "note": "a spend whose purpose kind is the text string \"credits\"; a kind is an unsigned integer",
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a05893a60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa20167637265646974730258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d4562375841768dbade6574b9deec477c60e7babb483f8ffcf2221484c288b3855870f9189111fd7455d39b08ac9fdc8a5c71efe277083ec55ebd023fc00d9b91a215ba52da01"
+    },
+    {
+      "name": "delegation-purpose-without-description",
+      "type": "delegation",
+      "note": "a delegation statement whose purpose has an intent digest and no description",
+      "cose_sign1_hex": "8458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a059023ca80101025840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e005820000000000000000000000000000000000000000000000000000000000000000158414066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa1045820dca3682052e71b83f546d6c2ec29fa5d22868c5b9abb222c96e321109341430f584105cdce0c1c5652a0e582e49d46b4461b5636ffeaf7b5caa3f6ae22bc0c3e258725cfca01bf85d06a66535ee53c61b140b291f37567b6f73c2b8fe094c2142fd801"
+    },
+    {
+      "name": "unprotected-label-not-the-endorsement",
+      "type": "spend",
+      "note": "a spend statement whose unprotected header holds a label other than the session endorsement's",
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a13a0001116f4100588ca60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa201030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d4562375841417648aa1a8ac596ad374086cb7ca107cf863b394e16675f0df16fa32795ce5b6f5727e65911e55369087f7c774478de58f0452b095565b818e1480086b8b98401"
+    }
+  ],
+  "decode_accepts": [
+    {
+      "name": "purpose-kind-5",
+      "type": "spend",
+      "note": "a spend whose purpose kind is 5, which no section 7 kind names: the kinds are an open registry (spec section 7), so a decoder accepts it and an auditor reports it as an unverified claim",
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a0588ca60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa201050258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d4562375841a5c1542be06162a95060ae73c7ebd7fb8b3e46d757c0f10c981791a1feb0142a290717fb0cdb5fafbc3005ef6e2330fd5b3e4fbd6f43f3c8100ab71b2e9a59b900"
+    }
+  ],
+  "audit_cases": [
+    {
+      "name": "well-formed/D_AB-tag18",
+      "rule": "1b",
+      "note": "delegation/D_AB as a tag-18 COSE_Sign1: the route check strips the tag before classifying, and the auditor scans the data-hash form, which is one for both forms, so the publication sits at well-formed/D_AB's offset, in delegation/D_AB's entry",
+      "cose_sign1_hex": "d28458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a0590249a80101025840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e005820000000000000000000000000000000000000000000000000000000000000000158414066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa103782d4167656e74204220706179732074686520726567697374726174696f6e2066656573206f66206c6f67204c5f4258414e4c2b2f54c2f77a4db2c5bff2fe8187b9c2a09673c9f7e3a9ecdaf1569717bc747ee0ebd17410acbc06928b4338779dda90233bf61b5d520e085a70d829cf8f00",
+      "anchored": {
+        "mmr_index": 7,
+        "idtimestamp_hex": "019a8f7a11000003",
+        "leaf_hex": "d248a8249189dd4a0b5c9251b1b2cb728e3c93833d6b2127d4dc17859ce5defc"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 203,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "well-formed",
+            "signer_hex": "0facc02b54dc4666c395693a7aa5e572704452a2"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "well-formed/D_AB",
+      "rule": "1b",
+      "note": "TAG ‖ H at key 2 of a delegation statement, H the struct hash of the hop at key 5",
+      "cose_sign1_hex": "8458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a0590249a80101025840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e005820000000000000000000000000000000000000000000000000000000000000000158414066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa103782d4167656e74204220706179732074686520726567697374726174696f6e2066656573206f66206c6f67204c5f4258414e4c2b2f54c2f77a4db2c5bff2fe8187b9c2a09673c9f7e3a9ecdaf1569717bc747ee0ebd17410acbc06928b4338779dda90233bf61b5d520e085a70d829cf8f00",
+      "anchored": {
+        "mmr_index": 7,
+        "idtimestamp_hex": "019a8f7a11000003",
+        "leaf_hex": "d248a8249189dd4a0b5c9251b1b2cb728e3c93833d6b2127d4dc17859ce5defc"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 203,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "well-formed",
+            "signer_hex": "0facc02b54dc4666c395693a7aa5e572704452a2"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-hop-signature",
+      "rule": "1b",
+      "note": "a well-formed delegation statement of D_AB whose key 5 signature bytes also hold TAG ‖ H(D_HA): the signature is outside the delegation hash, so the hop and its key 2 are unchanged, yet the statement publishes D_HA as well. An auditor that reads key 2 alone reports one publication; it must report both, and flag the second",
+      "cose_sign1_hex": "8458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a0590249a80101025840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e00582000000000000000000000000000000000000000000000000000000000000000015841b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac961b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa103782d4167656e74204220706179732074686520726567697374726174696f6e2066656573206f66206c6f67204c5f4258417e07a0c9210ffbb171c1eb643e99e4a0644cc4ab99ec89ce3498491134773f632828aabb866e528b1f0cc4bb3c50ecd11aa96551396ae876a48a6503090179fb00",
+      "anchored": {
+        "mmr_index": 8,
+        "idtimestamp_hex": "019a8f9000000002",
+        "leaf_hex": "fdee01a2392d34dcf8d64e919f9d7fd917d2eb932399da6755a8065209b0197f"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 203,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "well-formed",
+            "signer_hex": "0facc02b54dc4666c395693a7aa5e572704452a2"
+          },
+          {
+            "offset": 630,
+            "hash_hex": "e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac96",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "0facc02b54dc4666c395693a7aa5e572704452a2"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/hash-mismatch",
+      "rule": "1b",
+      "note": "key 2 publishes D_HA while key 5 shows the terms of D_AB: it publishes D_HA, and auditors flag it",
+      "cose_sign1_hex": "8458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065303135623033313434313138383336383062346366346263643432306133323263303237306337343936386463353832636363613434623264363061633936a0590249a80101025840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac96031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e005820000000000000000000000000000000000000000000000000000000000000000158414066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa103782d4167656e74204220706179732074686520726567697374726174696f6e2066656573206f66206c6f67204c5f42584198205fdfcfac1bf14908491b283d5a73b607036af671dac8459436b433ef69856ca561ba7290d1e4424daa6e447d757991d15fd6ef431ec9f237828da83c1e8200",
+      "anchored": {
+        "mmr_index": 10,
+        "idtimestamp_hex": "019a8f9000000003",
+        "leaf_hex": "d3bf7614f3621f09dc8a9ff70aa47e12ad512c36007225d92abbab61ce5b14e5"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 203,
+            "hash_hex": "e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac96",
+            "verdict": "flag:hash-mismatch",
+            "signer_hex": "0facc02b54dc4666c395693a7aa5e572704452a2"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/signed-digest-not-struct-hash",
+      "rule": "1b",
+      "note": "key 2 carries the EIP-712 digest D_AB's delegator signed instead of its struct hash: it publishes a value no delegation manager ever hands an enforcer, so D_AB stays unpublished",
+      "cose_sign1_hex": "8458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784038663665616637636431653032366434613461356361356261623262666234343638353931663739616163323733653664376336613332376433343961613866a0590249a80101025840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd852516498f6eaf7cd1e026d4a4a5ca5bab2bfb4468591f79aac273e6d7c6a327d349aa8f031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e005820000000000000000000000000000000000000000000000000000000000000000158414066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa103782d4167656e74204220706179732074686520726567697374726174696f6e2066656573206f66206c6f67204c5f425841b4aa4a516534c83bd2bb1c58a9969de3986c30310a43c9844d6f9714dc8f9d46472587ace5f681ebea69c8215f80823b5e3559ed02cf5435bc964eb3528cbcd600",
+      "anchored": {
+        "mmr_index": 11,
+        "idtimestamp_hex": "019a8f9000000004",
+        "leaf_hex": "2caf56ebcf89fafe7cf12a77d8d941f0cfd72ffeca76572aa9ac22143ce91c52"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 203,
+            "hash_hex": "8f6eaf7cd1e026d4a4a5ca5bab2bfb4468591f79aac273e6d7c6a327d349aa8f",
+            "verdict": "flag:hash-mismatch",
+            "signer_hex": "0facc02b54dc4666c395693a7aa5e572704452a2"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type",
+      "rule": "1b",
+      "note": "a statement of another content type, signed by someone else with a grant to the log, quotes TAG ‖ H(D_AB): it still publishes D_AB, and auditors flag it and attribute it to its signer",
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe350900",
+      "anchored": {
+        "mmr_index": 15,
+        "idtimestamp_hex": "019a8f9000000005",
+        "leaf_hex": "430034fa50c724970aff2293f00fe1b124e773c56270243f74a1c8adf068a365"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "refuse/spend-with-tag",
+      "rule": "1a",
+      "note": "a spend statement whose unprotected header carries TAG ‖ H(D_AB), under -70000, a label nothing assigns: the registration service refuses it on its route; anchored through its data-hash form, which replaces the unprotected header with an empty map (ADR-0072 D2, D4), it publishes nothing (anchored as given, it is flag/tag-in-unprotected-header-anchored-as-given)",
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a13a0001116f5840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c588ca60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa201030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d4562375841417648aa1a8ac596ad374086cb7ca107cf863b394e16675f0df16fa32795ce5b6f5727e65911e55369087f7c774478de58f0452b095565b818e1480086b8b98401",
+      "anchored": {
+        "mmr_index": 16,
+        "idtimestamp_hex": "019a8f9000000006",
+        "leaf_hex": "fdf2f909d1d029338751675b1c252e54196359e89711e43980e0cb42905770d5"
+      },
+      "expect": {
+        "publications": [],
+        "route": "refused:tag-present"
+      }
+    },
+    {
+      "name": "refuse/revocation-with-tag",
+      "rule": "1a",
+      "note": "a revocation statement whose unprotected header carries TAG ‖ H(D_AB), the very hop it revokes: the route refuses it, as it refuses a spend; anchored through its data-hash form, which holds no unprotected header, it publishes nothing",
+      "cose_sign1_hex": "8458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d7265766f636174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a13a0001116f5840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5882a60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c0958200fca18cd163328d29e1ab5f53b156c54ef339119aecf35cc681d92442d3cd3c00b781a4167656e7420422773207461736b2069732066696e69736865645841fabb0b82470478ce4435b8941c2dcadb4b421dc0617a554486b490394d227f100e77a8f8c3c45a23fbdd84fd2d6d0b904b37af147ffbdeff08117a511d5eabb800",
+      "anchored": {
+        "mmr_index": 18,
+        "idtimestamp_hex": "019a8f9000000007",
+        "leaf_hex": "e41890e557090ec4ab2c95d6402b52fe8ce790de7d3b0fc11618cdb16ae24acb"
+      },
+      "expect": {
+        "publications": [],
+        "route": "refused:tag-present"
+      }
+    },
+    {
+      "name": "refuse/spend-with-tag-tag18",
+      "rule": "1a",
+      "note": "the same spend statement registered as a tag-18 COSE_Sign1: the route check strips the tag, classifies it as a spend and refuses it all the same; anchored through its data-hash form, it too publishes nothing",
+      "cose_sign1_hex": "d28458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a13a0001116f5840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c588ca60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa201030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d4562375841417648aa1a8ac596ad374086cb7ca107cf863b394e16675f0df16fa32795ce5b6f5727e65911e55369087f7c774478de58f0452b095565b818e1480086b8b98401",
+      "anchored": {
+        "mmr_index": 16,
+        "idtimestamp_hex": "019a8f9000000006",
+        "leaf_hex": "fdf2f909d1d029338751675b1c252e54196359e89711e43980e0cb42905770d5"
+      },
+      "expect": {
+        "publications": [],
+        "route": "refused:tag-present"
+      }
+    },
+    {
+      "name": "refuse/spend-with-tag-reencoded",
+      "rule": "1a",
+      "note": "the same spend statement with its outer array's head re-encoded longer than it needs: admission's strict envelope refuses it, so the route refuses it for the envelope's reason; anchored through its data-hash form, which normalises the outer head, it publishes nothing",
+      "cose_sign1_hex": "980458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a13a0001116f5840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c588ca60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa201030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d4562375841417648aa1a8ac596ad374086cb7ca107cf863b394e16675f0df16fa32795ce5b6f5727e65911e55369087f7c774478de58f0452b095565b818e1480086b8b98401",
+      "anchored": {
+        "mmr_index": 16,
+        "idtimestamp_hex": "019a8f9000000006",
+        "leaf_hex": "fdf2f909d1d029338751675b1c252e54196359e89711e43980e0cb42905770d5"
+      },
+      "expect": {
+        "publications": [],
+        "route": "refused:envelope_not_shortest_form"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-reencoded",
+      "rule": "1b",
+      "note": "the stranger's statement with its outer array's head written 0x98 0x04 for 0x84: admission refuses it, but the data-hash form normalises the outer head, so were it anchored it would be the stranger's entry, and the tag in the signed payload is the stranger's",
+      "cose_sign1_hex": "98045838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe350900",
+      "anchored": {
+        "mmr_index": 15,
+        "idtimestamp_hex": "019a8f9000000005",
+        "leaf_hex": "430034fa50c724970aff2293f00fe1b124e773c56270243f74a1c8adf068a365"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:envelope_not_shortest_form"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-tag18-long",
+      "rule": "1b",
+      "note": "the stranger's statement led by tag 18 written 0xd8 0x12, not 0xd2: admission refuses the head, but the data-hash form always begins 0xd2, so the tag in the signed payload is the stranger's",
+      "cose_sign1_hex": "d812845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe350900",
+      "anchored": {
+        "mmr_index": 15,
+        "idtimestamp_hex": "019a8f9000000005",
+        "leaf_hex": "430034fa50c724970aff2293f00fe1b124e773c56270243f74a1c8adf068a365"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:envelope_not_shortest_form"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-indefinite-array",
+      "rule": "1b",
+      "note": "the stranger's statement with its outer array written indefinite (0x9f ... 0xff): admission refuses it, but the data-hash form rebuilds the array head, so the tag in the signed payload is the stranger's",
+      "cose_sign1_hex": "9f5838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe350900ff",
+      "anchored": {
+        "mmr_index": 15,
+        "idtimestamp_hex": "019a8f9000000005",
+        "leaf_hex": "430034fa50c724970aff2293f00fe1b124e773c56270243f74a1c8adf068a365"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:envelope_not_shortest_form"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-unprotected-simple",
+      "rule": "1b",
+      "note": "the stranger's statement with {-70000: true} in the unprotected header, a simple value anyone holding the statement can add: the strict envelope admits it, its data-hash form is the stranger's statement's, and the tag in the signed payload is still the stranger's; nothing in the unprotected header changes the statement's content type, so the route accepts it (D4)",
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da13a0001116ff55868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe350900",
+      "anchored": {
+        "mmr_index": 15,
+        "idtimestamp_hex": "019a8f9000000005",
+        "leaf_hex": "430034fa50c724970aff2293f00fe1b124e773c56270243f74a1c8adf068a365"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-chunked-payload",
+      "rule": "1b",
+      "note": "the stranger's statement with its payload written as an indefinite-length byte string of two chunks: admission refuses it, but were it anchored, the chunks would survive into its data-hash form, and PublishedEnforcer proves the tag's presence, not the form, so it publishes D_AB, flagged malformed-entry and attributed to the stranger, as the tag sits in the signed payload",
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05f5825612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f745843657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497cff5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe350900",
+      "anchored": {
+        "mmr_index": 19,
+        "idtimestamp_hex": "019a8f9000000008",
+        "leaf_hex": "406942c635ed59a36f7a7248ee71c62aa047222300f3a7cb210224bb91447b76"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 106,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:envelope_not_shortest_form"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-high-s",
+      "rule": "1b",
+      "note": "the stranger's statement with its KS256 signature malleated to (r, n - s, recid ^ 1): it is not low-s, so no verifier accepts it, but it still proves the stranger's key signed these bytes, and the tag in the signed payload is the stranger's; the envelope admits it, as it checks no signature, and it is of another content type, so the route accepts it",
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce7db4a9a1a1aedf548609fc01c49a7b82b4cdbfcd5577e983a6c4e0a3071780c3801",
+      "anchored": {
+        "mmr_index": 22,
+        "idtimestamp_hex": "019a8f9000000009",
+        "leaf_hex": "546fe0d7ca0619ed8ff2016f3f049158f4c060bbf77860d63f7958d3e2a8f2a0"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-v27",
+      "rule": "1b",
+      "note": "the stranger's statement with its KS256 signature's last byte 27, not the recovery id 0: canopy and univocity accept it, so an auditor normalises it before it recovers, and attributes the tag to the stranger",
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da0586a612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c20345841ceac8872a76c659207ef6e805f1e0c20fc9b84650f58ee6da9389b66de2cbd70582174cd44718e647d5392f594faf16dadbea1766f4d4084967c057480eb00ac1b",
+      "anchored": {
+        "mmr_index": 23,
+        "idtimestamp_hex": "019a8f900000000a",
+        "leaf_hex": "add606a82cace5e91aff6f5beeb5aab905dfe5fa184f4926ac9f582328e7432d"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-v28",
+      "rule": "1b",
+      "note": "the stranger's statement with its KS256 signature's last byte 28, not the recovery id 1: canopy and univocity accept it, so an auditor normalises it before it recovers, and attributes the tag to the stranger",
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da0586a612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c20305841ca626eb72c8d901ff441ae3a2d1dcec9731b11260f3b52d262a3b83e3b4865ad54df05354a157ffb6c14980339ca2846a7ecd16a2bfcaac410644dd58908a3391c",
+      "anchored": {
+        "mmr_index": 25,
+        "idtimestamp_hex": "019a8f900000000b",
+        "leaf_hex": "374f2faf42d75960bd1684c3fe3de8779a7fc3b01058a60d6b930b50e568303c"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-contract-signed-statement-attested",
+      "rule": "1b",
+      "note": "a statement whose kid is a contract with code, signed with an owner's key, and an ERC-1271 attestation of the contract's isValidSignature over the Sig_structure digest: the tag is the contract's, not the owner's the signature recovers to",
+      "auditor": {
+        "chain_id": 84532,
+        "kid_has_code": true,
+        "registration_block": 123456,
+        "attestations": [
+          {
+            "chain_id": 84532,
+            "address_hex": "4412e41322104a9bbefe27682c9aa105917058fc",
+            "digest_hex": "e3f33d9a20f05cd1cc6094b267feb97f2d4271d655bd4f3f082cef697b7791f5",
+            "block_number": 123456,
+            "signature_hash_hex": "3eaefcd5f6c29c14e3405fdd964adccb301527cc049c1aa888fb6d1d9633d201",
+            "magic_hex": "1626ba7e"
+          }
+        ]
+      },
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d04544412e41322104a9bbefe27682c9aa105917058fca05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a2a1473f503f1027b551efb5b201d4cfa3dc2e5ffa4949e21f32faae0213a1aa7669c9212d8f24bdcde864fcc6eaa0ebadf43cd343583516a8d030c6c739850c00",
+      "anchored": {
+        "mmr_index": 26,
+        "idtimestamp_hex": "019a8f900000000c",
+        "leaf_hex": "1285f590e73481ce0a53b054091a60b8e99661efea4702ad37be0ee8b67887a7"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "4412e41322104a9bbefe27682c9aa105917058fc"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-contract-signed-statement-unattested",
+      "rule": "1b",
+      "note": "the same statement with no attestation: the kid has code, so the recovered owner is not the signer, and the tag is reported unattributed",
+      "auditor": {
+        "chain_id": 84532,
+        "kid_has_code": true,
+        "registration_block": 123456,
+        "attestations": []
+      },
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d04544412e41322104a9bbefe27682c9aa105917058fca05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a2a1473f503f1027b551efb5b201d4cfa3dc2e5ffa4949e21f32faae0213a1aa7669c9212d8f24bdcde864fcc6eaa0ebadf43cd343583516a8d030c6c739850c00",
+      "anchored": {
+        "mmr_index": 26,
+        "idtimestamp_hex": "019a8f900000000c",
+        "leaf_hex": "1285f590e73481ce0a53b054091a60b8e99661efea4702ad37be0ee8b67887a7"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": null
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-contract-signed-statement-attested-at-another-block",
+      "rule": "1b",
+      "note": "the same attestation, but from a block after the entry's registration: the contract's signer set or the signature may have changed since, so it attributes nobody and the tag is unattributed",
+      "auditor": {
+        "chain_id": 84532,
+        "kid_has_code": true,
+        "registration_block": 123456,
+        "attestations": [
+          {
+            "chain_id": 84532,
+            "address_hex": "4412e41322104a9bbefe27682c9aa105917058fc",
+            "digest_hex": "e3f33d9a20f05cd1cc6094b267feb97f2d4271d655bd4f3f082cef697b7791f5",
+            "block_number": 123457,
+            "signature_hash_hex": "3eaefcd5f6c29c14e3405fdd964adccb301527cc049c1aa888fb6d1d9633d201",
+            "magic_hex": "1626ba7e"
+          }
+        ]
+      },
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d04544412e41322104a9bbefe27682c9aa105917058fca05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a2a1473f503f1027b551efb5b201d4cfa3dc2e5ffa4949e21f32faae0213a1aa7669c9212d8f24bdcde864fcc6eaa0ebadf43cd343583516a8d030c6c739850c00",
+      "anchored": {
+        "mmr_index": 26,
+        "idtimestamp_hex": "019a8f900000000c",
+        "leaf_hex": "1285f590e73481ce0a53b054091a60b8e99661efea4702ad37be0ee8b67887a7"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": null
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-unprotected-not-a-map",
+      "rule": "1b",
+      "note": "the stranger's statement with the integer 0 as its unprotected header: admission requires a map, but the data-hash form replaces the unprotected header with an empty one, so the tag in the signed payload is the stranger's",
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273d005868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe350900",
+      "anchored": {
+        "mmr_index": 15,
+        "idtimestamp_hex": "019a8f9000000005",
+        "leaf_hex": "430034fa50c724970aff2293f00fe1b124e773c56270243f74a1c8adf068a365"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:envelope_malformed"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-24-element-array",
+      "rule": "1b",
+      "note": "the stranger's statement in an outer array of 24 elements, the first four the COSE_Sign1 and twenty more after them: admission requires exactly four, but the data-hash form takes the first four, so the tag in the signed payload is the stranger's",
+      "cose_sign1_hex": "98185838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe3509000000000000000000000000000000000000000000",
+      "anchored": {
+        "mmr_index": 15,
+        "idtimestamp_hex": "019a8f9000000005",
+        "leaf_hex": "430034fa50c724970aff2293f00fe1b124e773c56270243f74a1c8adf068a365"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:envelope_malformed"
+      }
+    },
+    {
+      "name": "flag/tag-in-protected-header-running-into-unprotected",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected header ends in TAG ‖ H[:31], the empty unprotected header's 0xa0 being H's last byte, as it is in every data-hash form: the signer wrote every byte of the tag, so an auditor attributes it to the stranger, though the 32 bytes of H reach past the protected header",
+      "cose_sign1_hex": "84587ea4013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273d3a0001116f583fb09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee6449a0581b612073746174656d656e74206f6620616e6f7468657220747970655841d6377d9992bc2bba557646cd5bd42f19eff2de4b040f5b6b721ab0813834e5b054440348d4cf1389a16394b729b6fb71f61ca9380fdd511a9e5288b4e25c4d9500",
+      "anchored": {
+        "mmr_index": 31,
+        "idtimestamp_hex": "019a8f900000000d",
+        "leaf_hex": "a5c9a4a9d1a2f5785fbbe0b349d77ed365a2dee55822d43544bd4de2a071ec2e"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 67,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee6449a0",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-not-a-map",
+      "rule": "1b",
+      "note": "a statement whose protected header is the integer 5, not a map: the route refuses it, but were it anchored, the header would survive into its data-hash form, and PublishedEnforcer proves the tag's presence, not the form, so it publishes D_AB, flagged malformed-entry; with no map there is no algorithm or kid to name a signer, so it is attributed to nobody; neither fails on the entry",
+      "cose_sign1_hex": "844105a05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c584193d362711ee2f6b15c8c51eb263ebde01867d08210688ccf192c89378eaffa1a272a230f9ecea361401d0a583373d29cdf38ed463213f699c183cffc2215210b01",
+      "anchored": {
+        "mmr_index": 32,
+        "idtimestamp_hex": "019a8f900000000e",
+        "leaf_hex": "78ef9c400e804b781734e91303acafb4aa5319670e75e73693ff4e010818eef5"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 47,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": null
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-unanchored-statement",
+      "rule": "1b",
+      "note": "a stranger's statement quoting TAG ‖ H(D_AB) that was never registered, judged against the stranger's anchored entry (flag/tag-in-another-statement-type's node index, idtimestamp and leaf): its data-hash form reproduces another leaf, so it publishes nothing",
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da0587a612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c2c206e657665722072656769737465726564584196dbc0c22bb2ce5789cafe1f3c569433e6f2b11146e27c164d715e7770b3cddf002a005ff2c826c877bcc5ae4c2d1bfa0d5b7ef6c6c3310f4defe5b5406f3d2d00",
+      "anchored": {
+        "mmr_index": 15,
+        "idtimestamp_hex": "019a8f9000000005",
+        "leaf_hex": "430034fa50c724970aff2293f00fe1b124e773c56270243f74a1c8adf068a365"
+      },
+      "expect": {
+        "refused": "not_anchored",
+        "publications": [],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-protected-header-nil-payload",
+      "rule": "1b",
+      "note": "a stranger's statement, given untagged, with TAG ‖ H(D_AB) in its protected header and a nil payload (0xf6), which admission accepts: the auditor locates the nil payload, anchors the rebuilt data-hash form and flags the tag outside-key-2; the signature covers detached content the entry does not hold, so no signer is recovered and the tag is attributed to nobody",
+      "cose_sign1_hex": "84587fa4013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273d3a0001116f5840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497ca0f6584183ab5507b958d69f0bde69d8400b63e04f08aa6b10c58687f121b6220198183176caa8894ebf52ff88f83ca89b21c0ef02c79dc7bb61aa497ed5de240d6dc42101",
+      "anchored": {
+        "mmr_index": 34,
+        "idtimestamp_hex": "019a8f900000000f",
+        "leaf_hex": "9efb1e1c7895898de3458d6a725ae119d024d35ca875069db15136d74ce0a26f"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 67,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": null
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-unprotected-invalid-utf8",
+      "rule": "1b",
+      "note": "the stranger's statement with {-70000: a text string that is not UTF-8} in its unprotected header: the auditor finds the header's extent without decoding its text, so the verdict is the stranger's statement's",
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da13a0001116f62fffe5868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe350900",
+      "anchored": {
+        "mmr_index": 15,
+        "idtimestamp_hex": "019a8f9000000005",
+        "leaf_hex": "430034fa50c724970aff2293f00fe1b124e773c56270243f74a1c8adf068a365"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-unprotected-deeply-nested",
+      "rule": "1b",
+      "note": "the stranger's statement with 2000 nested arrays under -70000 in its unprotected header: the auditor finds the header's extent without recursing, so the verdict is the stranger's statement's",
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da13a0001116f8181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181005868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe350900",
+      "anchored": {
+        "mmr_index": 15,
+        "idtimestamp_hex": "019a8f9000000005",
+        "leaf_hex": "430034fa50c724970aff2293f00fe1b124e773c56270243f74a1c8adf068a365"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-another-statement-type-payload-as-text",
+      "rule": "1b",
+      "note": "the stranger's statement with its payload, which holds the tag, written as a text string (0x78 for 0x58) that is not UTF-8: the auditor locates it, and the wrong type survives into the data-hash form, so the tag is flagged malformed-entry; a text string is no signed range, so it is attributed to nobody",
+      "cose_sign1_hex": "845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da07868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe350900",
+      "anchored": {
+        "mmr_index": 35,
+        "idtimestamp_hex": "019a8f9000000010",
+        "leaf_hex": "601f37a8f0f8e6944db84103b4296169e239b84ca6621967b4ecb2f54cb2cea6"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": null
+          }
+        ],
+        "route": "refused:envelope_malformed"
+      }
+    },
+    {
+      "name": "flag/tag-in-entry-with-trailing-bytes",
+      "rule": "1b",
+      "note": "the stranger's statement in its data-hash form with 0x00 after the signature, anchored as given: PublishedEnforcer accepts any prefix ‖ TAG ‖ H ‖ suffix that hashes to the anchored entry-digest, so it publishes D_AB; the bytes are not a strict data-hash form, so it is flagged malformed-entry, attributed to the stranger, as a lenient read places the tag in the signed payload",
+      "cose_sign1_hex": "d2845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe35090000",
+      "anchored": {
+        "mmr_index": 38,
+        "idtimestamp_hex": "019a8f9000000011",
+        "leaf_hex": "dbabbab5e64d3ded66e82df10dba204e3a5b9b097e4bab58a97293cf149edeb8"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:envelope_malformed"
+      }
+    },
+    {
+      "name": "flag/tag-in-entry-with-a-fifth-element",
+      "rule": "1b",
+      "note": "the stranger's statement in its data-hash form with a fifth element, 0x00, in an array of five, anchored as given: it publishes D_AB, flagged malformed-entry, attributed to the stranger, as a lenient read skips elements after the fourth",
+      "cose_sign1_hex": "d2855838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe35090000",
+      "anchored": {
+        "mmr_index": 39,
+        "idtimestamp_hex": "019a8f9000000012",
+        "leaf_hex": "1ee727fb8ebf27850268acb087ca415516aed756fdfeb352ed6ace2fba6047a6"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:envelope_malformed"
+      }
+    },
+    {
+      "name": "flag/tag-after-the-signature",
+      "rule": "1b",
+      "note": "the stranger's statement in its data-hash form followed by TAG ‖ H(D_HA), anchored as given: the signature recovers to the stranger and covers the tag in the payload, so H(D_AB) is the stranger's; it covers nothing after the signature, so H(D_HA) is attributed to nobody, though the signer is known. Both are flagged malformed-entry, the bytes being no strict data-hash form",
+      "cose_sign1_hex": "d2845838a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841a7e061cea2001fe91d5e8821ef01e4f149ad1e4a4c9afeee2b4f96bb8692bce724b565e5e5120ab79f603fe3b65847d36dd2e01157ca08015384545c5ebe350900b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac96",
+      "anchored": {
+        "mmr_index": 41,
+        "idtimestamp_hex": "019a8f9000000013",
+        "leaf_hex": "878cc5fc3b32627f2d80cd8039a5638f5e3dd19fe726bbe6a01dd7477e27697c"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 103,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          },
+          {
+            "offset": 234,
+            "hash_hex": "e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac96",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": null
+          }
+        ],
+        "route": "refused:envelope_malformed"
+      }
+    },
+    {
+      "name": "flag/tag-in-unprotected-header-anchored-as-given",
+      "rule": "1b",
+      "note": "refuse/spend-with-tag's bytes, untagged, its unprotected header carrying TAG ‖ H(D_AB), anchored as given rather than through its data-hash form: the bytes are no strict data-hash form, so the tag publishes D_AB flagged malformed-entry; no signed range holds it, so it is attributed to nobody, though agent B's signature recovers",
+      "cose_sign1_hex": "8458b8a4013a000101060378286170706c69636174696f6e2f756e69766f636974792e657263373731302d7370656e642b63626f7204546513f207a4726d0de9876d4f4714e6f02a8bf3a40fa20178283635313366323037613437323664306465393837366434663437313465366630326138626633613402784065303465313631333831356565613531396239366236666532393265313534636539373237373434316338313735633535396666653133626232663261653730a13a0001116f5840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c588ca60101031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db3085820e04e1613815eea519b96b6fe292e154ce97277441c8175c559ffe13bb2f2ae70095820b560aae574e3676c7386e358cd880fc60310137b99d7643ba68f35b917a332530aa201030258204cd74cc4d17b5244a08cd1d521aefa11748d5c2b661ee9fdfd4b62082d4562375841417648aa1a8ac596ad374086cb7ca107cf863b394e16675f0df16fa32795ce5b6f5727e65911e55369087f7c774478de58f0452b095565b818e1480086b8b98401",
+      "anchored": {
+        "mmr_index": 42,
+        "idtimestamp_hex": "019a8f9000000014",
+        "leaf_hex": "ec3d18373d49413edbef82e6fd2aa5c961b6c50825b501ef4a7d9174ac6dabe6"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 195,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": null
+          }
+        ],
+        "route": "refused:tag-present"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-invalid-utf8",
+      "rule": "1b",
+      "note": "the stranger's statement with a text string that is not UTF-8 under -70000 in its protected header: the header is not valid CBOR, a form fault that survives into the data-hash form, so the tag is flagged malformed-entry; the signer read decodes only alg and kid, not that text, so the tag in the signed payload is the stranger's",
+      "cose_sign1_hex": "845840a4013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273d3a0001116f62fffea05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841bef775b277906fa0be8596f2c1be300347c941720e7cfc83476763ad8f19341e17567c57c723ba426d48bd8b7cd57bcba7944549eeae5121d00e53b74a7e7cb001",
+      "anchored": {
+        "mmr_index": 46,
+        "idtimestamp_hex": "019a8f9000000015",
+        "leaf_hex": "a6ba0b7f3a26105d6321bc540e93d673cba4d467baa7518931776a2d0d0446c0"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 111,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-kid-invalid-utf8",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected kid is a text string that is not UTF-8, with no code: a form fault, so the tag is flagged malformed-entry; the signer read needs alg, and kid only for a kid with code, so the tag is attributed to the stranger the signature recovers to",
+      "cose_sign1_hex": "845826a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0462fffea05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841fe463c5d542f32c2d83871e443aedbb8b0d0e29469f8d4add05c1d667c99281434c274772daac0dc5bedd7fd32327e4cc894b7d208f573f478693139b8c2c2e201",
+      "anchored": {
+        "mmr_index": 47,
+        "idtimestamp_hex": "019a8f9000000016",
+        "leaf_hex": "655b5fd916e789272ed12948e24b40967740f5ffd16683cedb9da8a41ad5354d"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 85,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-simple-label",
+      "rule": "1b",
+      "note": "the stranger's statement with the label true (f5) in its protected header: labels are integers or text strings, so the header is not valid, a form fault, and the tag is flagged malformed-entry; the header decodes as a map naming KS256 and the stranger's kid, so the tag in the signed payload is the stranger's",
+      "cose_sign1_hex": "84583aa4013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273df501a05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841339fb894da5027a084117ea3c6b25143586b824b7813ac5ab7000d2064f457c75fef62ac3ffbcf2be0780578586029c43f08d9f11f571ba8cdfb199bad4f043800",
+      "anchored": {
+        "mmr_index": 49,
+        "idtimestamp_hex": "019a8f9000000017",
+        "leaf_hex": "65534b694170e2bfba7dfefca61f11a126a2b9b138892b1ef62f16f70dde8cf1"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 105,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-nesting-17",
+      "rule": "1b",
+      "note": "the stranger's statement with 17 nested arrays under -70000 in its protected header, the integer 0 innermost at depth 17, one past the limit: a form fault, so the tag is flagged malformed-entry, and the stranger's, as the header decodes as a map naming the signer",
+      "cose_sign1_hex": "84584fa4013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273d3a0001116f818181818181818181818181818181818100a05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c584173cfd48828b691036e9f7d806eabee4e9d1b41ae62453b31b0c17d03e3e164cd574e390d1e32a3830cba1e8c79cdbd579628a4a17bf1234e3e28f74f0e8f119000",
+      "anchored": {
+        "mmr_index": 50,
+        "idtimestamp_hex": "019a8f9000000018",
+        "leaf_hex": "608fa004040b8c25b9f0c028d4b70464aa778c1afab99428836326354e48aa84"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 126,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-deeply-nested",
+      "rule": "1b",
+      "note": "the stranger's statement with 2000 nested arrays under -70000 in its protected header: a form fault, so the tag is flagged malformed-entry; the signer read walks the header by extent and decodes only alg and kid, so nesting past any decoder's depth limit leaves the stranger named",
+      "cose_sign1_hex": "8459080ea4013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273d3a0001116f818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818181818100a05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841ff5587f35f9bbd1119e3d534c0efa745d0646ad5c2b4e3b110017f44f642be1b3c13b6f30af6178dfc77e6c8b13c900b903c8267ad3a8c6e4317f05200408b9000",
+      "anchored": {
+        "mmr_index": 53,
+        "idtimestamp_hex": "019a8f9000000019",
+        "leaf_hex": "a78617bb01933b6dc97df28681ae733f4e5746e05bd88bcc6e96b31e9266c01c"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 2110,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-duplicate-alg",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected header holds alg twice, -7 then KS256: a label twice is a form fault, so the tag is flagged malformed-entry, and the signer read does not choose between the two, so the tag is attributed to nobody; the row with KS256 first pins the other order",
+      "cose_sign1_hex": "84583aa40126013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c58413357155e10e4dab986811462ff013949b9527ff2e749c394f3b184b878979d3554ec71c6efb9e893cc132c60959a38be137636c6e751061290f741120905fcfd01",
+      "anchored": {
+        "mmr_index": 54,
+        "idtimestamp_hex": "019a8f900000001a",
+        "leaf_hex": "072a35bef908b7602fd4486159193b510dc8c48e189ccd346581189ff31ab11d"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 105,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": null
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-duplicate-alg-ks256-first",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected header holds alg twice, KS256 then -7: the mirror of the -7-then-KS256 row, so a read that keeps the first alg, or the last, names the stranger in one of the two; the tag is flagged malformed-entry, attributed to nobody",
+      "cose_sign1_hex": "84583aa4013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273d0126a05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841546d58ce1c5cb430e9e93e050a8aff2bfce1a2fcf92b327188e582eefc5a6ed20d43517500ae2a3b548df4e619ae5581c417371a29c74fd9b46e8c0d7095b0d400",
+      "anchored": {
+        "mmr_index": 56,
+        "idtimestamp_hex": "019a8f900000001b",
+        "leaf_hex": "78816e025574878882f10fb48ebc76460025a25c2abb8f0d063d0d3e6f78f5e9"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 105,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": null
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-duplicate-alg-same",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected header holds alg twice, KS256 both times, then kid: a repeated alg leaves the statement unattributed whether or not the values agree, so a read that refuses only conflicting repeats names the stranger; the tag is flagged malformed-entry, attributed to nobody",
+      "cose_sign1_hex": "84583ea4013a00010106013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841096b381cad08c185168377f19b7f53c397904a5e772f64f7c570a7925d3e4cea46eb11a984daa4141ca41ec94430f97a8571924c32013578337507230638550500",
+      "anchored": {
+        "mmr_index": 57,
+        "idtimestamp_hex": "019a8f900000001c",
+        "leaf_hex": "11d08118a4aefc13bec17a27caad0334b3f296b145e5938232d2df31b01b3186"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 109,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": null
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-duplicate-kid",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected header holds kid twice, the stranger's address both times: a read that ignores the repeat would name the stranger; a repeated kid is a form fault, the signer read does not choose, so the tag is flagged malformed-entry, attributed to nobody",
+      "cose_sign1_hex": "84584ea4013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841221ebbc694195d1ebe693e443959469242f5c5a313b0c006bfe63b67560db6fc2d3b5144f5c69413a820bddd42ef7dd31552180b2429590aebd089eb8b4e3c8901",
+      "anchored": {
+        "mmr_index": 63,
+        "idtimestamp_hex": "019a8f900000001d",
+        "leaf_hex": "a032a4c87246c391077ac53200ac57d2ddf9645dd689abf524e2e75d14c5dd57"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 125,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": null
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-tagged-alg-key",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected header holds alg KS256, then a second alg -7 under the tagged key c1 01: a tagged key is neither alg nor kid, so there is one alg and the tag is flagged malformed-entry, attributed to the stranger the signature recovers to",
+      "cose_sign1_hex": "84583ba4013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273dc10126a05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c584102da6629b308c24a658dde8a560847619f9c33723f129e20aa1f2743235ffc42469a40dcb1181ea7a23892761ab4c4030cb9c9e66541c7adb27a4174f6e458ef00",
+      "anchored": {
+        "mmr_index": 64,
+        "idtimestamp_hex": "019a8f900000001e",
+        "leaf_hex": "7c594a6bcbf96c23c8042c23b1f7c1ae26cbde5bf7c73b3203faf98499dad56d"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 106,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-duplicate-alg-long-head",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected header holds alg KS256, then KS256 again under the key written 18 01: a key counts by its argument at any head length, so alg is repeated, the tag is flagged malformed-entry, attributed to nobody",
+      "cose_sign1_hex": "84583fa4013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273d18013a00010106a05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c584101a9dd7686c2e3a92b0f8fc550eaed8d3a121a4af46d75a5a828cd1b845510c757f3a9514060648cfa178776ad7b9aa1d654d93781a9a85a8e762b661152af1200",
+      "anchored": {
+        "mmr_index": 66,
+        "idtimestamp_hex": "019a8f900000001f",
+        "leaf_hex": "c60c6c45530aedc58c41fc7c1f6e3a55feb95a1d9504aa35d967709f7166c89d"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 110,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": null
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-content-type-invalid-utf8",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected content type is a text string that is not UTF-8: a form fault, so the tag is flagged malformed-entry; a content type that does not decode is left out and does not unattribute the signer, so the tag is the stranger's",
+      "cose_sign1_hex": "845821a3013a000101060362fffe0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c584151bfb00de81284f8f31bfb2d7cebbcd4eb99b805b1722f5e8a353ccc362641603381d45aea6abf2d3b90bfcfc44e319761e84a34a8ad3e2640126d5e6fe984ef01",
+      "anchored": {
+        "mmr_index": 67,
+        "idtimestamp_hex": "019a8f9000000020",
+        "leaf_hex": "342283940b3069fa20061614b4b0b7208ed9a8d9be0243dfb57449abc79effb8"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 80,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "792d16a5766525db296134962683d1bf2b64273d"
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-tagged-alg-value",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected alg is KS256 written under tag 1 (c1 <KS256>): the value of alg reads only as an untagged integer, so it is left out and the signer is nobody; admission accepts it, as a tagged alg is not -65800",
+      "cose_sign1_hex": "845839a301c13a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c584187be6faa0d4ec04f2bb527dafb71b85206f6c1450a7b212a3a98e38efa2f3c9e0d4481f1e9e53915e12016dfa2c4cf350b6e47c551b567b6aeab3a8bdcbf755a00",
+      "anchored": {
+        "mmr_index": 70,
+        "idtimestamp_hex": "019a8f9000000021",
+        "leaf_hex": "36fd0a168f4bcb49c83fc8964a8d488c6a017b9c28309e9bb935ea70a51f643c"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 104,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": null
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-contract-signed-statement-tagged-kid",
+      "rule": "1b",
+      "note": "the contract's statement with its kid written under tag 1 (c1 54 <address>), and an attestation that binds that contract: the value of kid reads only as an untagged byte string, so the kid is left out and the signer is nobody, attestation or not",
+      "auditor": {
+        "chain_id": 84532,
+        "kid_has_code": true,
+        "registration_block": 123456,
+        "attestations": [
+          {
+            "chain_id": 84532,
+            "address_hex": "4412e41322104a9bbefe27682c9aa105917058fc",
+            "digest_hex": "58bbeea6abe61da25a8b3fd2a68519e657a4a3e33d0dd29e9c9b6d224bb7054c",
+            "block_number": 123456,
+            "signature_hash_hex": "bd1c76b6c7e30213db95a529d8b473cbde59a35de4e0015251719e428720478a",
+            "magic_hex": "1626ba7e"
+          }
+        ]
+      },
+      "cose_sign1_hex": "845839a3013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d04c1544412e41322104a9bbefe27682c9aa105917058fca05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c58416dda79bc72ee1a4b2a8dab9eeee13e239e2a69c973333445076d2b1c73d9b26951b7c5372a7b62088e54a431477b299bc4e106908f33d6d42e08961b44d33d9800",
+      "anchored": {
+        "mmr_index": 71,
+        "idtimestamp_hex": "019a8f9000000022",
+        "leaf_hex": "50b90139e9838ebf48125958e02520d99f2e8d334c8fec94a2818c9f169b9b07"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 104,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": null
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-alg-webauthn-under-tag-1",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected alg is -65800 written under tag 1: the value of alg reads only as an untagged integer, so it is not the WebAuthn algorithm and admission does not refuse it; the signer is nobody",
+      "cose_sign1_hex": "845839a301c13a000101070378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c584173d3cf52f91a7800d1238285c56a986cc4ac29cf23f88ab8aa94d7ace4dcfe274524e4e0fc05f788f06f71d0a31fa9fcb12bece51b556442b260088b62d7974000",
+      "anchored": {
+        "mmr_index": 73,
+        "idtimestamp_hex": "019a8f9000000023",
+        "leaf_hex": "139d0a698df3d845005d4f134deca537c83d4922f7c6c09793ac8c100d639182"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 104,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": null
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-alg-webauthn-under-tag-3",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected alg is -65800 written under tag 3: the value of alg reads only as an untagged integer, so it is not the WebAuthn algorithm and admission does not refuse it; the signer is nobody",
+      "cose_sign1_hex": "845839a301c33a000101070378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273da05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841ade36ac7f6447eb61beb02406ebe4d8535ba8549fc1954a465ed954a8d120192704dc248192f43b35295c8a2118b539ae7633c545d0356f13c84d823694edf5100",
+      "anchored": {
+        "mmr_index": 74,
+        "idtimestamp_hex": "019a8f9000000024",
+        "leaf_hex": "6d41ba84f6ea1a13906135c943578e11081d99d94a461a7eec9638cf1e09ea54"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 104,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:outside-key-2",
+            "signer_hex": null
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/tag-in-statement-with-protected-entry-cut-short",
+      "rule": "1b",
+      "note": "the stranger's statement whose protected header ends in a label with no value, after alg and kid: an entry whose extent cannot be found leaves the signer read with nothing to attribute to, though alg and kid come before it, so the tag is flagged malformed-entry, attributed to nobody",
+      "cose_sign1_hex": "84583da4013a000101060378186170706c69636174696f6e2f6f637465742d73747265616d0454792d16a5766525db296134962683d1bf2b64273d3a0001116fa05868612073746174656d656e74206f6620616e6f74686572207479706520746861742071756f74657320b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c5841470494a9302f57220e42f6c73a88b647c5a9f48d28bf5b1ee88dab25ad5550a034b2c2050f7057e93b85560e6d447d35adf73191f9a7f176ef9783a9e5beaf5400",
+      "anchored": {
+        "mmr_index": 78,
+        "idtimestamp_hex": "019a8f9000000025",
+        "leaf_hex": "f40df454ed55bea45be84ffe8e37086dae7f3622197558bfbdf85dd574ff0213"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 108,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": null
+          }
+        ],
+        "route": "refused:protected_header_invalid"
+      }
+    },
+    {
+      "name": "flag/delegation-anchored-as-given-untagged",
+      "rule": "1b",
+      "note": "delegation/D_AB's bare bytes, without tag 18, anchored as given rather than through their data-hash form: a strict data-hash form begins 0xd2 0x84, so these bytes are not one, and the tag at key 2 is flagged malformed-entry, not well-formed; it sits in the signed payload, so it is attributed to agent A",
+      "cose_sign1_hex": "8458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a0590249a80101025840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e005820000000000000000000000000000000000000000000000000000000000000000158414066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa103782d4167656e74204220706179732074686520726567697374726174696f6e2066656573206f66206c6f67204c5f4258414e4c2b2f54c2f77a4db2c5bff2fe8187b9c2a09673c9f7e3a9ecdaf1569717bc747ee0ebd17410acbc06928b4338779dda90233bf61b5d520e085a70d829cf8f00",
+      "anchored": {
+        "mmr_index": 79,
+        "idtimestamp_hex": "019a8f9000000026",
+        "leaf_hex": "b7e2ccb49b7b5fb1fcea1cb16a744b268d78c1cf6ba94cfa005d227b15f92816"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 202,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "0facc02b54dc4666c395693a7aa5e572704452a2"
+          }
+        ],
+        "route": "accepted"
+      }
+    },
+    {
+      "name": "flag/delegation-anchored-as-given-tag18-long",
+      "rule": "1b",
+      "note": "delegation/D_AB's bytes led by tag 18 written 0xd8 0x12, anchored as given: not a strict data-hash form either, so the tag at key 2 is flagged malformed-entry, attributed to agent A",
+      "cose_sign1_hex": "d8128458bda4013a0001010603782d6170706c69636174696f6e2f756e69766f636974792e657263373731302d64656c65676174696f6e2b63626f7204540facc02b54dc4666c395693a7aa5e572704452a20fa20178283066616363303262353464633436363663333935363933613761613565353732373034343532613202784065356233393561666362326132383430643962323363656163333162366331393165616663633564613161303835666464393830316232646565363434393763a0590249a80101025840b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c031a00014a340454db9b1e94b5b69df7e401ddbede43491141047db30586542d753dbb20855f1f37caa4b8d9d7ba7f9c41d0b45420e240252d8a590e8a1fe2cbbf64c755a1e4a8d25820e015b0314411883680b4cf4bcd420a322c0270c74968dc582ccca44b2d60ac968382546fff311c6ef3a201d71dab58d9d6ef25594299b258400000000000000000000000000fe4e9b43fe6ea92ab436d980f3711bb63bcc411000000000000000000000000000000003bf8c8a1c09495f9d13a8f6834f4feaf8254f100b0819427117ecf76ed94b358b1a5b5c6d2fc5834036cbd53842c5426634e7929541ec2318f3dcf7e00000000000000000000000000000000000000000000000000000000000f424082541046bb45c8d673d4ea75321280db34899413c0695820000000000000000000000000000000000000000000000000000000006b0e0e005820000000000000000000000000000000000000000000000000000000000000000158414066531b69a6e2a155c7bf7bd792a91536ca587c8fb2d767bdd3fa7b9ce45da8043863cb3465520b3e22f0c808dac08a1f3f85bbf4be18df61e029443569cc6f1b06582000000000000000000000000000000000b4de70cc0f9923afd18ebd81d62bc51f07020aa103782d4167656e74204220706179732074686520726567697374726174696f6e2066656573206f66206c6f67204c5f4258414e4c2b2f54c2f77a4db2c5bff2fe8187b9c2a09673c9f7e3a9ecdaf1569717bc747ee0ebd17410acbc06928b4338779dda90233bf61b5d520e085a70d829cf8f00",
+      "anchored": {
+        "mmr_index": 81,
+        "idtimestamp_hex": "019a8f9000000027",
+        "leaf_hex": "ba732c37a3f11e32f6b7a02dc8386ec8e6ca1fda60433f87175fc28754485f00"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 204,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": "0facc02b54dc4666c395693a7aa5e572704452a2"
+          }
+        ],
+        "route": "refused:envelope_not_shortest_form"
+      }
+    },
+    {
+      "name": "flag/tag-in-non-cose-entry",
+      "rule": "1b",
+      "note": "bytes that are no COSE_Sign1 (a text string head, then TAG ‖ H(D_AB)), anchored as given: no elements can be located, yet PublishedEnforcer accepts them, so they publish D_AB, flagged malformed-entry and attributed to nobody",
+      "cose_sign1_hex": "6e6f74206120434f53455f5369676e313a20b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+      "anchored": {
+        "mmr_index": 82,
+        "idtimestamp_hex": "019a8f9000000028",
+        "leaf_hex": "6a9b1aa9e484a8982ebfc1727c07796c7206a9c18a031d2918bd0b33e84e90e5"
+      },
+      "expect": {
+        "publications": [
+          {
+            "offset": 18,
+            "hash_hex": "e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+            "verdict": "flag:malformed-entry",
+            "signer_hex": null
+          }
+        ],
+        "route": "refused:envelope_malformed"
+      }
+    },
+    {
+      "name": "flag/tag-in-unanchored-non-cose-bytes",
+      "rule": "1b",
+      "note": "the same bytes judged against the stranger's anchored entry: they reproduce another leaf, and no data-hash form can be rebuilt from them, so they publish nothing",
+      "cose_sign1_hex": "6e6f74206120434f53455f5369676e313a20b09bc7d90e4fa6b305d213aa3f89a5df627c8bace691cabe3ccbe1bd85251649e5b395afcb2a2840d9b23ceac31b6c191eafcc5da1a085fdd9801b2dee64497c",
+      "anchored": {
+        "mmr_index": 15,
+        "idtimestamp_hex": "019a8f9000000005",
+        "leaf_hex": "430034fa50c724970aff2293f00fe1b124e773c56270243f74a1c8adf068a365"
+      },
+      "expect": {
+        "refused": "not_anchored",
+        "publications": [],
+        "route": "refused:envelope_malformed"
+      }
+    }
+  ],
+  "map_key_order": {
+    "canonical": "bytewise",
+    "note": "A map whose labels differ in encoded length: 1 and -1 encode in one byte, 100 in two. Bytewise order (RFC 8949 4.2.1, rules/platform.md P16) gives 1, 100, -1 and is canon; length-first order, which a shared implementation uses, gives 1, -1, 100 and is not. No statement map in this file has such labels, so no other vector depends on it.",
+    "map": {
+      "1": "01",
+      "100": "64",
+      "-1": "ff"
+    },
+    "bytewise_hex": "a3014101186441642041ff",
+    "length_first_hex": "a30141012041ff18644164"
+  }
+}

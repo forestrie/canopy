@@ -4,10 +4,8 @@ import { mergeUnprotectedIntoCoseSign1 } from "@forestrie/encoding";
 import {
   base64ToBytes,
   bytesToForestrieGrantBase64,
-  HEADER_IDTIMESTAMP,
-  HEADER_RECEIPT,
+  HEADER_RECEIPTS,
 } from "@forestrie/grant-builder";
-import { entryIdHexToIdtimestampBe8 } from "@forestrie/receipt-verify";
 import {
   assertBootstrapMintE2eEnv,
   assertBootstrapReceiptE2eEnv,
@@ -203,22 +201,17 @@ export async function completeBootstrapGrantWithReceipt(
 }
 
 /**
- * The completed grant canopy-api's admission reads today: the receipt at
- * 396 and the idtimestamp at -65537 (grant-builder's labels). The -01 form
- * (receipts at 394, protocol ADR-0072 D5) lands with canopy-api's -01
- * admission.
+ * The completed grant canopy-api admits (protocol ADR-0072 D5): the grant
+ * with its one receipt of inclusion in the array at 394. The receipt's
+ * ts-leaf-data carries the idtimestamp; -65537 is retired.
  */
 export function buildCompletedGrantBase64(
   grantBase64: string,
   receiptBytes: Uint8Array,
-  entryIdHex: string,
 ): string {
   const completedBytes = mergeUnprotectedIntoCoseSign1(
     base64ToBytes(grantBase64),
-    new Map<number, unknown>([
-      [HEADER_RECEIPT, receiptBytes],
-      [HEADER_IDTIMESTAMP, entryIdHexToIdtimestampBe8(entryIdHex)],
-    ]),
+    new Map<number, unknown>([[HEADER_RECEIPTS, [receiptBytes]]]),
   );
   return bytesToForestrieGrantBase64(completedBytes);
 }

@@ -8,7 +8,11 @@
  * bytes, key 3 exactly 8, keys 4 and 5 unsigned 64-bit integers, key 6
  * bytes. A field one byte off its width can concatenate to the signed
  * preimage, so a width is checked, never padded or truncated. Mirrors
- * `grant_fields_inner_hash` in protocol `scripts/check-vectors.py`.
+ * `grant_fields_inner_hash` in protocol `scripts/check-vectors.py`, and
+ * also refuses a log id (keys 1 and 2) whose leading 16 bytes are not zero:
+ * the 16-byte UUID is left-padded (log-authority-and-grants.md §2.1), and a
+ * grant pre-image that begins `0x00…` is what keeps it from colliding with
+ * a statement's data-hash input, which begins `d2 84` (ADR-0072 D3).
  */
 import { decodeCborDeterministic } from "@forestrie/encoding";
 import { ReceiptRefusal } from "./receipt-refusal.js";
@@ -24,7 +28,7 @@ const MAX_UINT64 = (1n << 64n) - 1n;
  * @param container - the byte string at -65538
  * @throws {ReceiptRefusal} `grant_payload_mismatch` when the container is
  *   not a byte string holding exactly keys 1 to 6 at their widths, in the
- *   deterministic form
+ *   deterministic form, or a log id's leading 16 bytes are not zero
  */
 export async function grantFieldsInnerHash(
   container: unknown,
@@ -56,6 +60,11 @@ export async function grantFieldsInnerHash(
   for (const [k, width] of WIDTHS) {
     const n = (m.get(k) as Uint8Array).length;
     if (n !== width) mismatch(`-65538 key ${k} is ${n} bytes, not ${width}`);
+  }
+  for (const k of [1, 2]) {
+    if ((m.get(k) as Uint8Array).subarray(0, 16).some((b) => b !== 0)) {
+      mismatch(`-65538 key ${k} is not a UUID left-padded with zeros`);
+    }
   }
   const u64 = (k: number): Uint8Array => {
     const v = m.get(k);

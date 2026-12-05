@@ -64,7 +64,7 @@ vi.mock("../src/scrapi/grant-sequencing.js", () => ({
     innerHex:
       "abcd0000abcd0000abcd0000abcd0000abcd0000abcd0000abcd0000abcd0000",
     ownerLogIdUuid: PARENT,
-    alreadySequenced: false,
+    duplicate: false,
   })),
 }));
 
@@ -149,7 +149,6 @@ async function forestrieAuth(grant: Grant, priv: CryptoKey): Promise<string> {
     grant,
     priv,
     TEST_KID,
-    new Uint8Array(8),
   );
   let s = "";
   for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]!);
@@ -320,7 +319,6 @@ describe("registerGrant creation-grant delegation", () => {
       parent,
       subjectPriv,
       TEST_KID,
-      new Uint8Array(8),
     );
     const body = encodeCborDeterministic(
       new Map<string, Uint8Array>([["parentGrant", parentBytes]]),
@@ -493,7 +491,6 @@ async function parentGrantBody(): Promise<Uint8Array> {
     parent,
     subjectPriv,
     TEST_KID,
-    new Uint8Array(8),
   );
   return encodeCborDeterministic(
     new Map<string, Uint8Array>([["parentGrant", parentBytes]]),

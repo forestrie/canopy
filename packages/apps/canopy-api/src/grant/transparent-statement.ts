@@ -1,116 +1,59 @@
 /**
- * Decode a SCITT transparent statement (the Custodian profile). The wire format is
- * documented in grants.md §3.2:
+ * Decode a Forestrie-Grant transparent statement in the -01 form (protocol
+ * ADR-0072 D3, D5; wire format in grants.md §3.2):
  * https://github.com/forestrie/canopy/blob/main/docs/grants.md#32-custodian-transparent-statement-profile
- * COSE payload = 32-byte SHA-256(grant payload); full grant v0 CBOR in unprotected
- * HEADER_FORESTRIE_GRANT_V0. Unprotected 396 = receipt; -65537 = idtimestamp (8-byte bstr).
+ *
+ * The grant's fields ride at unprotected -65538; their inner hash is the
+ * COSE payload the owner signed and the grant's entry-digest. A completed
+ * grant carries exactly one receipt at 394, as an array; the grant's
+ * idtimestamp rides in that receipt's ts-leaf-data, so nothing else carries
+ * it (-65537 is retired).
  */
 
-import { sha256 } from "@noble/hashes/sha256";
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import {
+  ReceiptRefusal,
+  byteStringContent,
+  decodeForestrieGrantCose,
+  readStatementEnvelope,
+  readUnprotectedHeader,
+  HEADER_FORESTRIE_GRANT_V0,
+  HEADER_RECEIPTS,
+} from "@forestrie/receipt-verify";
 import type { GrantResult } from "./grant-result.js";
-import type { ParsedReceipt } from "./parsed-receipt.js";
-import { decodeGrantPayload } from "@forestrie/encoding";
-import { parseReceipt } from "./receipt-verify.js";
 
-/** Full SCITT receipt (COSE Sign1 bytes) in transparent statement unprotected (grants.md §3.2). */
-export const HEADER_RECEIPT = 396;
-export const HEADER_IDTIMESTAMP = -65537;
-/** Full grant v0 CBOR when COSE payload is the Custodian digest attestation (grants.md §3.2). */
-export const HEADER_FORESTRIE_GRANT_V0 = -65538;
-const IDTIMESTAMP_BYTES = 8;
-
-function digestEquals(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let x = 0;
-  for (let i = 0; i < a.length; i++) x |= a[i] ^ b[i];
-  return x === 0;
-}
-
-function toHeaderMap(
-  value: Map<number, unknown> | Record<string, unknown> | unknown,
-): Map<number, unknown> {
-  if (value instanceof Map) return value as Map<number, unknown>;
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    !(value instanceof Uint8Array)
-  ) {
-    const out = new Map<number, unknown>();
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      const n = Number(k);
-      if (Number.isFinite(n)) out.set(n, v);
-    }
-    return out;
-  }
-  return new Map();
-}
+export { HEADER_FORESTRIE_GRANT_V0, HEADER_RECEIPTS };
 
 /**
- * Decode raw bytes of a SCITT transparent statement into GrantResult.
- * Sign1 payload is always the 32-byte SHA-256 digest of grant v0 CBOR; full grant
- * bytes are in unprotected {@link HEADER_FORESTRIE_GRANT_V0}. idtimestamp from
- * -65537; receipt from 396 (full receipt COSE Sign1 bytes).
+ * Raw transparent-statement bytes to a {@link GrantResult}. Verifies no
+ * signature and no receipt; {@link grantAuthorize} verifies the receipt.
+ *
+ * @throws {ReceiptRefusal} for a statement outside the strict envelope,
+ *   `grant_payload_mismatch` when the -65538 fields do not hash to the
+ *   payload, or `receipt_count` unless 394 is absent or one byte string in an array
  */
-export function decodeTransparentStatement(bytes: Uint8Array): GrantResult {
-  const raw = decodeCborDeterministic(bytes) as unknown;
-  const arr = Array.isArray(raw) ? raw : null;
-  if (!arr || arr.length !== 4) {
-    throw new Error("Transparent statement must be COSE Sign1 (array of 4)");
-  }
-  const [, unprotectedRaw, payloadRaw] = arr as [
-    unknown,
-    Map<number, unknown> | Record<string, unknown>,
-    Uint8Array | null,
-    unknown,
-  ];
-  if (!(payloadRaw instanceof Uint8Array) || payloadRaw.length !== 32) {
-    throw new Error(
-      "Forestrie-Grant must use Custodian COSE profile: Sign1 payload is 32-byte SHA-256 digest of grant v0 CBOR",
+export async function decodeTransparentStatement(
+  bytes: Uint8Array,
+): Promise<GrantResult> {
+  const { grant, receipts } = await decodeForestrieGrantCose(bytes);
+  // decodeForestrieGrantCose drops 394 elements that are not byte strings,
+  // so read 394 as written: present means an array of exactly one byte string.
+  const at394 = readUnprotectedHeader(readStatementEnvelope(bytes)).get(
+    HEADER_RECEIPTS,
+  );
+  if (
+    at394 !== undefined &&
+    (!Array.isArray(at394) ||
+      at394.length !== 1 ||
+      !(at394[0] instanceof Uint8Array))
+  ) {
+    throw new ReceiptRefusal(
+      "receipt_count",
+      "a Forestrie-Grant carries exactly one receipt at 394, as an array",
     );
   }
-  const unprotected = toHeaderMap(unprotectedRaw);
-
-  const embedded = unprotected.get(HEADER_FORESTRIE_GRANT_V0);
-  if (!(embedded instanceof Uint8Array) || embedded.length === 0) {
-    throw new Error(
-      "Forestrie-Grant requires unprotected header -65538 (full grant v0 CBOR) alongside digest payload",
-    );
-  }
-  const expected = sha256(embedded);
-  if (!digestEquals(expected, payloadRaw)) {
-    throw new Error(
-      "Forestrie-Grant: COSE payload digest does not match embedded grant (-65538)",
-    );
-  }
-  const grantPayloadBytes = embedded;
-
-  const idtimestampVal = unprotected.get(HEADER_IDTIMESTAMP);
-  const idtimestamp: Uint8Array =
-    idtimestampVal instanceof Uint8Array &&
-    idtimestampVal.length >= IDTIMESTAMP_BYTES
-      ? idtimestampVal.length === IDTIMESTAMP_BYTES
-        ? idtimestampVal
-        : idtimestampVal.slice(-IDTIMESTAMP_BYTES)
-      : new Uint8Array(IDTIMESTAMP_BYTES); // bootstrap: 8 zero bytes
-
-  let receipt: ParsedReceipt | undefined;
-  const receiptVal = unprotected.get(HEADER_RECEIPT);
-  if (receiptVal instanceof Uint8Array && receiptVal.length > 0) {
-    const { explicitPeak, proof } = parseReceipt(receiptVal);
-    receipt = {
-      coseSign1Bytes: new Uint8Array(receiptVal),
-      explicitPeak,
-      proof,
-    };
-  }
-
-  const grant = decodeGrantPayload(grantPayloadBytes);
-
-  return {
-    grant,
-    idtimestamp,
-    receipt,
-    bytes,
-  };
+  // decodeForestrieGrantCose checked the payload is the fields' inner hash.
+  const entryDigest = byteStringContent(
+    readStatementEnvelope(bytes).payloadItem,
+  )!;
+  return { grant, entryDigest, receipt: receipts[0], bytes };
 }

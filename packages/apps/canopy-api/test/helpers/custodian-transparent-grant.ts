@@ -1,16 +1,22 @@
 /**
- * Build Forestrie-Grant transparent statements matching Custodian COSE profile (Plan 0014)
- * for tests: Sign1 payload = SHA-256(grant v0 CBOR); unprotected -65538 = grant payload.
+ * Build Forestrie-Grant transparent statements in the Custodian COSE profile
+ * (Plan 0014) as -01 has it (protocol ADR-0072 D3, D5), for tests: the
+ * grant's fields at unprotected -65538, the Sign1 payload their inner hash
+ * (the grant's entry-digest), and, for a completed grant, its one receipt
+ * at 394. No idtimestamp is attached: it rides in the receipt.
  */
 
-import { encodeCoseSign1Raw, encodeSigStructure } from "@forestrie/encoding";
-import { encodeCborDeterministic } from "@forestrie/encoding";
-import { sha256 } from "@noble/hashes/sha256";
-import { encodeGrantPayload } from "@forestrie/encoding";
+import {
+  encodeCborDeterministic,
+  encodeCoseSign1Raw,
+  encodeGrantPayload,
+  encodeSigStructure,
+} from "@forestrie/encoding";
+import { grantCommitmentHashFromGrant } from "../../src/grant/grant-commitment.js";
 import type { Grant } from "../../src/grant/types.js";
 import {
   HEADER_FORESTRIE_GRANT_V0,
-  HEADER_IDTIMESTAMP,
+  HEADER_RECEIPTS,
 } from "../../src/grant/transparent-statement.js";
 
 /**
@@ -20,13 +26,13 @@ export async function forestrieGrantAuthorizationHeader(
   grant: Grant,
   privateKey: CryptoKey,
   kid16: Uint8Array,
-  idtimestamp: Uint8Array = new Uint8Array(8),
+  receipt?: Uint8Array,
 ): Promise<string> {
   const bytes = await encodeCustodianProfileForestrieGrant(
     grant,
     privateKey,
     kid16,
-    idtimestamp,
+    receipt,
   );
   const base64 = btoa(String.fromCharCode(...bytes));
   return `Forestrie-Grant ${base64}`;
@@ -36,41 +42,33 @@ export async function encodeCustodianProfileForestrieGrant(
   grant: Grant,
   privateKey: CryptoKey,
   kid16: Uint8Array,
-  idtimestamp: Uint8Array,
+  receipt?: Uint8Array,
 ): Promise<Uint8Array> {
   if (kid16.length !== 16) {
     throw new Error("kid must be 16 bytes (Custodian profile)");
   }
   const grantPayload = encodeGrantPayload(grant);
-  const digest = sha256(grantPayload);
-  const protectedMap = new Map<number, unknown>([
-    [1, -7],
-    [3, "application/forestrie.custodian-statement+cbor"],
-    [4, kid16],
-  ]);
-  const protectedInner = encodeCborDeterministic(protectedMap);
-  const sigStructure = encodeSigStructure(
-    protectedInner,
-    new Uint8Array(0),
-    digest,
+  const innerHash = await grantCommitmentHashFromGrant(grant);
+  const protectedInner = encodeCborDeterministic(
+    new Map<number, unknown>([
+      [1, -7],
+      [3, "application/forestrie.custodian-statement+cbor"],
+      [4, kid16],
+    ]),
   );
-  const sigBuffer = sigStructure.buffer.slice(
-    sigStructure.byteOffset,
-    sigStructure.byteOffset + sigStructure.byteLength,
-  ) as ArrayBuffer;
   const signature = await crypto.subtle.sign(
     { name: "ECDSA", hash: "SHA-256" },
     privateKey,
-    sigBuffer,
+    encodeSigStructure(protectedInner, new Uint8Array(0), innerHash),
   );
-  const unprot = new Map<number, Uint8Array>([
-    [HEADER_IDTIMESTAMP, idtimestamp],
+  const unprot = new Map<number, unknown>([
     [HEADER_FORESTRIE_GRANT_V0, grantPayload],
   ]);
+  if (receipt) unprot.set(HEADER_RECEIPTS, [receipt]);
   return encodeCoseSign1Raw(
     protectedInner,
     unprot,
-    digest,
+    innerHash,
     new Uint8Array(signature),
   );
 }

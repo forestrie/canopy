@@ -2,8 +2,9 @@
  * Grant commitment hash. Implements the formula specified by the Univocity smart
  * contracts: preimage = logId(32) || grant(32) || maxHeight_be(8) ||
  * minGrowth_be(8) || ownerLogId(32) || grantData; hash = SHA-256(preimage).
- * Idtimestamp is not part of the grant commitment; it is combined only at
- * leaf level (see leaf-commitment.ts). ContentHash enqueued for
+ * This is the grant's entry-digest under -01 (protocol ADR-0072 D3) and the
+ * payload its owner signs. Idtimestamp is not part of it; the leaf combines
+ * them, with the leaf's position (D1). ContentHash enqueued for
  * grant-sequencing = grant commitment hash. Documented in grants.md §3.3:
  * https://github.com/forestrie/canopy/blob/main/docs/grants.md#33-grant-commitment-what-the-chain-commits
  */

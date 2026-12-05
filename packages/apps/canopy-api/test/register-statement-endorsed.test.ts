@@ -7,9 +7,11 @@
  * binding, verify key) pair is resolved from that token — verified under
  * the grant's `grantData` root, UV per `GF_REQUIRES_USER_VERIFICATION`,
  * window against canopy's clock — and never from `grantData` directly. A
- * present-but-invalid endorsement, or one anywhere but protected `kcwt`, is
- * a 403 with a distinct reason and never falls back. Without one nothing
- * changes (4a-rooted logs, custodian bootstrap statements).
+ * present-but-invalid endorsement, or -65801 in the protected header, is a
+ * 403 with a distinct reason and never falls back. The unprotected header
+ * is ignored (V45): no label there is an endorsement or a refusal.
+ * Without an endorsement nothing changes (4a-rooted logs, custodian
+ * bootstrap statements).
  *
  * Drives the real worker (`worker.fetch`) like scrapi-flow.test.ts: admitted
  * = 303 (queue bound) or the post-verification 503 naming SEQUENCING_QUEUE;
@@ -241,52 +243,94 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
     }
   });
 
-  it("an endorsement anywhere but protected kcwt is refused, never ignored → endorsement_invalid", async () => {
+  it("refuses the retired -65801 in the protected header → endorsement_invalid", async () => {
     const endorsement = await buildEndorsement(
       root,
       sessionXy,
       windowAround(Date.now()),
     );
-    const token = kcwtValue(endorsement);
-    const rootKid = rootXy.slice(0, 32);
-    for (const statement of [
-      // kcwt unprotected, on a leaf otherwise admissible under grantData
-      await signStatement(
-        root,
-        rootKid,
-        new Map<number, unknown>([[COSE_LABEL_KCWT, token]]),
-      ),
-      // the retired -65801, unprotected (the v2 placement) or protected
-      await signStatement(
-        root,
-        rootKid,
-        new Map<number, unknown>([
-          [COSE_LABEL_SESSION_KEY_ENDORSEMENT, endorsement],
-        ]),
-      ),
-      await signStatement(
-        root,
-        rootKid,
-        new Map(),
-        new Map<number, unknown>([
-          [COSE_LABEL_SESSION_KEY_ENDORSEMENT, endorsement],
-        ]),
-      ),
-      // a valid kcwt, with a stray copy unprotected
-      await signEndorsedStatement(
-        session,
-        endorsement,
-        new Map<number, unknown>([[COSE_LABEL_KCWT, token]]),
-      ),
-    ]) {
-      expectForbidden(
-        await postStatement(dataLogGrant(rootXy), statement),
-        "endorsement_invalid",
-      );
-    }
+    const statement = await signStatement(
+      root,
+      rootXy.slice(0, 32),
+      new Map(),
+      new Map<number, unknown>([
+        [COSE_LABEL_SESSION_KEY_ENDORSEMENT, endorsement],
+      ]),
+    );
+    expectForbidden(
+      await postStatement(dataLogGrant(rootXy), statement),
+      "endorsement_invalid",
+    );
   });
 
-  it("rejects a v2 token, at kcwt or at -65801 → endorsement_invalid (not grandfathered)", async () => {
+  // V45: an entry's unprotected header is ignored uniformly, so admission
+  // refuses no label for appearing there (protocol ADR-0072 D4). kcwt and
+  // -65801 there are no endorsement, and -65800 there is no envelope
+  // (FOR-781). Only an entry whose own alg is -65800 is refused.
+  it.each<[string, number, (endorsement: Uint8Array) => unknown]>([
+    ["kcwt (13), a copy of the token", COSE_LABEL_KCWT, (e) => kcwtValue(e)],
+    [
+      "the retired -65801, the token as bytes",
+      COSE_LABEL_SESSION_KEY_ENDORSEMENT,
+      (e) => e,
+    ],
+    [
+      "-65800, a WebAuthn envelope",
+      WEBAUTHN_ENVELOPE_LABEL,
+      () => [new Uint8Array(37), new Uint8Array(2)],
+    ],
+  ])(
+    "admits an ES256 entry whose unprotected header holds %s, root-signed or endorsed (V45)",
+    async (_n, label, value) => {
+      const endorsement = await buildEndorsement(
+        root,
+        sessionXy,
+        windowAround(Date.now()),
+      );
+      const unprotected = new Map<number, unknown>([
+        [label, value(endorsement)],
+      ]);
+      // Root-signed under grantData: no endorsement is read.
+      expectAdmitted(
+        await postStatement(
+          dataLogGrant(rootXy),
+          await signStatement(root, rootXy.slice(0, 32), unprotected),
+        ),
+      );
+      // Endorsed at protected kcwt: verified under the session key.
+      expectAdmitted(
+        await postStatement(
+          dataLogGrant(rootXy),
+          await signEndorsedStatement(session, endorsement, unprotected),
+        ),
+      );
+    },
+  );
+
+  // ADR-0077: an unprotected kcwt is never the endorsement. A root-signed
+  // entry with one verifies under the grant's root (the stray-label rows
+  // above); one signed by the session key that token names is bound to
+  // grantData's root, whose x is not its kid.
+  it("refuses a session-signed entry whose only endorsement is a valid token at unprotected kcwt (13) → signer_mismatch (ADR-0077)", async () => {
+    const endorsement = await buildEndorsement(
+      root,
+      sessionXy,
+      windowAround(Date.now()),
+    );
+    expectForbidden(
+      await postStatement(
+        dataLogGrant(rootXy),
+        await signStatement(
+          session,
+          sessionXy.slice(0, 32),
+          new Map<number, unknown>([[COSE_LABEL_KCWT, kcwtValue(endorsement)]]),
+        ),
+      ),
+      "signer_mismatch",
+    );
+  });
+
+  it("rejects a v2 token at kcwt → endorsement_invalid (not grandfathered); at unprotected -65801 it is no endorsement → signer_mismatch", async () => {
     const v2 = await buildVariantEndorsement(
       root,
       new Map<number, unknown>([
@@ -309,6 +353,8 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
       ),
       "endorsement_invalid",
     );
+    // The v2 placement is ignored (V45), so the session-signed leaf is
+    // bound to grantData, whose x is not its kid.
     expectForbidden(
       await postStatement(
         dataLogGrant(rootXy),
@@ -318,7 +364,7 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
           new Map<number, unknown>([[COSE_LABEL_SESSION_KEY_ENDORSEMENT, v2]]),
         ),
       ),
-      "endorsement_invalid",
+      "signer_mismatch",
     );
   });
 
@@ -434,29 +480,6 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
         await signEndorsedStatement(session, upOnly),
       ),
     );
-  });
-
-  // FOR-781: an entry's unprotected header is not committed or read
-  // (protocol ADR-0072 D4), so an unprotected -65800 on an ES256 entry
-  // changes nothing; only an entry whose own alg is -65800 is refused.
-  it("admits an endorsed ES256 entry whose unprotected header holds -65800 (ADR-0072 D4)", async () => {
-    const envelope = new Map<number, unknown>([
-      [WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), new Uint8Array(2)]],
-    ]);
-    const endorsement = await buildEndorsement(
-      root,
-      sessionXy,
-      windowAround(Date.now()),
-    );
-    // Endorsed: verified under the session key; -65800 is no endorsement.
-    expectAdmitted(
-      await postStatement(
-        dataLogGrant(rootXy),
-        await signEndorsedStatement(session, endorsement, envelope),
-      ),
-    );
-    // The root-signed grantData site moves to verifyEntrySignature with
-    // canopy#305 (FOR-781); its row lands there.
   });
 
   it("under an endorsement the kid must be the session x — root kid is signer_mismatch, custodian 16-byte kid is not consulted", async () => {

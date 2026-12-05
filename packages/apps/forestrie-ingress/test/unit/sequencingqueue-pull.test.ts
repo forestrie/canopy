@@ -28,7 +28,7 @@ describe("SequencingQueue pull", () => {
 
     // Enqueue entries for two logs
     await stub.enqueue(logId1, contentHash1);
-    await stub.enqueue(logId1, contentHash1);
+    await stub.enqueue(logId1, new Uint8Array(32).fill(0xab).buffer);
     await stub.enqueue(logId2, contentHash2);
 
     const response = await stub.pull({
@@ -65,7 +65,7 @@ describe("SequencingQueue pull", () => {
     const contentHash = new Uint8Array(32).fill(0xcc).buffer;
 
     await stub.enqueue(logId, contentHash);
-    await stub.enqueue(logId, contentHash);
+    await stub.enqueue(logId, new Uint8Array(32).fill(0xcd).buffer);
 
     // First pull should get entries
     const response1 = await stub.pull({
@@ -88,11 +88,10 @@ describe("SequencingQueue pull", () => {
   it("respects batchSize limit", async () => {
     const stub = getStub("pull-batchsize-test");
     const logId = new Uint8Array(16).fill(0x13).buffer;
-    const contentHash = new Uint8Array(32).fill(0xdd).buffer;
 
-    // Enqueue more than batch size
+    // Enqueue more than batch size, one statement each
     for (let i = 0; i < 10; i++) {
-      await stub.enqueue(logId, contentHash);
+      await stub.enqueue(logId, new Uint8Array(32).fill(0xd0 + i).buffer);
     }
 
     const response = await stub.pull({

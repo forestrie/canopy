@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { decodeCborDeterministic as decode } from "@forestrie/encoding";
 import { expectAPI as expect, test } from "@e2e-fixtures/auth";
 import { bytesEqual } from "@e2e-canopy-api-src/cbor-api/cbor-map-utils.js";
 import {
@@ -16,6 +15,7 @@ import {
 import { decodeEntryIdHex } from "@e2e-utils/entry-id-e2e";
 import {
   decodeForestrieGrantCose,
+  decodeInclusionReceipt,
   verifyGrantReceiptOffline,
 } from "@forestrie/receipt-verify";
 import {
@@ -189,13 +189,17 @@ describeForEachBootstrapPool(
         /application\/scitt\.receipt\+cose/i,
       );
 
+      // A -01 receipt of inclusion (ADR-0072 D9): tag 18, one array-form
+      // proof for the grant's leaf.
       const receiptBytes = receiptRes.body;
-      const decoded = decode(receiptBytes) as unknown;
-      expect(Array.isArray(decoded), "receipt is COSE Sign1 array").toBe(true);
-      expect((decoded as unknown[]).length).toBe(4);
+      const { proofs } = decodeInclusionReceipt(receiptBytes);
+      expect(proofs, "one proof in the receipt").toHaveLength(1);
 
       const { mmrIndex } = decodeEntryIdHex(entryIdHex);
       expect(mmrIndex, "first leaf on fresh logId").toBe(0n);
+      expect(proofs[0]!.mmrIndex, "the proof is for the grant's leaf").toBe(
+        mmrIndex,
+      );
 
       const genesisRes = await unauthorizedRequest.get(
         `/api/forest/${logId}/genesis`,
@@ -217,11 +221,7 @@ describeForEachBootstrapPool(
         `offline verify failed: stage=${offlineVerify.stage} reason=${offlineVerify.reason ?? "unknown"}`,
       ).toBe(true);
 
-      const completedB64 = buildCompletedGrantBase64(
-        grantBase64,
-        receiptBytes,
-        entryIdHex,
-      );
+      const completedB64 = buildCompletedGrantBase64(grantBase64, receiptBytes);
 
       const secondRegisterRes = await unauthorizedRequest.post(
         `/register/${logId}/grants`,

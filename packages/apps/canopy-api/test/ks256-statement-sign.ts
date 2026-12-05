@@ -93,6 +93,23 @@ export function signKs256StatementForTest(
   return encodeCoseSign1Statement(payload, address, signature);
 }
 
+/**
+ * The 65-byte KS256 signature over `payload` under protected header bytes
+ * the caller chose, as submitted (for entries whose protected header is
+ * not the one {@link signKs256StatementForTest} writes).
+ */
+export function signKs256ForProtectedBytes(
+  protectedMapBytes: Uint8Array,
+  payload: Uint8Array,
+  privateKeyHex: string = KS256_STATEMENT_TEST_KEY_HEX,
+): Uint8Array {
+  const address = ks256AddressFromPrivateKeyHex(privateKeyHex);
+  const hash = keccak_256(
+    encodeSigStructure(protectedMapBytes, new Uint8Array(0), payload),
+  );
+  return signKeccak256Ethereum(hash, privateKeyHex, address);
+}
+
 export function randomKs256PrivateKeyHex(): string {
   const sk = secp256k1.utils.randomPrivateKey();
   return Array.from(sk, (b) => b.toString(16).padStart(2, "0")).join("");

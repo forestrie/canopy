@@ -7,9 +7,10 @@
  * per-turn leaf the endorsed session key signed with the endorsement at
  * unprotected -65801. It is frozen in receipt-verify, with its provenance.
  * Through {@link resolveEndorsedStatementSigner}, the resolver
- * register-signed-statement uses, the real leaf is now refused for its
- * endorsement's placement under every grant and clock, never falling back
- * to `grantData`. A v3 golden is recaptured from a real authenticator by
+ * register-signed-statement uses, the real leaf carries no endorsement:
+ * an entry's unprotected header is ignored (plan decision V45), so its
+ * -65801 is not read, and the `grantData` binding applies under every
+ * grant. A v3 golden is recaptured from a real authenticator by
  * thinker.
  */
 
@@ -56,16 +57,14 @@ describe("endorsed-signer: real-authenticator v2 endorsement golden", () => {
     ["the passkey root", rootXy],
     ["any other root", sessionXy],
   ])(
-    "refuses the leaf's -65801 endorsement under %s → endorsement_invalid",
+    "ignores the leaf's unprotected -65801 under %s (V45): the grantData binding applies",
     async (_name, grantData) => {
       const resolved = await resolveEndorsedStatementSigner(
         leaf,
         uvDataLogGrant(grantData),
         { nowMs: insideV2Window },
       );
-      expect(resolved.kind).toBe("rejected");
-      if (resolved.kind !== "rejected") return;
-      expect(resolved.reason).toBe("endorsement_invalid");
+      expect(resolved).toEqual({ kind: "grant-data" });
     },
   );
 });

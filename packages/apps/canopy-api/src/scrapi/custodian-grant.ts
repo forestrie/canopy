@@ -1,30 +1,17 @@
 /**
  * Custodian HTTP client for grant signing (Plan 0014): RFC 8152 Sign1 from
  * POST /api/keys/{keyId}/sign; public key from GET /api/keys/{keyId}/public.
- * Custodian COSE payload is the 32-byte SHA-256 digest of the grant payload;
- * full grant bytes are carried in unprotected header HEADER_FORESTRIE_GRANT_V0.
+ * The Custodian COSE payload is the inner hash of the grant's fields (protocol
+ * ADR-0072 D3), sent as `payloadHash`; the grant's fields are carried in
+ * unprotected header HEADER_FORESTRIE_GRANT_V0.
  */
 
 import {
   decodeCborDeterministic,
   encodeCborDeterministic,
 } from "@forestrie/encoding";
-import {
-  algToCurve,
-  COSE_ALG_ES256,
-  COSE_ALG_KS256,
-  decodeCoseSign1,
-  extractAlgFromProtected,
-  type ParsedEcPublicKey,
-  type ParsedVerifyKey,
-  type VerifyCoseSign1Options,
-  verifyCoseSign1,
-  verifyCoseSign1WithParsedKey,
-} from "@forestrie/encoding";
-import {
-  HEADER_FORESTRIE_GRANT_V0,
-  HEADER_IDTIMESTAMP,
-} from "../grant/transparent-statement.js";
+import { grantFieldsInnerHash } from "@forestrie/receipt-verify";
+import { HEADER_FORESTRIE_GRANT_V0 } from "../grant/transparent-statement.js";
 
 function trimBase(url: string): string {
   return url.trim().replace(/\/$/, "");
@@ -133,7 +120,9 @@ export async function fetchCustodianPublicKey(
 }
 
 /**
- * POST /api/keys/{keyId}/sign — CBOR body { payload: grantPayloadBytes }; Bearer token.
+ * POST /api/keys/{keyId}/sign — CBOR body { payloadHash: inner hash of the
+ * grant's fields }; Bearer token. The Custodian signs the hash as given, so the
+ * COSE payload is the grant's entry-digest (D3), not SHA-256 of its CBOR.
  * Returns raw COSE_Sign1 bytes (application/cose).
  */
 export async function postCustodianSignGrantPayload(
@@ -144,7 +133,9 @@ export async function postCustodianSignGrantPayload(
 ): Promise<Uint8Array> {
   const base = trimBase(custodianBaseUrl);
   const keySeg = encodeURIComponent(keyId);
-  const cborBody = encodeCborDeterministic({ payload: grantPayloadBytes });
+  const cborBody = encodeCborDeterministic({
+    payloadHash: await grantFieldsInnerHash(grantPayloadBytes),
+  });
   const u8 =
     cborBody instanceof Uint8Array
       ? cborBody
@@ -169,8 +160,9 @@ export async function postCustodianSignGrantPayload(
 }
 
 /**
- * After Custodian returns Sign1 (payload = 32-byte digest), attach full grant
- * payload and bootstrap idtimestamp in unprotected headers for Forestrie-Grant decoding.
+ * After Custodian returns Sign1 (payload = the fields' inner hash), attach the
+ * grant's fields at -65538 for Forestrie-Grant decoding. No idtimestamp is
+ * attached (-65537 is retired); a sequenced grant's receipt carries it.
  */
 export function mergeGrantHeadersIntoCustodianSign1(
   coseSign1Bytes: Uint8Array,
@@ -183,7 +175,6 @@ export function mergeGrantHeadersIntoCustodianSign1(
   }
   const unprotected = toHeaderMap(arr[1]);
   unprotected.set(HEADER_FORESTRIE_GRANT_V0, grantPayloadBytes);
-  unprotected.set(HEADER_IDTIMESTAMP, new Uint8Array(8));
   const next = [arr[0], unprotected, arr[2], arr[3]];
   return encodeCborDeterministic(next);
 }
@@ -257,49 +248,6 @@ function isSecp256k1FromDer(der: Uint8Array): boolean {
 }
 
 /**
- * Import SPKI PEM as a ParsedVerifyKey based on the algorithm.
- * For ES256 (P-256): returns a CryptoKey via Web Crypto.
- * For ES256K (secp256k1): returns a ParsedEcPublicKey with x, y coordinates.
- *
- * If alg is missing or ambiguous, auto-detects curve from SPKI OID.
- *
- * @param pem - SPKI PEM-encoded public key
- * @param alg - Algorithm string from Custodian ("ES256" or "ES256K"/"KS256")
- */
-export async function importSpkiPemVerifyKeyWithAlg(
-  pem: string,
-  alg: string,
-): Promise<ParsedVerifyKey> {
-  const normalizedAlg = alg.toUpperCase().trim();
-  if (normalizedAlg !== "" && normalizedAlg !== "ES256") {
-    throw new Error(`unsupported custodian public key alg ${alg} (only ES256)`);
-  }
-  const der = pemBodyToDer(pem);
-  return crypto.subtle.importKey(
-    "spki",
-    new Uint8Array(der),
-    { name: "ECDSA", namedCurve: "P-256" },
-    false,
-    ["verify"],
-  );
-}
-
-// Re-export types for convenience
-export type { ParsedEcPublicKey, ParsedVerifyKey };
-
-/**
- * Verify RFC 8152 COSE Sign1 (ES256) using bootstrap/public key PEM from Custodian.
- */
-export async function verifyCustodianEs256GrantSign1(
-  coseSign1Bytes: Uint8Array,
-  publicKeyPem: string,
-  verifyOpts?: VerifyCoseSign1Options,
-): Promise<boolean> {
-  const key = await importSpkiPemEs256VerifyKey(publicKeyPem);
-  return verifyCoseSign1(coseSign1Bytes, key, verifyOpts);
-}
-
-/**
  * Import P-256 verify key from ES256 **`grantData`**: uncompressed **x‖y** (64 bytes).
  */
 export async function importEs256PublicKeyFromGrantDataXy64(
@@ -320,94 +268,6 @@ export async function importEs256PublicKeyFromGrantDataXy64(
     false,
     ["verify"],
   );
-}
-
-/**
- * Child auth first grant: verify COSE Sign1 using the **subject** key in **`grantData`** (x‖y).
- * @deprecated Use verifyGrantCoseSign1WithGrantDataXy for multi-curve support.
- */
-export async function verifyCustodianEs256GrantSign1WithGrantDataXy(
-  coseSign1Bytes: Uint8Array,
-  grantDataXy64: Uint8Array,
-  verifyOpts?: VerifyCoseSign1Options,
-): Promise<boolean> {
-  const key = await importEs256PublicKeyFromGrantDataXy64(grantDataXy64);
-  return verifyCoseSign1(coseSign1Bytes, key, verifyOpts);
-}
-
-/**
- * Import verify key from 64-byte x||y based on COSE algorithm.
- * For ES256 (P-256): returns CryptoKey via Web Crypto.
- * For ES256K (secp256k1): returns ParsedEcPublicKey with x, y coordinates.
- */
-export async function importVerifyKeyFromXy64WithAlg(
-  xy: Uint8Array,
-  alg: number,
-): Promise<ParsedVerifyKey> {
-  if (xy.length !== 64) {
-    throw new Error("grantData must be 64 bytes (x||y) for public key import");
-  }
-  if (alg !== COSE_ALG_ES256 && alg !== undefined) {
-    const curve = algToCurve(alg);
-    if (curve !== "P-256") {
-      throw new Error(`unsupported COSE alg ${alg} for grantData x||y verify`);
-    }
-  }
-  return importEs256PublicKeyFromGrantDataXy64(xy);
-}
-
-/**
- * Verify grant COSE Sign1 using grantData x||y (64 bytes).
- * Extracts `alg` from COSE protected header and uses appropriate curve.
- * Supports both ES256 (P-256) and ES256K (secp256k1).
- */
-export async function verifyGrantCoseSign1WithGrantDataXy(
-  coseSign1Bytes: Uint8Array,
-  grantDataXy64: Uint8Array,
-  verifyOpts?: VerifyCoseSign1Options,
-): Promise<boolean> {
-  // Decode to extract protected header
-  const decoded = decodeCoseSign1(coseSign1Bytes);
-  if (!decoded) {
-    return false;
-  }
-
-  // Extract alg from protected header, default to ES256
-  const alg = extractAlgFromProtected(decoded.protectedBstr) ?? COSE_ALG_ES256;
-
-  // Import key based on algorithm
-  const key = await importVerifyKeyFromXy64WithAlg(grantDataXy64, alg);
-
-  // Verify using curve-aware function
-  return verifyCoseSign1WithParsedKey(coseSign1Bytes, key, verifyOpts);
-}
-
-/**
- * Verify grant COSE Sign1 using PEM-encoded public key.
- * Extracts `alg` from COSE protected header and uses appropriate curve.
- * Supports both ES256 (P-256) and ES256K (secp256k1).
- */
-export async function verifyGrantCoseSign1WithPem(
-  coseSign1Bytes: Uint8Array,
-  publicKeyPem: string,
-  verifyOpts?: VerifyCoseSign1Options,
-): Promise<boolean> {
-  // Decode to extract protected header
-  const decoded = decodeCoseSign1(coseSign1Bytes);
-  if (!decoded) {
-    return false;
-  }
-
-  // Extract alg from protected header, default to ES256
-  const alg = extractAlgFromProtected(decoded.protectedBstr) ?? COSE_ALG_ES256;
-  const algName =
-    alg === COSE_ALG_KS256 ? "KS256" : alg === COSE_ALG_ES256 ? "ES256" : "";
-
-  // Import key based on algorithm (importSpkiPemVerifyKeyWithAlg auto-detects from DER if needed)
-  const key = await importSpkiPemVerifyKeyWithAlg(publicKeyPem, algName);
-
-  // Verify using curve-aware function
-  return verifyCoseSign1WithParsedKey(coseSign1Bytes, key, verifyOpts);
 }
 
 /**

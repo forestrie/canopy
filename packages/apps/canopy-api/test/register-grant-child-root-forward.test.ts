@@ -57,7 +57,7 @@ vi.mock("../src/scrapi/grant-sequencing.js", () => ({
     statusUrlPath: `/logs/${PARENT}/${PARENT}/entries/${"ab".repeat(32)}`,
     innerHex: "ab".repeat(32),
     ownerLogIdUuid: PARENT,
-    alreadySequenced: false,
+    duplicate: false,
   })),
 }));
 

@@ -24,7 +24,7 @@ import {
   reportProblemDetails,
   responseTextPreview,
 } from "@e2e-utils/problem-details";
-import { sha256Hex } from "@e2e-utils/statement-sign-bytes";
+import { entryDigestHex } from "@e2e-utils/statement-sign-bytes";
 
 function e2eFirstStatementPayload(): Uint8Array {
   const encoded = encodeCbor({
@@ -68,7 +68,7 @@ describeForEachBootstrapPool(
         variant,
       );
 
-      const { grantBase64, entryIdHex, receiptRes } =
+      const { grantBase64, receiptRes } =
         await completeBootstrapGrantWithReceipt({
           unauthorizedRequest,
           logId,
@@ -85,7 +85,6 @@ describeForEachBootstrapPool(
       shared.completedGrantB64 = buildCompletedGrantBase64(
         grantBase64,
         receiptRes.body,
-        entryIdHex,
       );
     });
 
@@ -103,7 +102,7 @@ describeForEachBootstrapPool(
 
       const statementPayload = e2eFirstStatementPayload();
       const sign1Bytes = await variant.signRootStatement(statementPayload);
-      const expectedHash = await sha256Hex(sign1Bytes);
+      const expectedHash = await entryDigestHex(sign1Bytes);
 
       const entriesRes = await postLogEntriesCoseSign1(unauthorizedRequest, {
         bootstrapLogId: shared.logId,

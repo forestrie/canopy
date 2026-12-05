@@ -14,6 +14,7 @@ import {
   type RegisterGrantPaymentEnv,
 } from "../src/scrapi/register-grant-payment.js";
 import { withChildPaymentRequired } from "../src/grant/grant-flags.js";
+import { grantCommitmentHashFromGrant } from "../src/grant/grant-commitment.js";
 import type { ReceiptAuthorityResolver } from "../src/env/receipt-authority-resolver.js";
 import type { Grant, GrantResult } from "../src/grant/types.js";
 import type { ParsedForestGenesis } from "../src/forest/parsed-forest-genesis.js";
@@ -124,6 +125,8 @@ async function runGate(
     headers?: Record<string, string>;
     targetLogUuid?: string;
     childLogId?: Uint8Array;
+    /** The child's signed entry-digest; by default its fields' inner hash. */
+    childEntryDigest?: Uint8Array;
     resolveReceiptAuthority?: ReceiptAuthorityResolver;
   },
 ): Promise<Response | null> {
@@ -132,10 +135,13 @@ async function runGate(
       ? null
       : parentGrant(opts.parentLogId ?? OWNER, opts.parentFlags);
   const maxHeight = "maxHeight" in opts ? opts.maxHeight : 5;
+  const child = childGrant(OWNER, maxHeight, opts.childLogId);
   return enforceRegisterGrantPayment({
     request: req(opts.headers),
     env: gateE,
-    childGrant: childGrant(OWNER, maxHeight, opts.childLogId),
+    childGrant: child,
+    childEntryDigest:
+      opts.childEntryDigest ?? (await grantCommitmentHashFromGrant(child)),
     parentGrant: parent,
     genesis: genesis(),
     targetLogUuid: opts.targetLogUuid ?? "11111111-1111-4111-8111-111111111111",
@@ -275,26 +281,36 @@ describe("register-grant payment gate", () => {
     expect(sent[0]!.idempotencyKey).toBe(sent[1]!.idempotencyKey);
   });
 
-  it("M2: the same payment aimed at a DIFFERENT grant is rejected as a replay", async () => {
-    stubFacilitatorValid();
-    const { gateEnv: e, sent } = gateEnv();
-    const nonce = `0x${"c7".repeat(16)}`;
-    const headers = { "X-PAYMENT": paymentHeader("50000", nonce) };
-    // First grant claims the authorization.
-    expect(
-      await runGate(e, { parentFlags: withBit(), maxHeight: 5, headers }),
-    ).toBeNull();
-    // A different child (distinct commitment) presenting the same payment loses
-    // the claim → 402. Single-use is preserved per (authorization, grant).
-    const other = await runGate(e, {
-      parentFlags: withBit(),
-      maxHeight: 5,
-      headers,
-      childLogId: new Uint8Array(16).fill(0xdd),
-    });
-    expect(other!.status).toBe(402);
-    expect(sent).toHaveLength(1);
-  });
+  it.each([
+    ["a distinct child grant", { childLogId: new Uint8Array(16).fill(0xdd) }],
+    [
+      "a second signed grant that decodes to the same fields",
+      { childEntryDigest: new Uint8Array(32).fill(0xee) },
+    ],
+  ])(
+    "M2: the same payment aimed at a DIFFERENT grant (%s) is rejected as a replay",
+    async (_name, other) => {
+      stubFacilitatorValid();
+      const { gateEnv: e, sent } = gateEnv();
+      const nonce = `0x${"c7".repeat(16)}`;
+      const headers = { "X-PAYMENT": paymentHeader("50000", nonce) };
+      // First grant claims the authorization.
+      expect(
+        await runGate(e, { parentFlags: withBit(), maxHeight: 5, headers }),
+      ).toBeNull();
+      // A different child (a distinct signed entry-digest) presenting the same
+      // payment loses the claim → 402. Single-use is preserved per
+      // (authorization, grant).
+      const res = await runGate(e, {
+        parentFlags: withBit(),
+        maxHeight: 5,
+        headers,
+        ...other,
+      });
+      expect(res!.status).toBe(402);
+      expect(sent).toHaveLength(1);
+    },
+  );
 
   it("L2: a payment-required parent with no inclusion receipt is rejected (not free)", async () => {
     stubFacilitatorValid();

@@ -3,8 +3,8 @@
  */
 
 import type { APIRequestContext, APIResponse } from "@playwright/test";
-import { extractDelegationCertBytes } from "@e2e-canopy-api-src/grant/delegation-verify.js";
-import { parseReceipt } from "@e2e-canopy-api-src/grant/receipt-verify.js";
+import { decodeInclusionReceipt } from "@forestrie/receipt-verify";
+import { DELEGATION_CERT_LABEL } from "@e2e-canopy-api-src/grant/delegation-verify.js";
 import {
   decodeProblemDetails,
   type ProblemDetails,
@@ -72,8 +72,7 @@ function inferOutcomeFromDetail(
 
 function hasDelegationCertOnReceiptBody(body: Uint8Array): boolean {
   try {
-    const parsed = parseReceipt(body);
-    return extractDelegationCertBytes(parsed.coseSign1[1]) != null;
+    return decodeInclusionReceipt(body).extras.has(DELEGATION_CERT_LABEL);
   } catch {
     return false;
   }

@@ -16,7 +16,10 @@ describe("HTTP round-trip integration", () => {
 
     // Enqueue entries via DO RPC
     const seq1 = await stub.enqueue(logId.buffer, contentHash.buffer);
-    const seq2 = await stub.enqueue(logId.buffer, contentHash.buffer);
+    const seq2 = await stub.enqueue(
+      logId.buffer,
+      new Uint8Array(32).fill(0xf5).buffer,
+    );
     expect(seq1.seq).toBeGreaterThan(0);
     expect(seq2.seq).toBe(seq1.seq + 1);
 

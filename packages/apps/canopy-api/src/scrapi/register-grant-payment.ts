@@ -55,10 +55,7 @@ import {
   type OnboardPaymentEnv,
 } from "../onboarding/onboard-payment.js";
 import { requiresChildPayment } from "../grant/grant-flags.js";
-import {
-  grantCommitmentHashFromGrant,
-  grantCommitmentHashToHex,
-} from "../grant/grant-commitment.js";
+import { grantCommitmentHashToHex } from "../grant/grant-commitment.js";
 import { grantAuthorize } from "./auth-grant.js";
 import type { ReceiptAuthorityResolver } from "../env/receipt-authority-resolver.js";
 import type { Grant, GrantResult } from "../grant/types.js";
@@ -206,6 +203,11 @@ export async function enforceRegisterGrantPayment(args: {
   request: Request;
   env: RegisterGrantPaymentEnv;
   childGrant: Grant;
+  /**
+   * The child grant's entry-digest, its signed payload
+   * (`GrantResult.entryDigest`): the grant's identity for the claim.
+   */
+  childEntryDigest: Uint8Array;
   parentGrant: GrantResult | null;
   genesis: ParsedForestGenesis;
   targetLogUuid: string;
@@ -225,6 +227,7 @@ export async function enforceRegisterGrantPayment(args: {
     request,
     env,
     childGrant,
+    childEntryDigest,
     parentGrant,
     genesis,
     targetLogUuid,
@@ -295,11 +298,10 @@ export async function enforceRegisterGrantPayment(args: {
   // M2): the settlement job is enqueued here, so if the *grant* enqueue then
   // fails downstream the payer is already charged — an identical retry must be
   // able to re-enter and re-enqueue the grant rather than lose the claim. The
-  // context is the child grant's commitment: the same payment aimed at a
-  // *different* grant is still rejected as a replay.
-  const commitmentHex = grantCommitmentHashToHex(
-    await grantCommitmentHashFromGrant(childGrant),
-  );
+  // context is the child grant's signed entry-digest, not a hash recomputed
+  // from the decoded Grant: the same payment aimed at a *different* signed
+  // grant is still rejected as a replay.
+  const commitmentHex = grantCommitmentHashToHex(childEntryDigest);
   const claim = await claimPaymentAuthorizationIdempotent(
     env,
     outcome.payment,

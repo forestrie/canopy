@@ -20,6 +20,11 @@ import {
   createErc1271VerifyHooks,
   Erc1271UnavailableError,
 } from "@forestrie/chain-rpc";
+import {
+  ReceiptRefusal,
+  byteStringContent,
+  readStatementEnvelope,
+} from "@forestrie/receipt-verify";
 import type { ParsedKs256RootKey } from "./parsed-ks256-root-key.js";
 
 export interface Ks256VerifyOptions {
@@ -58,25 +63,80 @@ export async function verifyKs256CoseSign1(
 ): Promise<boolean> {
   const decoded = decodeCoseSign1(coseSign1Bytes);
   if (!decoded) {
-    if (opts?.logFailures) {
-      console.warn(
-        JSON.stringify({
-          tag: "verifyKs256Failure",
-          prefix: opts.logPrefix ?? "",
-          reason: "decode_failed",
-        }),
-      );
-    }
+    logKs256Failure(opts, { reason: "decode_failed" });
     return false;
   }
-
-  const sigStructure = encodeSigStructure(
+  return verifyKs256Signature(
     decoded.protectedBstr,
-    new Uint8Array(0),
     decoded.payloadBstr,
+    decoded.signature,
+    root,
+    opts,
+  );
+}
+
+/**
+ * Verify a Signed Statement with KS256 as admission reads it (protocol
+ * ADR-0072 D2): tag 18 or none under the strict envelope, the protected
+ * header and payload as submitted, the unprotected header never decoded.
+ * A detached (nil) payload cannot be checked here and fails.
+ */
+export async function verifyKs256Statement(
+  statementBytes: Uint8Array,
+  root: ParsedKs256RootKey,
+  opts?: Ks256VerifyOptions,
+): Promise<boolean> {
+  let envelope;
+  try {
+    envelope = readStatementEnvelope(statementBytes);
+  } catch (err) {
+    if (!(err instanceof ReceiptRefusal)) throw err;
+    logKs256Failure(opts, { reason: err.reason });
+    return false;
+  }
+  const payload = byteStringContent(envelope.payloadItem);
+  const signature = byteStringContent(envelope.signatureItem);
+  if (payload === null || signature === null) {
+    logKs256Failure(opts, { reason: "payload_detached" });
+    return false;
+  }
+  return verifyKs256Signature(
+    envelope.protectedHeader,
+    payload,
+    signature,
+    root,
+    opts,
+  );
+}
+
+function logKs256Failure(
+  opts: Ks256VerifyOptions | undefined,
+  fields: Record<string, unknown>,
+): void {
+  if (!opts?.logFailures) return;
+  console.warn(
+    JSON.stringify({
+      tag: "verifyKs256Failure",
+      prefix: opts.logPrefix ?? "",
+      ...fields,
+    }),
+  );
+}
+
+/** keccak256 of the Sig_structure, then ERC-1271 or low-s recovery. */
+async function verifyKs256Signature(
+  protectedHeader: Uint8Array,
+  payload: Uint8Array,
+  signature: Uint8Array,
+  root: ParsedKs256RootKey,
+  opts?: Ks256VerifyOptions,
+): Promise<boolean> {
+  const sigStructure = encodeSigStructure(
+    protectedHeader,
+    new Uint8Array(0),
+    payload,
   );
   const hash = keccak_256(sigStructure);
-  const signature = decoded.signature;
 
   const rpcUrls = opts?.rpcUrls?.filter((u) => u.trim().length > 0) ?? [];
   if (rpcUrls.length > 0) {
@@ -86,16 +146,10 @@ export async function verifyKs256CoseSign1(
         return await hooks.isValidSignature(root.address, hash, signature);
       }
     } catch (e) {
-      if (opts?.logFailures) {
-        console.warn(
-          JSON.stringify({
-            tag: "verifyKs256Failure",
-            prefix: opts.logPrefix ?? "",
-            reason: "erc1271_rpc_failed",
-            error: e instanceof Error ? e.message : String(e),
-          }),
-        );
-      }
+      logKs256Failure(opts, {
+        reason: "erc1271_rpc_failed",
+        error: e instanceof Error ? e.message : String(e),
+      });
       if (opts?.throwOnUnavailable && e instanceof Erc1271UnavailableError) {
         throw e;
       }
@@ -104,32 +158,22 @@ export async function verifyKs256CoseSign1(
   }
 
   if (signature.length !== 65) {
-    if (opts?.logFailures) {
-      console.warn(
-        JSON.stringify({
-          tag: "verifyKs256Failure",
-          prefix: opts.logPrefix ?? "",
-          reason: "signature_wrong_length",
-          signatureLen: signature.length,
-        }),
-      );
-    }
+    logKs256Failure(opts, {
+      reason: "signature_wrong_length",
+      signatureLen: signature.length,
+    });
     return false;
   }
 
   const recovered = recoverKs256Signer(hash, signature);
   const ok = recovered.ok && bytesEqual(recovered.address, root.address);
-  if (!ok && opts?.logFailures) {
-    console.warn(
-      JSON.stringify({
-        tag: "verifyKs256Failure",
-        prefix: opts.logPrefix ?? "",
-        reason:
-          !recovered.ok && recovered.reason === "signature_high_s"
-            ? "signature_high_s"
-            : "ecrecover_mismatch",
-      }),
-    );
+  if (!ok) {
+    logKs256Failure(opts, {
+      reason:
+        !recovered.ok && recovered.reason === "signature_high_s"
+          ? "signature_high_s"
+          : "ecrecover_mismatch",
+    });
   }
   return ok;
 }

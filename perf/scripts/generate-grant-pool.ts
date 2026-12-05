@@ -110,7 +110,7 @@ for (const logId of LOG_IDS) {
   }
   const receiptBytes = new Uint8Array(await receiptRes.arrayBuffer());
 
-  const completedBase64 = buildCompletedGrant(grantBase64, receiptUrl, receiptBytes);
+  const completedBase64 = buildCompletedGrant(grantBase64, receiptBytes);
 
   if (!signerHex) {
     const grantBytes = Uint8Array.from(

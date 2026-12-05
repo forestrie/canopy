@@ -73,7 +73,9 @@ describe("/queue/ack", () => {
     expect(response.status).toBe(409);
     const problem = (await response.json()) as ProblemDetails;
     expect(problem.type).toContain("ack-lease-mismatch");
-    expect(await stub.resolveContent(contentHash.buffer)).toBeNull();
+    expect(
+      await stub.resolveContent(logId.buffer, contentHash.buffer),
+    ).toBeNull();
   });
 
   it.each([
@@ -309,7 +311,9 @@ describe("/queue/ack uint64 firstLeafIndex", () => {
 
     const UINT64_MAX = (1n << 64n) - 1n;
     // Massif (2^64-1) / 2^32 = MAX_MASSIF_INDEX: the last writable massif.
-    expect(await stub.resolveContent(contentHash.buffer)).toEqual({
+    expect(
+      await stub.resolveContent(GOLDEN_LOG_ID.buffer, contentHash.buffer),
+    ).toEqual({
       leafIndex: UINT64_MAX,
     });
   });
@@ -333,9 +337,11 @@ describe("/queue/ack uint64 firstLeafIndex", () => {
       }),
     );
     expect(response.status).toBe(200);
-    expect(await stub.resolveContent(contentHash.buffer)).toEqual({
-      leafIndex: (1n << 53n) + 1n,
-    });
+    expect(await stub.resolveContent(logId.buffer, contentHash.buffer)).toEqual(
+      {
+        leafIndex: (1n << 53n) + 1n,
+      },
+    );
   });
 
   it.each([

@@ -40,7 +40,7 @@ import {
   assert303ContentHashLocation,
   postLogEntriesCoseSign1,
 } from "@e2e-utils/post-entries-e2e";
-import { sha256Hex } from "@e2e-utils/statement-sign-bytes";
+import { entryDigestHex } from "@e2e-utils/statement-sign-bytes";
 import { postRegisterGrantExpect303 } from "@e2e-utils/bootstrap-grant-setup";
 import { mintOnboardTokenE2e } from "@e2e-utils/onboard-token-e2e";
 import {
@@ -184,7 +184,6 @@ test.describe("BYOK checkpoint seal e2e", () => {
     const completedGrantB64 = buildCompletedGrantBase64(
       mintGrantB64,
       grantComplete.receiptRes.body,
-      grantComplete.entryIdHex,
     );
     const statementPayload = new TextEncoder().encode(
       `BYOK checkpoint seal ${rootLogId}`,
@@ -201,7 +200,7 @@ test.describe("BYOK checkpoint seal e2e", () => {
       sign1Bytes: statementSign1,
     });
     expect(entryRes.status()).toBe(303);
-    const contentHash = await sha256Hex(statementSign1);
+    const contentHash = await entryDigestHex(statementSign1);
     assert303ContentHashLocation({
       bootstrapLogId: rootLogId,
       logId: rootLogId,

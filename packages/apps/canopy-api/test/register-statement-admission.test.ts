@@ -42,7 +42,6 @@ const univocityEnv = {
 let bootstrapLogId = "";
 let root: CryptoKeyPair;
 let rootXy: Uint8Array;
-let idtimestampSeq = 1;
 
 beforeAll(async () => {
   root = await generateP256();
@@ -131,7 +130,6 @@ async function postStatement(dataLogId: string): Promise<{
     dataLogGrant(dataLogId),
     root.privateKey,
     custodianStatementKidFromXyGrantData(rootXy),
-    new Uint8Array(8).fill(idtimestampSeq++ & 0xff),
   );
   const statement = await signStatement(root, rootXy.slice(0, 32), new Map());
   const response = await worker.fetch(

@@ -165,31 +165,16 @@ describe("verifyEndorsedLeaf (ADR-0071 §4)", () => {
     });
   });
 
-  it("rejects an endorsement anywhere but protected kcwt (§4)", async () => {
+  it("rejects -65801 in the protected header, and a kcwt that is not a COSE message (§4)", async () => {
     const f = await buildEndorsedLeafFixture();
     const sessionX = f.sessionXy.slice(0, 32);
-    const token = kcwtValue(f.endorsement);
     const misplaced = [
-      // kcwt in the unprotected header
-      await buildLeaf(f.session, sessionX, new Map([[COSE_LABEL_KCWT, token]])),
-      // -65801 unprotected, the v2 placement, with the token as bytes
-      await buildLeaf(
-        f.session,
-        sessionX,
-        new Map([[COSE_LABEL_SESSION_KEY_ENDORSEMENT, f.endorsement]]),
-      ),
       // -65801 protected
       await buildLeaf(
         f.session,
         sessionX,
         new Map(),
         new Map([[COSE_LABEL_SESSION_KEY_ENDORSEMENT, f.endorsement]]),
-      ),
-      // a valid kcwt, and a stray copy unprotected
-      await buildEndorsedLeaf(
-        f.session,
-        f.endorsement,
-        new Map([[COSE_LABEL_KCWT, token]]),
       ),
       // the token at kcwt as a byte string, not a COSE message
       await buildLeaf(
@@ -199,12 +184,15 @@ describe("verifyEndorsedLeaf (ADR-0071 §4)", () => {
         new Map([[COSE_LABEL_KCWT, f.endorsement]]),
       ),
     ];
+    // The envelope reader refuses a protected -65801 (ADR-0077), so no
+    // entry digest, and no receipt over it, exists for the first entry;
+    // it is read before any receipt, so the second's receipt stands in.
+    const receipt = await buildReceiptOverStatement({
+      sealer: f.root,
+      statement: misplaced[1]!,
+      idtimestamp: f.idtimestamp,
+    });
     for (const statement of misplaced) {
-      const receipt = await buildReceiptOverStatement({
-        sealer: f.root,
-        statement,
-        idtimestamp: f.idtimestamp,
-      });
       expect(
         await verifyEndorsedLeaf({
           rootPublicKeyXY: f.rootXy,
@@ -247,31 +235,100 @@ describe("verifyEndorsedLeaf (ADR-0071 §4)", () => {
     });
   });
 
-  it("verifies an ES256 leaf whose unprotected header carries -65800: D4 ignores it, and it is never an endorsement", async () => {
+  // V45: an entry's unprotected header is ignored uniformly. No label there
+  // is an endorsement, or a reason to refuse the entry (ADR-0072 D4).
+  const strayUnprotected: [string, number, (e: Uint8Array) => unknown][] = [
+    ["kcwt (13), a copy of the token", COSE_LABEL_KCWT, (e) => kcwtValue(e)],
+    [
+      "the retired -65801, the token as bytes",
+      COSE_LABEL_SESSION_KEY_ENDORSEMENT,
+      (e) => e,
+    ],
+    [
+      "-65800, a WebAuthn envelope",
+      WEBAUTHN_ENVELOPE_LABEL,
+      () => [new Uint8Array(37), new Uint8Array(2)],
+    ],
+  ];
+
+  it.each(strayUnprotected)(
+    "verifies an endorsed ES256 leaf whose unprotected header holds %s (V45)",
+    async (_n, label, value) => {
+      const f = await buildEndorsedLeafFixture();
+      const statement = await buildEndorsedLeaf(
+        f.session,
+        f.endorsement,
+        new Map([[label, value(f.endorsement)]]),
+      );
+      expect(extractLeafEndorsement(statement)).toEqual({
+        kind: "ok",
+        endorsement: f.endorsement,
+        kid: f.sessionXy.slice(0, 32),
+      });
+      const receipt = await buildReceiptOverStatement({
+        sealer: f.root,
+        statement,
+        idtimestamp: f.idtimestamp,
+      });
+      const result = await verifyEndorsedLeaf({
+        rootPublicKeyXY: f.rootXy,
+        statementCbor: statement,
+        receiptCbor: receipt,
+      });
+      expect(result.ok).toBe(true);
+    },
+  );
+
+  it.each(strayUnprotected)(
+    "reads no endorsement from a root-signed ES256 entry whose unprotected header holds %s (V45)",
+    async (_n, label, value) => {
+      const f = await buildEndorsedLeafFixture();
+      const statement = await buildLeaf(
+        f.root,
+        f.rootXy.slice(0, 32),
+        new Map([[label, value(f.endorsement)]]),
+      );
+      expect(extractLeafEndorsement(statement)).toEqual({ kind: "missing" });
+      expect(await verifyEntrySignature(statement, f.root.publicKey)).toBe(
+        true,
+      );
+    },
+  );
+
+  // ADR-0077: an unprotected kcwt is never the endorsement. The session key
+  // signed this entry and its only endorsement is a valid v3 token at
+  // unprotected kcwt (13), so no endorsement is read: verifyEndorsedLeaf
+  // refuses it as endorsement_missing, and under the grant's root (the
+  // grantData path, which admission reports as signer_mismatch) the entry's
+  // signature does not verify.
+  it("refuses a session-signed entry whose only endorsement is a valid token at unprotected kcwt (13) (ADR-0077)", async () => {
     const f = await buildEndorsedLeafFixture();
-    const withLabel = await buildEndorsedLeaf(
+    const statement = await buildLeaf(
       f.session,
-      f.endorsement,
-      new Map([
-        [WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), new Uint8Array(2)]],
-      ]),
+      f.sessionXy.slice(0, 32),
+      new Map([[COSE_LABEL_KCWT, kcwtValue(f.endorsement)]]),
     );
-    expect(extractLeafEndorsement(withLabel)).toEqual({
-      kind: "ok",
-      endorsement: f.endorsement,
-      kid: f.sessionXy.slice(0, 32),
-    });
+    expect(extractLeafEndorsement(statement)).toEqual({ kind: "missing" });
     const receipt = await buildReceiptOverStatement({
       sealer: f.root,
-      statement: withLabel,
+      statement,
       idtimestamp: f.idtimestamp,
     });
-    const result = await verifyEndorsedLeaf({
-      rootPublicKeyXY: f.rootXy,
-      statementCbor: withLabel,
-      receiptCbor: receipt,
+    expect(
+      await verifyEndorsedLeaf({
+        rootPublicKeyXY: f.rootXy,
+        statementCbor: statement,
+        receiptCbor: receipt,
+      }),
+    ).toEqual({
+      ok: false,
+      stage: "endorsement",
+      reason: "endorsement_missing",
     });
-    expect(result.ok).toBe(true);
+    expect(await verifyEntrySignature(statement, f.session.publicKey)).toBe(
+      true,
+    );
+    expect(await verifyEntrySignature(statement, f.root.publicKey)).toBe(false);
   });
 
   // FOR-781 probe: the grantData path's signature check. Nothing in the

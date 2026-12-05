@@ -1,11 +1,12 @@
 import { signCoseSign1Statement } from "@forestrie/encoding";
 import {
-  COSE_LABEL_TREE_SIZE_2,
-  COSE_LABEL_VDS,
-  VDS_MMR_CONSISTENCY,
   decodeCborDeterministic,
   encodeCborDeterministic,
 } from "@forestrie/encoding";
+import {
+  decodeInclusionReceipt,
+  encodeTsLeafData,
+} from "@forestrie/receipt-verify";
 import { decodeCborAsObject } from "./helpers/cbor-decode-object.js";
 import { env } from "cloudflare:test";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
@@ -23,7 +24,7 @@ import {
 } from "./helpers/genesis-v2-body.js";
 import { mintTestOnboardToken } from "./helpers/onboard-token.js";
 import {
-  encodePeakReceiptCoseSign1,
+  placeholderPeakReceipt,
   putMmrsFixture,
 } from "./helpers/mmrs-r2-fixture.js";
 
@@ -172,7 +173,6 @@ describe("SCRAPI flow", () => {
     const logId = "de305d54-75b4-431b-adb2-eb6b9e546014";
     const statementKid = flowGrantData64.subarray(0, 32);
     const kid16 = custodianStatementKidFromXyGrantData(flowGrantData64);
-    const idtimestampBytes = new Uint8Array(8).fill(42);
 
     const flags = new Uint8Array(8);
     flags[3] = 0x03; // GF_CREATE | GF_EXTEND
@@ -185,12 +185,11 @@ describe("SCRAPI flow", () => {
       minGrowth: 0,
       grantData: flowGrantData64,
     };
-    // Plan 0014: Forestrie-Grant uses Custodian COSE profile (digest payload + -65538).
+    // Plan 0014: Forestrie-Grant uses Custodian COSE profile (inner-hash payload + -65538).
     const authHeader = await forestrieGrantAuthorizationHeader(
       grant,
       flowGrantPriv,
       kid16,
-      idtimestampBytes,
     );
 
     const payload = new Uint8Array([0x48, 0x65, 0x6c, 0x6c, 0x6f]); // "Hello"
@@ -243,7 +242,6 @@ describe("SCRAPI flow", () => {
     const logId = "de305d54-75b4-431b-adb2-eb6b9e546014";
     const statementKid = flowGrantData64.subarray(0, 32);
     const kid16 = custodianStatementKidFromXyGrantData(flowGrantData64);
-    const idtimestampBytes = new Uint8Array(8).fill(43);
 
     const flags = new Uint8Array(8);
     flags[3] = 0x03; // GF_CREATE | GF_EXTEND
@@ -260,7 +258,6 @@ describe("SCRAPI flow", () => {
       grant,
       flowGrantPriv,
       kid16,
-      idtimestampBytes,
     );
 
     const payload = new TextEncoder().encode('{"hello":"protected-cty"}');
@@ -324,7 +321,6 @@ describe("SCRAPI flow", () => {
     const logId = "de305d54-75b4-431b-adb2-eb6b9e546014";
     const statementKid = flowGrantData64.subarray(0, 32);
     const kid16 = custodianStatementKidFromXyGrantData(flowGrantData64);
-    const idtimestampBytes = new Uint8Array(8).fill(43);
 
     const flags = new Uint8Array(8);
     flags[3] = 0x03; // GF_CREATE | GF_EXTEND
@@ -341,7 +337,6 @@ describe("SCRAPI flow", () => {
       grant,
       flowGrantPriv,
       kid16,
-      idtimestampBytes,
     );
 
     const payload = new TextEncoder().encode('{"hello":"cwt-claims"}');
@@ -406,120 +401,28 @@ describe("SCRAPI flow", () => {
     const logId = "de305d54-75b4-431b-adb2-eb6b9e546014";
     const massifHeight = 3;
 
-    // Entry id encodes (idtimestamp, mmrIndex). We only use mmrIndex for receipt lookup.
+    // Entry id encodes (idtimestamp, mmrIndex). Only mmrIndex locates the
+    // receipt; the idtimestamp it carries comes from the leaf table.
     const idtimestamp = 0x0102030405060708n;
     const mmrIndex = 0n;
     const entryId = encodeEntryId({ idtimestamp, mmrIndex });
 
-    // --- Build minimal v2 massif + checkpoint fixtures in R2_MMRS ---
-
-    // COSE / MMRIVER constants
-    const SEAL_PEAK_RECEIPTS_LABEL = -65931;
-
-    // Minimal pre-signed peak receipt (detached payload).
-    const emptyBstr = new Uint8Array();
-    const emptySig = new Uint8Array();
-    const peakReceipt: any[] = [
-      emptyBstr,
-      new Map<number, unknown>(),
-      null,
-      emptySig,
-    ];
-    const peakReceiptBytes = encodeCborDeterministic(peakReceipt);
-
-    // Checkpoint format v3 (ADR-0046): detached (null) payload; sealed size
-    // is tree-size-2 of the consistency proof under the verifiable-proofs
-    // unprotected header (label 396, key -2). ADR-0066 D1 as amended
-    // (FOR-568): resolve-receipt reads the SIGNED tree-size-2 from the
-    // protected header, so the checkpoint's protected map must carry the
-    // canonical sealer shape `{1: alg, 395: 3, -65933: tree-size-2}` (this
-    // fixture's checkpoint is never signature-checked, so the labels alone
-    // are sufficient).
-    const mmrSize = 3n;
-    const consistencyProof = encodeCborDeterministic([0n, mmrSize, [], []]);
-    const verifiableProofs = new Map<number, unknown>([[-2, consistencyProof]]);
-
-    // Checkpoint COSE_Sign1: unprotected carries the proof and peak receipts.
-    const checkpointUnprotected = new Map<number, unknown>([
-      [396, verifiableProofs],
-      [SEAL_PEAK_RECEIPTS_LABEL, [peakReceiptBytes]],
-    ]);
-    const checkpointProtected = encodeCborDeterministic(
-      new Map<number, unknown>([
-        [1, -7],
-        [COSE_LABEL_VDS, VDS_MMR_CONSISTENCY],
-        [COSE_LABEL_TREE_SIZE_2, mmrSize],
-      ]),
-    );
-    const checkpoint: any[] = [
-      checkpointProtected,
-      checkpointUnprotected,
-      null,
-      emptySig,
-    ];
-    const checkpointBytes = encodeCborDeterministic(checkpoint);
-
-    // Massif blob layout (v2):
-    // fixed header (256) + index header (32) + v2 index data + peak stack (2048) + log data
-    const VALUE_BYTES = 32;
-    const RESERVED_HEADER_SLOTS = 7;
-    const INDEX_HEADER_BYTES = 32;
-    const MAX_MMR_HEIGHT = 64;
-
-    const BLOOM_BITS_PER_ELEMENT_V1 = 10;
-    const BLOOM_FILTERS = 4;
-    const BLOOM_HEADER_BYTES_V1 = 32;
-
-    const URKLE_FRONTIER_STATE_V1_BYTES = 544;
-    const URKLE_LEAF_RECORD_BYTES = 128;
-    const URKLE_NODE_RECORD_BYTES = 64;
-
-    const leafCount = 1 << (massifHeight - 1);
-    const mBits = BLOOM_BITS_PER_ELEMENT_V1 * leafCount;
-    const bitsetBytes = Math.ceil(mBits / 8);
-    const bloomRegionBytes =
-      BLOOM_HEADER_BYTES_V1 + BLOOM_FILTERS * bitsetBytes;
-    const bloomBitsetsBytes = bloomRegionBytes - BLOOM_HEADER_BYTES_V1;
-
-    const leafTableBytes = leafCount * URKLE_LEAF_RECORD_BYTES;
-    const nodeStoreBytes = (2 * leafCount - 1) * URKLE_NODE_RECORD_BYTES;
-    const indexDataBytes =
-      bloomBitsetsBytes +
-      URKLE_FRONTIER_STATE_V1_BYTES +
-      leafTableBytes +
-      nodeStoreBytes;
-
-    const fixedHeaderEnd = VALUE_BYTES + VALUE_BYTES * RESERVED_HEADER_SLOTS; // 256
-    const trieHeaderEnd = fixedHeaderEnd + INDEX_HEADER_BYTES; // 288
-    const peakStackStart = trieHeaderEnd + indexDataBytes;
-    const logStart = peakStackStart + MAX_MMR_HEIGHT * VALUE_BYTES;
-
-    const logEntries = 3; // indices 0..2
-    const massifBytes = new Uint8Array(logStart + logEntries * VALUE_BYTES);
-    const view = new DataView(massifBytes.buffer);
-
-    // Massif start header fields
-    view.setBigUint64(8, 0n, false); // lastID
-    view.setUint16(21, 2, false); // version
-    view.setUint32(23, 1, false); // commitmentEpoch
-    massifBytes[27] = massifHeight; // massifHeight
-    view.setUint32(28, 0, false); // massifIndex
-
-    // Log data (node hashes)
-    const node0 = new Uint8Array(VALUE_BYTES).fill(0xaa);
-    const node1 = new Uint8Array(VALUE_BYTES).fill(0xbb);
-    const node2 = new Uint8Array(VALUE_BYTES).fill(0xcc);
-    massifBytes.set(node0, logStart + 0 * VALUE_BYTES);
-    massifBytes.set(node1, logStart + 1 * VALUE_BYTES);
-    massifBytes.set(node2, logStart + 2 * VALUE_BYTES);
-
-    const objectIndex = "0000000000000000";
-    const checkpointKey = `v2/merklelog/checkpoints/${massifHeight}/${logId}/${objectIndex}.sth`;
-    const massifKey = `v2/merklelog/massifs/${massifHeight}/${logId}/${objectIndex}.log`;
-
+    // --- A sealed three-node massif and its checkpoint in R2_MMRS ---
+    // Nodes 0..2; leaf 0's path is [node1] up to the peak, node 2. The peak
+    // receipt is never verified here (resolve-receipt-01.test.ts verifies
+    // receipts against a signed log).
+    const node0 = new Uint8Array(32).fill(0xaa);
+    const node1 = new Uint8Array(32).fill(0xbb);
+    const node2 = new Uint8Array(32).fill(0xcc);
     await proveEnvHasMMRSBucket(testEnv);
-    await testEnv.R2_MMRS.put(checkpointKey, checkpointBytes);
-    await testEnv.R2_MMRS.put(massifKey, massifBytes);
+    await putMmrsFixture(testEnv.R2_MMRS, {
+      logId,
+      massifHeight,
+      mmrSize: 3n,
+      logHashes: [node0, node1, node2],
+      leafIdtimestamps: [idtimestamp, idtimestamp + 1n],
+      peakReceipts: [placeholderPeakReceipt()],
+    });
 
     // --- Request receipt ---
     const receiptUrl = `http://localhost/logs/${flowBootstrapLogId}/${logId}/${massifHeight}/entries/${entryId}/receipt`;
@@ -570,25 +473,15 @@ describe("SCRAPI flow", () => {
     );
     expect(coseAcceptBytes).toEqual(responseBytes);
 
-    const decoded = decodeCborDeterministic(responseBytes) as any;
-    expect(Array.isArray(decoded)).toBe(true);
-    expect(decoded).toHaveLength(4);
-
-    const unprotected = decoded[1];
-    const proofs = headerGet(unprotected, 396);
-    const inclusionProofs = headerGet(proofs, -1);
-
-    expect(Array.isArray(inclusionProofs)).toBe(true);
-    expect(inclusionProofs).toHaveLength(1);
-
-    const p0 = inclusionProofs[0];
-    // Canonical codec decodes small ints as number (cbor-x returned bigint here).
-    expect(headerGet(p0, 1)).toBe(0);
-
-    const path = headerGet(p0, 2);
-    expect(Array.isArray(path)).toBe(true);
-    expect(path).toHaveLength(1);
-    expect(path[0]).toEqual(node1);
+    // -01 array form (ADR-0072 D9): one proof `[index, path, ts-leaf-data]`
+    // at 396 -> -1, the ts-leaf-data from the massif's leaf table.
+    expect(decodeInclusionReceipt(responseBytes).proofs).toEqual([
+      {
+        mmrIndex: 0n,
+        path: [node1],
+        tsLeafData: encodeTsLeafData(idtimestamp),
+      },
+    ]);
   });
 
   it("resolve-receipt takes the sealed size from the SIGNED header, not the declared proof (ADR-0066 D1 as amended, FOR-568)", async () => {
@@ -602,11 +495,8 @@ describe("SCRAPI flow", () => {
       mmrIndex: 1n,
     });
     const logHashes = [0xaa, 0xbb, 0xcc].map((b) => new Uint8Array(32).fill(b));
-    const placeholderPeak = encodePeakReceiptCoseSign1(
-      new Uint8Array(),
-      new Map(),
-      new Uint8Array(),
-    );
+    const leafIdtimestamps = [0x0102030405060707n, 0x0102030405060708n];
+    const placeholderPeak = placeholderPeakReceipt();
     await proveEnvHasMMRSBucket(testEnv);
 
     // Control: signed == declared == 3, so MMR index 1 is covered.
@@ -616,6 +506,7 @@ describe("SCRAPI flow", () => {
       massifHeight,
       mmrSize: 3n,
       logHashes,
+      leafIdtimestamps,
       peakReceipts: [placeholderPeak],
     });
     const agreeing = await worker.fetch(
@@ -673,11 +564,7 @@ describe("SCRAPI flow", () => {
     const logId = crypto.randomUUID();
     await proveEnvHasMMRSBucket(testEnv);
 
-    const placeholderPeak = encodePeakReceiptCoseSign1(
-      new Uint8Array(),
-      new Map(),
-      new Uint8Array(),
-    );
+    const placeholderPeak = placeholderPeakReceipt();
     // The sealer's canonical header is `{1: -7, 395: 3, -65933: 8}`
     // (`a3012619018b033a0001018c08`). This vector carries the identical
     // three pairs in REVERSE key order — out of canonical order, which

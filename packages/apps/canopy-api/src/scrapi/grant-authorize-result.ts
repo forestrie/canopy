@@ -1,8 +1,10 @@
-import type { ReceiptInclusionVerifyOutcome } from "../grant/receipt-verify.js";
+import type { GrantReceiptVerifyOutcome } from "../grant/grant-receipt-verify.js";
 
 export interface GrantAuthorizeFailure {
   response: Response;
-  outcome: ReceiptInclusionVerifyOutcome;
+  outcome: GrantReceiptVerifyOutcome;
+  /** The receipt-verify refusal reason, when there is one. */
+  reason?: string;
   verifyKeyCount: number;
   hasDelegationCert: boolean;
 }
