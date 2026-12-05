@@ -17,7 +17,6 @@ import {
   WEBAUTHN_ENVELOPE_LABEL,
   algToCurve,
   base64UrlEncode,
-  type VerifyCoseSign1Options,
   verifyCoseSign1,
   verifyCoseSign1WithParsedKey,
 } from "./index.js";
