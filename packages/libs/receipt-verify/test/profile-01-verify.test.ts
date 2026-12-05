@@ -256,6 +256,84 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
     },
   );
 
+  // The unprotected value is read as the reference reads it: tags are
+  // dropped and add no depth, and a 394 or -65538 value nested deeper than
+  // the bound is refused by its own rule (receipt_count,
+  // grant_payload_mismatch), not as an unreadable envelope.
+  it.each([
+    [
+      "accept/statement-one-receipt",
+      "17 tags around the receipt",
+      (r: Uint8Array) => [
+        0xa1,
+        0x19,
+        0x01,
+        0x8a,
+        0x81,
+        ...new Uint8Array(17).fill(0xc1),
+        ...encodeCborDeterministic(r),
+      ],
+      undefined,
+    ],
+    [
+      "accept/statement-one-receipt",
+      "a 394 value 17 arrays deep",
+      () => [0xa1, 0x19, 0x01, 0x8a, ...new Uint8Array(17).fill(0x81), 0x00],
+      "receipt_count",
+    ],
+    [
+      "accept/grant-one-receipt",
+      "a -65538 value 17 arrays deep",
+      (r: Uint8Array) => [
+        0xa2,
+        0x19,
+        0x01,
+        0x8a,
+        ...encodeCborDeterministic([r]),
+        0x3a,
+        0x00,
+        0x01,
+        0x00,
+        0x01,
+        ...new Uint8Array(17).fill(0x81),
+        0x00,
+      ],
+      "grant_payload_mismatch",
+    ],
+  ] as const)(
+    "%s: %s reads as the reference reads it",
+    async (name, _n, unprotected, reason) => {
+      const row = v.transparent_statements.find((r) => r.name === name)!;
+      const env = readStatementEnvelope(hex(row.transparent_statement_hex));
+      const receipt = (
+        readUnprotectedLabel(env, HEADER_RECEIPTS) as Uint8Array[]
+      )[0]!;
+      const statement = new Uint8Array([
+        0xd2,
+        0x84,
+        ...env.protectedItem,
+        ...unprotected(receipt),
+        ...env.payloadItem,
+        ...env.signatureItem,
+      ]);
+      const r = await verifyTransparentStatement({
+        transparentStatement: statement,
+        kind: row.kind,
+        minted: row.minted ?? false,
+        trustKeys: [sealer],
+        grantOwnerKeys: [grantOwner],
+      });
+      expect(
+        verdict(r, {
+          receipt_index: r.receiptIndex,
+          entry_digest_hex: r.entryDigest && toHex(r.entryDigest),
+        }),
+      ).toEqual(
+        reason === undefined ? row.expect : { result: "reject", reason },
+      );
+    },
+  );
+
   // D4: the unprotected header is not committed, so a label beside 394,
   // however deep (2000 arrays, as the statements row
   // accept/unprotected-label-deeply-nested), changes nothing. Only 394 is
@@ -390,13 +468,9 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
   // cannot equal an integer label is skipped in constant memory, tags in
   // front of an integer key are stepped over, and the matched value is read
   // under the nesting bound, so a value nested to the byte limit is
-  // refused as envelope_malformed. Each runs in a Worker capped at 64 MB.
+  // skipped and read as null. Each runs in a Worker capped at 64 MB.
   it.each([
-    [
-      "a value at 394 nested to the byte limit",
-      "deepValue",
-      "envelope_malformed",
-    ],
+    ["a value at 394 nested to the byte limit", "deepValue", null],
     ["a key of nested arrays beside 394", "deepKey", 0],
     ["a key of nested tags on 394", "deepTags", 0],
   ] as const)(

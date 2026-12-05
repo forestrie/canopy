@@ -49,7 +49,10 @@ export type CborReaderPolicy = {
   readonly preferredFloats: boolean;
   /** The deepest an item may sit; the walked item is depth 0. */
   readonly maxDepth: number;
-  /** A tag's value is a {@link CborTag}, or its content with the tag dropped. */
+  /**
+   * A tag's value is a {@link CborTag}, or its content with the tag dropped
+   * (a dropped tag adds no depth).
+   */
   readonly tags: "wrap" | "strip";
   /** Build the item's value, or only find where it ends. */
   readonly emit: "value" | "span";

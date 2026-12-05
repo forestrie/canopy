@@ -9,7 +9,7 @@
  * nesting the bytes hold without growing the call stack.
  *
  * Depth counts items: the walked item is at `depth`, an array's or map's
- * items and a tag's content one below. The chunks of an indefinite string
+ * items and a wrapped tag's content one below (a stripped tag adds none). The chunks of an indefinite string
  * add no depth, and a break is not an item, so the break of an empty
  * indefinite container at the deepest level is accepted.
  */
@@ -73,10 +73,14 @@ export function walkCborItem(
   const keep = p.emit === "value";
   const frames: Frame[] = [];
   let pos = start;
+  // A stripped tag pushes no frame, so a break right after one must not
+  // close the container the tag sits in: the tag's content is missing.
+  let afterStrippedTag = false;
   for (;;) {
     const top = frames[frames.length - 1];
     let value: unknown;
     if (
+      !afterStrippedTag &&
       top !== undefined &&
       top.kind !== "tag" &&
       top.left === null &&
@@ -95,6 +99,7 @@ export function walkCborItem(
       }
       const h = readCborHead(buf, pos, p);
       pos = h.end;
+      afterStrippedTag = false;
       if (h.major === 4 || h.major === 5) {
         if (h.arg !== null && p.checkCounts) checkCount(buf, pos, h, p);
         if (h.arg === 0n) {
@@ -116,7 +121,10 @@ export function walkCborItem(
           continue;
         }
       } else if (h.major === 6) {
-        frames.push({ kind: "tag", tag: Number(h.arg) });
+        // A stripped tag changes nothing, so it adds neither depth nor
+        // memory; only a wrapped one is a frame.
+        if (p.tags === "strip") afterStrippedTag = true;
+        else frames.push({ kind: "tag", tag: Number(h.arg) });
         continue;
       } else if (h.major === 2 || h.major === 3) {
         const s = readString(buf, pos, h, p);

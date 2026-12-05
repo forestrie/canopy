@@ -118,16 +118,44 @@ const UNPROTECTED_POLICY: CborReaderPolicy = {
     ),
 };
 
+/** A value read out of the unprotected header nests deeper than the bound. */
+class TooDeep extends Error {}
+
 /**
  * A value read out of the unprotected header is decoded under the V33
  * nesting bound: what is kept per level is bounded by it, not by the
- * bytes. Deeper is `envelope_malformed`, as the header is unreadable.
+ * bytes. A deeper value throws {@link TooDeep}, for the reader to skip.
  */
 const UNPROTECTED_VALUE: CborReaderPolicy = {
   ...UNPROTECTED_POLICY,
   emit: "value",
   maxDepth: MAX_NESTING_DEPTH,
+  fault: (kind, detail) =>
+    kind === "nesting_too_deep"
+      ? new TooDeep(detail)
+      : UNPROTECTED_POLICY.fault(kind, detail),
 };
+
+/**
+ * The value at `pos` as {@link UNPROTECTED_VALUE} reads it, or `null` with
+ * the value skipped in constant memory (by the policy's own rules) when it
+ * nests deeper than the bound, so the caller refuses it by its own reason:
+ * 394 holding no receipts, or a -65538 that is not a byte string.
+ */
+function readBoundedValue(
+  data: Uint8Array,
+  pos: number,
+): { end: number; value: unknown } {
+  try {
+    return walkCborItem(data, pos, 0, UNPROTECTED_VALUE);
+  } catch (err) {
+    if (!(err instanceof TooDeep)) throw err;
+    return {
+      end: walkCborItem(data, pos, 0, UNPROTECTED_POLICY).end,
+      value: null,
+    };
+  }
+}
 
 /**
  * The statement's entry-digest (D2).
@@ -259,8 +287,9 @@ export function readStatementEnvelope(data: Uint8Array): StatementEnvelope {
  * refuses it. Any key order; a later duplicate label wins; tags are
  * dropped, so a tagged key or value reads as its content. Keys that
  * cannot be an integer label and values at other labels are skipped in
- * constant memory, whatever their nesting; the value read is refused when
- * nested deeper than {@link MAX_NESTING_DEPTH}.
+ * constant memory, whatever their nesting; a value nested deeper than
+ * {@link MAX_NESTING_DEPTH} is skipped the same way and read as `null`, for
+ * the caller to refuse by its own reason.
  *
  * @throws {ReceiptRefusal} `envelope_malformed` when the header cannot be
  *   read
@@ -291,12 +320,9 @@ export function readUnprotectedLabel(
     } else {
       keyEnd = walkCborItem(data, pos, 0, UNPROTECTED_POLICY).end;
     }
-    const item = walkCborItem(
-      data,
-      keyEnd,
-      0,
-      match ? UNPROTECTED_VALUE : UNPROTECTED_POLICY,
-    );
+    const item = match
+      ? readBoundedValue(data, keyEnd)
+      : walkCborItem(data, keyEnd, 0, UNPROTECTED_POLICY);
     if (match) value = item.value;
     pos = item.end;
   }
