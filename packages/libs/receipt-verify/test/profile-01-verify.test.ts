@@ -4,6 +4,11 @@
  * digests (D2, D3), receipts of inclusion, peak receipts (D9) and
  * transparent statements (D5, ADR-0073).
  */
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Worker } from "node:worker_threads";
+import { buildSync } from "esbuild";
 import { describe, expect, it } from "vitest";
 import {
   decodeCborDeterministic,
@@ -287,6 +292,67 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
       }),
     ).toEqual(row.expect);
   });
+
+  // The envelope skips the unprotected header in constant memory: a 4 MiB
+  // statement whose one label nests arrays to the byte limit is admitted
+  // inside a Worker capped at 64 MB of old generation (a frame per level
+  // would need hundreds of MB).
+  it("accept/statement-one-receipt: a 4 MiB nested label is skipped in constant memory", async () => {
+    const row = v.transparent_statements.find(
+      (r) => r.name === "accept/statement-one-receipt",
+    )!;
+    const env = readStatementEnvelope(hex(row.transparent_statement_hex));
+    const tail = new Uint8Array([
+      0x00,
+      ...env.payloadItem,
+      ...env.signatureItem,
+    ]);
+    const head = new Uint8Array([
+      0xd2,
+      0x84,
+      ...env.protectedItem,
+      0xa1,
+      0x3a,
+      0x00,
+      0x01,
+      0x11,
+      0x6f, // -70000
+    ]);
+    const statement = new Uint8Array(4 * 1024 * 1024);
+    statement.set(head);
+    statement.fill(0x81, head.length, statement.length - tail.length);
+    statement.set(tail, statement.length - tail.length);
+    const dir = mkdtempSync(join(tmpdir(), "envelope-nesting-"));
+    const bundle = join(dir, "bundle.mjs");
+    buildSync({
+      entryPoints: [new URL("../src/index.ts", import.meta.url).pathname],
+      bundle: true,
+      format: "esm",
+      platform: "node",
+      outfile: bundle,
+      logLevel: "silent",
+    });
+    const worker = new Worker(
+      `import { parentPort, workerData } from "node:worker_threads";
+       import { readStatementEnvelope } from ${JSON.stringify(bundle)};
+       parentPort.postMessage(
+         readStatementEnvelope(workerData).unprotectedItem.length,
+       );`,
+      {
+        eval: true,
+        workerData: statement,
+        resourceLimits: { maxOldGenerationSizeMb: 64 },
+      },
+    );
+    const length = await new Promise((resolve, reject) => {
+      worker.once("message", resolve);
+      worker.once("error", reject);
+    });
+    // the map head, the label, the arrays and the leaf 0x00
+    expect(length).toBe(
+      1 + 5 + (statement.length - head.length - tail.length) + 1,
+    );
+  }, 60_000);
 
   // ADR-0077: every path that reads a log entry's envelope refuses a
   // protected -65801, a grant's included. The row is re-headed without

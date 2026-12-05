@@ -62,6 +62,14 @@ export function walkCborItem(
   policy: CborReaderPolicy,
 ): CborItem {
   const p = policy;
+  if (
+    p.emit === "span" &&
+    !p.indefinite &&
+    !p.keyOrder &&
+    p.maxDepth === Infinity
+  ) {
+    return skipCborItem(buf, start, p);
+  }
   const keep = p.emit === "value";
   const frames: Frame[] = [];
   let pos = start;
@@ -152,6 +160,38 @@ export function walkCborItem(
       value = parent.out;
     }
   }
+}
+
+/**
+ * Find where the item at `start` ends in constant memory: a count of the
+ * items still to read stands in for the frames. Only for a policy that
+ * spans, refuses indefinite lengths, checks no key order and bounds no
+ * depth (the envelope's), where nothing is kept per level, so a statement
+ * nested to the byte limit costs no more than a flat one.
+ */
+function skipCborItem(
+  buf: Uint8Array,
+  start: number,
+  p: CborReaderPolicy,
+): CborItem {
+  let pos = start;
+  let pending = 1n;
+  while (pending > 0n) {
+    const h = readCborHead(buf, pos, p);
+    pos = h.end;
+    pending -= 1n;
+    if (h.major === 4 || h.major === 5) {
+      if (p.checkCounts) checkCount(buf, pos, h, p);
+      pending += h.major === 4 ? h.arg! : 2n * h.arg!;
+    } else if (h.major === 6) {
+      pending += 1n;
+    } else if (h.major === 2 || h.major === 3) {
+      pos = readString(buf, pos, h, p).end;
+    } else if (h.major === 7) {
+      simpleOrFloat(h, p);
+    }
+  }
+  return { end: pos, value: undefined };
 }
 
 /**
