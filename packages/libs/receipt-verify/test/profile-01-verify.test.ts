@@ -109,6 +109,32 @@ describe("statements: entry-digest (D2, V33)", () => {
     ]);
     await expect(statementEntryDigest(statement)).resolves.toHaveLength(32);
   });
+
+  it.each([
+    [
+      "a text label repeated by value, one head indefinite",
+      "a2616101" + "7f6161ff02",
+      "protected_header_invalid",
+    ],
+    ["text label 1 is not integer label 1", "a2012661310" + "2", undefined],
+  ])("%s", async (_n, protectedHex, reason) => {
+    const prot = hex(protectedHex);
+    const statement = new Uint8Array([
+      0xd2,
+      0x84,
+      0x40 + prot.length,
+      ...prot,
+      0xa0,
+      0xf6,
+      0x40,
+    ]);
+    const got = statementEntryDigest(statement);
+    if (reason) {
+      await expect(got).rejects.toMatchObject({ reason });
+    } else {
+      await expect(got).resolves.toHaveLength(32);
+    }
+  });
 });
 
 describe("log entries: entry-digests and leaves", () => {
