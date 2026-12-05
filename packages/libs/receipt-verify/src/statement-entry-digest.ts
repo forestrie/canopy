@@ -18,7 +18,8 @@
  * or text strings, compared by value for duplicates, text valid UTF-8,
  * nothing nested deeper than 16; its head lengths and key order are the
  * signer's (`protected_header_invalid` otherwise). An entry whose own alg
- * is -65800 is `webauthn_entry_unsupported` (D4).
+ * is -65800 is `webauthn_entry_unsupported` (D4), and a protected -65801
+ * is `endorsement_invalid` (ADR-0077).
  *
  * Mirrors `statement_envelope` in protocol `scripts/check-vectors.py`.
  */
@@ -27,6 +28,7 @@ import {
   concatByteList,
   concatBytes,
   COSE_LABEL_ALG,
+  COSE_LABEL_SESSION_KEY_ENDORSEMENT,
 } from "@forestrie/encoding";
 import { ReceiptRefusal } from "./receipt-refusal.js";
 
@@ -48,8 +50,8 @@ export type StatementEnvelope = {
  * The statement's entry-digest (D2).
  *
  * @throws {ReceiptRefusal} `envelope_not_shortest_form`,
- *   `envelope_malformed`, `protected_header_invalid` or
- *   `webauthn_entry_unsupported`
+ *   `envelope_malformed`, `protected_header_invalid`,
+ *   `webauthn_entry_unsupported` or `endorsement_invalid`
  */
 export async function statementEntryDigest(
   statement: Uint8Array,
@@ -152,6 +154,18 @@ export function readStatementEnvelope(data: Uint8Array): StatementEnvelope {
     throw new ReceiptRefusal(
       "webauthn_entry_unsupported",
       "the entry's own alg is -65800 (D4)",
+    );
+  }
+  // ADR-0077: the retired endorsement label is refused for every log
+  // entry, a grant's included, once the whole protected header is walked.
+  if (
+    walkSubmittedProtectedHeader(protectedHeader).has(
+      `i${COSE_LABEL_SESSION_KEY_ENDORSEMENT}`,
+    )
+  ) {
+    throw new ReceiptRefusal(
+      "endorsement_invalid",
+      "the retired -65801 in the protected header (ADR-0077)",
     );
   }
   return {

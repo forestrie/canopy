@@ -268,7 +268,13 @@ export async function verifyEndorsedLeaf(
     extracted = extractLeafEndorsement(input.statementCbor);
   } catch (err) {
     if (err instanceof ReceiptRefusal) {
-      return { ok: false, stage: "leaf", reason: err.reason };
+      // The retired protected -65801 is the envelope reader's refusal
+      // (ADR-0077) but stays an endorsement failure here.
+      return {
+        ok: false,
+        stage: err.reason === "endorsement_invalid" ? "endorsement" : "leaf",
+        reason: err.reason,
+      };
     }
     throw err;
   }

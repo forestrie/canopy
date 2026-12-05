@@ -5,6 +5,10 @@
  * transparent statements (D5, ADR-0073).
  */
 import { describe, expect, it } from "vitest";
+import {
+  decodeCborDeterministic,
+  encodeCborDeterministic,
+} from "@forestrie/encoding";
 import { indexHeight } from "@forestrie/merklelog";
 import {
   decodeInclusionReceipt,
@@ -13,6 +17,7 @@ import {
 import {
   extractLeafEndorsement,
   grantCommitmentHashFromGrant,
+  readStatementEnvelope,
   statementEntryDigest,
   ReceiptRefusal,
   verifyInclusionReceipt,
@@ -56,14 +61,12 @@ describe("statements: entry-digest (D2, V33)", () => {
   it.each(rows(v.statements))("%s", async (_n, row) => {
     let got: Verdict;
     try {
-      const d = await statementEntryDigest(hex(row.statement_hex));
-      // The endorsement stage follows the envelope, as admission orders
-      // it (ADR-0077): the retired protected -65801 is refused here.
-      const e = extractLeafEndorsement(hex(row.statement_hex));
-      got =
-        e.kind === "invalid"
-          ? { result: "reject", reason: "endorsement_invalid" }
-          : { result: "accept", entry_digest_hex: toHex(d) };
+      got = {
+        result: "accept",
+        entry_digest_hex: toHex(
+          await statementEntryDigest(hex(row.statement_hex)),
+        ),
+      };
     } catch (err) {
       if (!(err instanceof ReceiptRefusal)) throw err;
       got = { result: "reject", reason: err.reason };
@@ -216,4 +219,48 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
       }),
     ).toEqual(row.expect);
   });
+
+  // ADR-0077: every path that reads a log entry's envelope refuses a
+  // protected -65801, a grant's included. The row is re-headed without
+  // re-signing, as the envelope is read before any signature.
+  it.each(
+    ["accept/statement-one-receipt", "accept/grant-one-receipt"].map(
+      (n) => [n, v.transparent_statements.find((r) => r.name === n)!] as const,
+    ),
+  )(
+    "%s: refuses a protected -65801 as endorsement_invalid",
+    async (_n, row) => {
+      const env = readStatementEnvelope(hex(row.transparent_statement_hex));
+      const header = new Map(
+        decodeCborDeterministic(env.protectedHeader) as Map<number, unknown>,
+      );
+      header.set(-65801, new Uint8Array(8).fill(7));
+      const protectedBytes = encodeCborDeterministic(header);
+      const head =
+        protectedBytes.length < 24
+          ? [0x40 | protectedBytes.length]
+          : [0x58, protectedBytes.length];
+      const statement = new Uint8Array([
+        0xd2,
+        0x84,
+        ...head,
+        ...protectedBytes,
+        ...env.unprotectedItem,
+        ...env.payloadItem,
+        ...env.signatureItem,
+      ]);
+      const r = await verifyTransparentStatement({
+        transparentStatement: statement,
+        kind: row.kind,
+        minted: row.minted ?? false,
+        trustKeys: [sealer],
+        grantOwnerKeys: [grantOwner],
+      });
+      expect(r).toMatchObject({
+        ok: false,
+        stage: "binding",
+        reason: "endorsement_invalid",
+      });
+    },
+  );
 });

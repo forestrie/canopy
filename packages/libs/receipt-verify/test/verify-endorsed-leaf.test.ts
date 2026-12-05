@@ -184,12 +184,15 @@ describe("verifyEndorsedLeaf (ADR-0071 §4)", () => {
         new Map([[COSE_LABEL_KCWT, f.endorsement]]),
       ),
     ];
+    // The envelope reader refuses a protected -65801 (ADR-0077), so no
+    // entry digest, and no receipt over it, exists for the first entry;
+    // it is read before any receipt, so the second's receipt stands in.
+    const receipt = await buildReceiptOverStatement({
+      sealer: f.root,
+      statement: misplaced[1]!,
+      idtimestamp: f.idtimestamp,
+    });
     for (const statement of misplaced) {
-      const receipt = await buildReceiptOverStatement({
-        sealer: f.root,
-        statement,
-        idtimestamp: f.idtimestamp,
-      });
       expect(
         await verifyEndorsedLeaf({
           rootPublicKeyXY: f.rootXy,

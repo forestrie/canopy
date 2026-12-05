@@ -478,4 +478,29 @@ describe("registerGrant derived endorsement", () => {
     arr[3] = signed[3];
     expect((await post(entryBytes(arr, "canonical"))).status).toBe(403);
   });
+
+  // ADR-0077: a grant is a log entry, so a protected -65801 refuses it as
+  // it refuses a statement. The grant is validly signed.
+  it("refuses a derived grant with a protected -65801 as endorsement_invalid", async () => {
+    const arr = await es256Parts();
+    arr[0] = encodeCborDeterministic(
+      new Map<number, unknown>([
+        [1, -7],
+        [3, "application/forestrie.custodian-statement+cbor"],
+        [4, TEST_KID],
+        [-65801, new Uint8Array(8).fill(7)],
+      ]),
+    );
+    arr[3] = new Uint8Array(
+      await crypto.subtle.sign(
+        { name: "ECDSA", hash: "SHA-256" },
+        subjectPriv,
+        encodeSigStructure(arr[0], new Uint8Array(0), arr[2]),
+      ),
+    );
+    const res = await post(entryBytes(arr, "canonical"));
+    expect(res.status).toBe(403);
+    const body = decodeCborAsObject(new Uint8Array(await res.arrayBuffer()));
+    expect((body as { reason?: string }).reason).toBe("endorsement_invalid");
+  });
 });

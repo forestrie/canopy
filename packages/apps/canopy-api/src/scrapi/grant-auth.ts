@@ -112,7 +112,9 @@ export const GrantAuthErrors = {
    * the envelope's stable reason.
    */
   statementRefused: (reason: string, detail: string) =>
-    grantAuthProblem(400, "Invalid Statement", detail, reason),
+    reason === "endorsement_invalid"
+      ? GrantAuthErrors.endorsementInvalid(detail)
+      : grantAuthProblem(400, "Invalid Statement", detail, reason),
   /**
    * Endorsement rejections (ADR-0065 §4 as protocol ADR-0071 §4 amends
    * it) — distinct reasons, and admission never falls back to the
