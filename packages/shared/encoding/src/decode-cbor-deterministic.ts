@@ -537,13 +537,3 @@ export function decodeCborDeterministic(bytes: Uint8Array): unknown {
   r.end();
   return v;
 }
-
-/**
- * Decode a CBOR item, unwrapping a leading COSE tag (18 = COSE_Sign1, 98 =
- * COSE_Sign) if present. Convenience for COSE call sites.
- */
-export function decodeCborUnwrapCose(bytes: Uint8Array): unknown {
-  const v = decodeCborDeterministic(bytes);
-  if (v instanceof CborTag && (v.tag === 18 || v.tag === 98)) return v.value;
-  return v;
-}

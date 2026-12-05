@@ -50,7 +50,6 @@ import {
   ProtectedHeaderAlgError,
   VDS_MMR_CONSISTENCY,
   concatBytes,
-  decodeCborDeterministic,
   isLowS,
   readProtectedAlg,
   readProtectedTreeSize2,
@@ -64,7 +63,7 @@ import {
 } from "@forestrie/merklelog";
 import { SubtleHasher } from "./subtle-hasher.js";
 import { parseCheckpoint } from "./build-receipt-offline.js";
-import { requireCoseSign1, unwrapCoseSign1Tag } from "./cose-sign1.js";
+import { requireCoseSign1 } from "./cose-sign1.js";
 import {
   decodeConsistencyProofsFromUnprotected,
   EmptyConsistencyProofsError,
@@ -250,12 +249,7 @@ export function checkpointConsistencyProof(
   // vds is checked before parseCheckpoint reads the signed size, which
   // runs the crit and tree-size-2 checks: a header with two faults reports
   // the vds reason, as the reference orders its verdicts.
-  checkCheckpointVds(
-    requireCoseSign1(
-      unwrapCoseSign1Tag(decodeCborDeterministic(checkpointBytes)),
-    )[0],
-    trustedVds,
-  );
+  checkCheckpointVds(requireCoseSign1(checkpointBytes)[0], trustedVds);
   const { coseSign1, unprotected } = parseCheckpoint(checkpointBytes);
   // Strict: a header with no integer alg is one the contract rejects, and
   // reading it leniently would switch the high-s rejection below off while

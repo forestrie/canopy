@@ -16,12 +16,9 @@ import {
   CWT_SUB,
   encodeCoseProtectedMapBytes,
 } from "./encode-cose-protected.js";
+import { decodeCoseSign1 } from "./decode-cose-sign1.js";
 import { signCoseSign1Statement } from "./sign-cose-sign1-statement.js";
-import {
-  COSE_ALG_ES256,
-  decodeCoseSign1,
-  verifyCoseSign1,
-} from "./verify-cose-sign1.js";
+import { COSE_ALG_ES256, verifyCoseSign1 } from "./verify-cose-sign1.js";
 
 function testKid(): Uint8Array {
   const kid = new Uint8Array(32);

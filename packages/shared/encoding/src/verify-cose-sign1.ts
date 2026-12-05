@@ -17,8 +17,8 @@ import { coseUnprotectedToMap } from "./cose-unprotected-map.js";
 import {
   CborDecodeError,
   decodeCborDeterministic,
-  decodeCborUnwrapCose,
 } from "./decode-cbor-deterministic.js";
+import { decodeCoseSign1 } from "./decode-cose-sign1.js";
 import {
   decodeProtectedHeader,
   type CoseLabel,
@@ -534,55 +534,4 @@ export async function verifyCoseSign1WithParsedKey(
     });
     return false;
   }
-}
-
-/** Parsed components of a COSE Sign1 four-tuple after CBOR decode. */
-export interface DecodedCoseSign1 {
-  /** COSE Sign1 `[0]` protected header bstr (map bytes inside). */
-  protectedBstr: Uint8Array;
-  /** COSE Sign1 `[1]` unprotected header (Map or cbor-x object shape). */
-  unprotected: unknown;
-  /** COSE Sign1 `[2]` payload bstr (empty when detached). */
-  payloadBstr: Uint8Array;
-  /** COSE Sign1 `[3]` signature bstr. */
-  signature: Uint8Array;
-}
-
-/**
- * Decode COSE Sign1 bytes to components.
- *
- * @param coseSign1Bytes - CBOR-encoded COSE Sign1
- * @returns Parsed tuple fields, or null when CBOR shape is invalid
- */
-export function decodeCoseSign1(
-  coseSign1Bytes: Uint8Array,
-): DecodedCoseSign1 | null {
-  let arr: unknown[];
-  try {
-    arr = decodeCborUnwrapCose(coseSign1Bytes) as unknown[];
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(arr) || arr.length < 4) return null;
-
-  const protectedBstr = arr[0];
-  const payloadRaw = arr[2];
-  const sig = arr[3];
-
-  if (!(protectedBstr instanceof Uint8Array)) return null;
-  const payloadBstr =
-    payloadRaw === null || payloadRaw === undefined
-      ? new Uint8Array(0)
-      : payloadRaw instanceof Uint8Array
-        ? payloadRaw
-        : null;
-  if (payloadBstr === null) return null;
-  if (!(sig instanceof Uint8Array)) return null;
-
-  return {
-    protectedBstr,
-    unprotected: arr[1],
-    payloadBstr,
-    signature: sig,
-  };
 }

@@ -4,7 +4,7 @@
  * wire profile (inline field 5, int-key maps).
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import { decodeCborDeterministic, verifyCoseSign1 } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
   buildDelegationCertificateEs256,
@@ -21,7 +21,10 @@ import {
   PAYLOAD_DELEGATED_KEY,
 } from "../src/payload-labels.js";
 import { encodeIntKeyCbor } from "../src/encode-int-map.js";
-import { normalizeIntKeyedMap } from "../src/parse-delegated-cose-key.js";
+import {
+  decodeCoseSign1Parts,
+  normalizeIntKeyedMap,
+} from "../src/parse-delegated-cose-key.js";
 
 /** Build a valid delegated EC2 P-256 COSE_Key CBOR blob for test inputs. */
 async function generateDelegatedPublicKeyCbor(): Promise<Uint8Array> {
@@ -92,5 +95,48 @@ describe("ES256 delegation certificate", () => {
     expect(keyMap.get(COSE_CRV)).toBe(COSE_CRV_P256);
     expect((keyMap.get(COSE_X) as Uint8Array).length).toBe(32);
     expect((keyMap.get(COSE_Y) as Uint8Array).length).toBe(32);
+  });
+});
+
+/** Hex of a certificate re-encoded as F1 (five elements) or F2 (tag 98). */
+const REENCODINGS: Array<[string, (hex: string) => string]> = [
+  ["as an array of five", (hex) => `85${hex.slice(2)}00`],
+  ["under tag 98 (COSE_Sign)", (hex) => `d862${hex}`],
+  ["under tag 18", (hex) => `d2${hex}`],
+];
+
+describe("a re-encoded ES256 delegation certificate", () => {
+  it.each(REENCODINGS)("is refused %s", async (_name, reencode) => {
+    const rootKeyPair = await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign", "verify"],
+    );
+    const certificate = await buildDelegationCertificateEs256(
+      {
+        logIdHex32: "a1b2c3d4e5f67890abcdef1234567890ab",
+        mmrStart: 0n,
+        mmrEnd: 63n,
+        delegatedPublicKeyCbor: await generateDelegatedPublicKeyCbor(),
+        issuedAt: 1_700_000_000,
+        expiresAt: 1_700_003_600,
+        delegationId: new Uint8Array(16).fill(0xab),
+      },
+      rootKeyPair,
+    );
+    expect(await verifyCoseSign1(certificate, rootKeyPair.publicKey)).toBe(
+      true,
+    );
+    const hex = Buffer.from(certificate).toString("hex");
+    const bytes = new Uint8Array(Buffer.from(reencode(hex), "hex"));
+    // A certificate is untagged (arbor delegationcert): tag 18 is refused
+    // here too, though the generic verifier below takes it.
+    expect(() => decodeCoseSign1Parts(bytes)).toThrow(/COSE_Sign1/);
+    await expect(
+      verifyDelegationCertificateEs256(bytes, rootKeyPair.publicKey),
+    ).rejects.toThrow(/COSE_Sign1/);
+    if (!reencode("84").startsWith("d284")) {
+      expect(await verifyCoseSign1(bytes, rootKeyPair.publicKey)).toBe(false);
+    }
   });
 });

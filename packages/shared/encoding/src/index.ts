@@ -19,8 +19,14 @@ export {
   CborSimple,
   CborTag,
   decodeCborDeterministic,
-  decodeCborUnwrapCose,
 } from "./decode-cbor-deterministic.js";
+/** The one strict COSE_Sign1 reader. */
+export {
+  type DecodeCoseSign1Options,
+  decodeCoseSign1,
+  readCoseSign1,
+} from "./decode-cose-sign1.js";
+export type { DecodedCoseSign1 } from "./decoded-cose-sign1.js";
 export {
   type CoseLabel,
   checkProtectedHeaderCrit,
@@ -76,8 +82,6 @@ export {
   COSE_LABEL_SESSION_KEY_ENDORSEMENT,
   type CoseAlgorithm,
   WEBAUTHN_ENVELOPE_LABEL,
-  decodeCoseSign1,
-  type DecodedCoseSign1,
   extractAlgFromProtected,
   isLowS,
   ProtectedHeaderAlgError,

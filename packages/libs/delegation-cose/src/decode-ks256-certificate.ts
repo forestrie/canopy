@@ -13,7 +13,10 @@ import {
 import { keccak_256 } from "@noble/hashes/sha3";
 import { bytesFromUnknown } from "./bytes-utils.js";
 import type { Ks256CertificateDigest } from "./ks256-certificate-digest.js";
-import { normalizeIntKeyedMap } from "./parse-delegated-cose-key.js";
+import {
+  decodeCoseSign1Parts,
+  normalizeIntKeyedMap,
+} from "./parse-delegated-cose-key.js";
 import {
   COSE_ALG_ES256_WEBAUTHN,
   COSE_ALG_KS256,
@@ -57,16 +60,16 @@ type Ks256Decoded =
  * no WebAuthn envelope may ride in the unprotected header (alg confusion).
  *
  * @param certificate - CBOR COSE_Sign1 `[protected, unprotected, payload, signature]`.
- * @throws When the envelope is not a four-element COSE_Sign1 array.
+ * @throws When the envelope is not an untagged four-element COSE_Sign1
+ *   ({@link decodeCoseSign1Parts}).
  */
 export function decodeKs256Certificate(certificate: Uint8Array): Ks256Decoded {
-  const cert = decodeCborDeterministic(certificate) as unknown[];
-  if (!Array.isArray(cert) || cert.length !== 4) {
-    throw new Error("delegation certificate must be COSE_Sign1 array");
-  }
-  const protectedBytes = bytesFromUnknown(cert[0], "protected");
-  const payloadBytes = bytesFromUnknown(cert[2], "payload");
-  const signature = bytesFromUnknown(cert[3], "signature");
+  const {
+    protectedBytes,
+    unprotected: unprotectedRaw,
+    payloadBytes,
+    signature,
+  } = decodeCoseSign1Parts(certificate);
 
   const protectedMap = normalizeIntKeyedMap(
     decodeCborDeterministic(protectedBytes),
@@ -84,7 +87,7 @@ export function decodeKs256Certificate(certificate: Uint8Array): Ks256Decoded {
   // that map `false` to a 400 keep doing so.
   let unprotected: Map<number, unknown>;
   try {
-    unprotected = normalizeIntKeyedMap(cert[1]);
+    unprotected = normalizeIntKeyedMap(unprotectedRaw);
   } catch {
     return {
       ok: false,

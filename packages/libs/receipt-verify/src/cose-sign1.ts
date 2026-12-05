@@ -1,45 +1,31 @@
 /**
- * A generic COSE_Sign1 as `decodeCborDeterministic` returns it, for the
- * checkpoint (`.sth`) reader. Receipts of inclusion have their own strict
- * codec (`inclusion-receipt.ts`).
+ * A checkpoint (`.sth`) COSE_Sign1 as a tuple, read by encoding's strict
+ * reader (exactly four elements, tag 18 or none). Receipts of inclusion
+ * have their own strict codec (`inclusion-receipt.ts`).
  */
+import { readCoseSign1 } from "@forestrie/encoding";
+
 export type CoseSign1 = [
   protectedHeader: Uint8Array,
-  unprotectedHeader: Map<number, unknown> | Record<string, unknown>,
+  unprotectedHeader: Map<number, unknown>,
   payload: Uint8Array | null,
   signature: Uint8Array,
 ];
 
-export function unwrapCoseSign1Tag(value: unknown): unknown {
-  if (value && typeof value === "object" && !(value instanceof Map)) {
-    const tagged = value as { tag?: number; value?: unknown };
-    if (
-      Object.prototype.hasOwnProperty.call(tagged, "value") &&
-      tagged.tag === 18
-    ) {
-      return tagged.value;
-    }
-  }
-  return value;
-}
-
-export function requireCoseSign1(value: unknown): CoseSign1 {
-  if (!Array.isArray(value) || value.length !== 4) {
-    throw new Error("Receipt is not a COSE Sign1 array");
-  }
-  const [p, u, payload, sig] = value as unknown[];
-  if (!(p instanceof Uint8Array) || !(sig instanceof Uint8Array)) {
-    throw new Error("Invalid COSE Sign1 structure");
-  }
-  if (!(payload === null || payload instanceof Uint8Array)) {
-    throw new Error("Invalid COSE Sign1 payload");
-  }
+/**
+ * @param bytes - The checkpoint's COSE_Sign1 bytes
+ * @returns Its four elements, a nil payload as `null`
+ * @throws {CborDecodeError} when the bytes are not deterministic CBOR
+ * @throws {Error} when they are not a COSE_Sign1
+ */
+export function requireCoseSign1(bytes: Uint8Array): CoseSign1 {
+  const sign1 = readCoseSign1(bytes);
   return [
-    p,
-    u as Map<number, unknown> | Record<string, unknown>,
-    payload,
-    sig,
-  ] as CoseSign1;
+    sign1.protectedBstr,
+    sign1.unprotected as Map<number, unknown>,
+    sign1.detached ? null : sign1.payloadBstr,
+    sign1.signature,
+  ];
 }
 
 export function toHeaderMap(

@@ -5,7 +5,7 @@
  * — sealer rejects nested-bstr field 5 and non-EC2 keys.
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import { decodeCborDeterministic, readCoseSign1 } from "@forestrie/encoding";
 import { bytesFromUnknown } from "./bytes-utils.js";
 import {
   COSE_CRV,
@@ -113,25 +113,30 @@ export function assertDelegatedKeyInCertificate(certificate: Uint8Array): void {
 }
 
 /**
- * Split an untagged COSE_Sign1 array into protected, payload, and signature
- * bstr components.
+ * Split a delegation certificate into its COSE_Sign1 elements. A
+ * certificate is an untagged COSE_Sign1 with an attached payload (arbor
+ * [delegationcert](https://github.com/forestrie/arbor/tree/main/services/pkgs/delegationcert)).
  *
- * @param certificate - CBOR COSE_Sign1 `[protected, {}, payload, signature]`.
- * @returns Raw bstr parts for Sig_structure reconstruction and parsing.
- * @throws When outer array length is not four.
+ * @param certificate - CBOR COSE_Sign1 `[protected, unprotected, payload, signature]`.
+ * @returns Raw bstr parts for Sig_structure reconstruction and parsing, and
+ *   the unprotected header map with its keys as decoded.
+ * @throws When it is not an untagged COSE_Sign1 of four elements, or its
+ *   payload is nil.
  */
 export function decodeCoseSign1Parts(certificate: Uint8Array): {
   protectedBytes: Uint8Array;
+  unprotected: Map<unknown, unknown>;
   payloadBytes: Uint8Array;
   signature: Uint8Array;
 } {
-  const cert = decodeCborDeterministic(certificate) as unknown[];
-  if (!Array.isArray(cert) || cert.length !== 4) {
-    throw new Error("delegation certificate must be COSE_Sign1 array");
+  const sign1 = readCoseSign1(certificate, { tag: "forbidden" });
+  if (sign1.detached) {
+    throw new Error("not a COSE_Sign1 certificate: its payload is nil");
   }
   return {
-    protectedBytes: bytesFromUnknown(cert[0], "protected"),
-    payloadBytes: bytesFromUnknown(cert[2], "payload"),
-    signature: bytesFromUnknown(cert[3], "signature"),
+    protectedBytes: sign1.protectedBstr,
+    unprotected: sign1.unprotected,
+    payloadBytes: sign1.payloadBstr,
+    signature: sign1.signature,
   };
 }

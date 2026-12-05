@@ -32,6 +32,7 @@ import {
   COSE_LABEL_TYP,
   coseUnprotectedToMap,
   decodeCborDeterministic,
+  decodeCoseSign1,
   encodeCborDeterministic,
   encodeSigStructure,
   verifyCoseSign1WithParsedKey,
@@ -338,26 +339,20 @@ type DecodedToken = {
 
 /** The token as an untagged, deterministic COSE Sign1, or null. */
 function decodeToken(bytes: Uint8Array): DecodedToken | null {
-  let token: unknown;
+  const token = decodeCoseSign1(bytes, { tag: "forbidden" });
+  if (token === null || token.detached) return null;
   let protectedHeader: unknown;
   try {
-    token = decodeCborDeterministic(bytes);
-    if (!Array.isArray(token) || token.length !== 4) return null;
-    if (!(token[0] instanceof Uint8Array)) return null;
-    protectedHeader = decodeCborDeterministic(token[0]);
+    protectedHeader = decodeCborDeterministic(token.protectedBstr);
   } catch {
     return null;
   }
-  const [, unprotected, payload, signature] = token as unknown[];
-  if (
-    !(protectedHeader instanceof Map) ||
-    !(unprotected instanceof Map) ||
-    !(payload instanceof Uint8Array) ||
-    !(signature instanceof Uint8Array)
-  ) {
-    return null;
-  }
-  return { protectedHeader, unprotected, payload };
+  if (!(protectedHeader instanceof Map)) return null;
+  return {
+    protectedHeader,
+    unprotected: token.unprotected,
+    payload: token.payloadBstr,
+  };
 }
 
 type DecodedClaims =

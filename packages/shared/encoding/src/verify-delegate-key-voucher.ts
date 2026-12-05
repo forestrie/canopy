@@ -22,8 +22,8 @@
  */
 
 import { decodeCborDeterministic } from "./decode-cbor-deterministic.js";
+import { decodeCoseSign1 } from "./decode-cose-sign1.js";
 import {
-  decodeCoseSign1,
   verifyCoseSign1WithParsedKey,
   type ParsedEcPublicKey,
   type VerifyCoseSign1Options,

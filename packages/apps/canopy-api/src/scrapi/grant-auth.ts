@@ -6,7 +6,7 @@
  * X-Grant-Location path (Plan 0008).
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import { decodeCborDeterministic, decodeCoseSign1 } from "@forestrie/encoding";
 import { custodianStatementKidFromXyGrantData } from "../grant/custodian-statement-kid.js";
 import { grantDataToBytes } from "../grant/grant-data.js";
 import type { Grant } from "../grant/types.js";
@@ -23,27 +23,16 @@ const COSE_KID = 4;
 export function getSignerFromCoseSign1(
   coseSign1Bytes: Uint8Array,
 ): Uint8Array | null {
-  let arr: unknown[];
+  const sign1 = decodeCoseSign1(coseSign1Bytes);
+  if (sign1 === null) return null;
+  let protectedMap: unknown;
   try {
-    arr = decodeCborDeterministic(coseSign1Bytes) as unknown[];
+    protectedMap = decodeCborDeterministic(sign1.protectedBstr);
   } catch {
     return null;
   }
-  if (!Array.isArray(arr) || arr.length < 4) return null;
-  const protectedBstr = arr[0];
-  if (!(protectedBstr instanceof Uint8Array)) return null;
-  let protectedMap: Record<number, unknown> | Map<number, unknown>;
-  try {
-    protectedMap = decodeCborDeterministic(protectedBstr) as
-      | Record<number, unknown>
-      | Map<number, unknown>;
-  } catch {
-    return null;
-  }
-  const kid =
-    protectedMap instanceof Map
-      ? protectedMap.get(COSE_KID)
-      : (protectedMap as Record<number, unknown>)[COSE_KID];
+  if (!(protectedMap instanceof Map)) return null;
+  const kid = protectedMap.get(COSE_KID);
   // Binding requires raw bytes (bstr). String kid would be UTF-8 encoded and not match grantData-derived binding.
   if (kid instanceof Uint8Array) return kid;
   return null;

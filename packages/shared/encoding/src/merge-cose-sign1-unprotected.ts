@@ -3,7 +3,7 @@
  * Protected header, payload, and signature are unchanged (unprotected is not signed).
  */
 
-import { decodeCoseSign1 } from "./verify-cose-sign1.js";
+import { decodeCoseSign1 } from "./decode-cose-sign1.js";
 import { coseUnprotectedToMap } from "./cose-unprotected-map.js";
 import { encodeCoseSign1Raw } from "./encode-cose-sign1-raw.js";
 
