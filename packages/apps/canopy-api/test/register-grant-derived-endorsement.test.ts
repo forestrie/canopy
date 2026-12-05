@@ -203,6 +203,18 @@ describe("registerGrant derived endorsement", () => {
       new Uint8Array([0xd2, 0x84, ...new Uint8Array(14)]),
     ],
     ["key 2, 16 bytes of 0x77", 2, PARENT, new Uint8Array(16).fill(0x77)],
+    [
+      "key 1, only byte 15 set",
+      1,
+      CHILD,
+      new Uint8Array(16).fill(0, 0, 15).fill(1, 15),
+    ],
+    [
+      "key 2, only byte 15 set",
+      2,
+      PARENT,
+      new Uint8Array(16).fill(0, 0, 15).fill(1, 15),
+    ],
   ] as const)(
     "refuses a log id with non-zero leading bytes (%s) with grant_payload_mismatch",
     async (_name, key, uuid, high) => {
