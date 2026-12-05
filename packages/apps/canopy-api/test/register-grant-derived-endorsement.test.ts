@@ -21,11 +21,18 @@ import {
 } from "@forestrie/encoding";
 import { decodeCborAsObject } from "./helpers/cbor-decode-object.js";
 import { encodeCustodianProfileForestrieGrant } from "./helpers/custodian-transparent-grant.js";
+import { grantCommitmentHashFromGrant } from "../src/grant/grant-commitment.js";
+import { COSE_ALG_KS256 } from "@forestrie/encoding";
+import {
+  ks256StatementTestAddress,
+  signKs256StatementForTest,
+} from "./ks256-statement-sign.js";
 
 const PARENT = "550e8400-e29b-41d4-a716-446655440000";
 const CHILD = "111e4567-e89b-12d3-a456-426614174001";
 
 const testState = vi.hoisted(() => ({
+  bootstrapAlg: -7,
   bootstrapKey: new Uint8Array(64),
 }));
 
@@ -46,7 +53,7 @@ vi.mock("../src/forest/genesis-cache.js", async (importOriginal) => {
           wire,
           schemaVersion: 2 as const,
           chainBinding: null,
-          bootstrapAlg: COSE_ALG_ES256,
+          bootstrapAlg: testState.bootstrapAlg,
           bootstrapKey: testState.bootstrapKey,
         };
       } catch {
@@ -124,6 +131,7 @@ beforeAll(async () => {
 });
 
 afterEach(() => {
+  testState.bootstrapAlg = COSE_ALG_ES256;
   vi.restoreAllMocks();
 });
 
@@ -284,5 +292,108 @@ describe("registerGrant derived endorsement", () => {
     expect(res.status).toBe(400);
     const body = decodeCborAsObject(new Uint8Array(await res.arrayBuffer()));
     expect((body as { reason?: string }).reason).toBe("receipt_count");
+  });
+  // A grant is a log entry, so admission ignores its unprotected header
+  // uniformly (protocol ADR-0072 D3, D4; V45). The bootstrap-signed
+  // envelope check must not read it either.
+  type Parts = [Uint8Array, Map<number, unknown>, Uint8Array, Uint8Array];
+
+  async function es256Parts(): Promise<Parts> {
+    return decodeCborDeterministic(
+      await encodeCustodianProfileForestrieGrant(
+        endorsementGrant(),
+        subjectPriv,
+        TEST_KID,
+      ),
+    ) as Parts;
+  }
+
+  // The entry's own bytes with the unprotected map in RFC 8949 4.2.1
+  // order, or the reverse of it (decoding deterministically refuses that).
+  function entryBytes(arr: Parts, order: "canonical" | "reversed"): Uint8Array {
+    const hex = (b: Uint8Array) =>
+      Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+    const pairs = [...arr[1]]
+      .map(
+        ([k, v]) =>
+          [encodeCborDeterministic(k), encodeCborDeterministic(v)] as const,
+      )
+      .sort((x, y) => (hex(x[0]) < hex(y[0]) ? -1 : 1));
+    if (order === "reversed") pairs.reverse();
+    const parts = [
+      new Uint8Array([0xd2, 0x84]),
+      encodeCborDeterministic(arr[0]),
+      new Uint8Array([0xa0 | pairs.length]),
+      ...pairs.flat(),
+      encodeCborDeterministic(arr[2]),
+      encodeCborDeterministic(arr[3]),
+    ];
+    return Uint8Array.from(parts.flatMap((p) => [...p]));
+  }
+
+  async function post(bytes: Uint8Array): Promise<Response> {
+    return registerGrant(
+      new Request(`http://test/register/${PARENT}/grants`, {
+        method: "POST",
+        headers: {
+          Authorization: `Forestrie-Grant ${btoa(String.fromCharCode(...bytes))}`,
+        },
+      }),
+      envWith(),
+    );
+  }
+
+  const strayLabels: [string, number, unknown][] = [
+    [
+      "-65800 (the WebAuthn envelope)",
+      -65800,
+      [new Uint8Array(37), new Uint8Array(2)],
+    ],
+    ["kcwt (13)", 13, new Uint8Array(8).fill(7)],
+    ["-65801 (the retired endorsement)", -65801, new Uint8Array(8).fill(7)],
+  ];
+
+  it.each(strayLabels)(
+    "admits an ES256 derived grant with %s in its unprotected header",
+    async (_name, label, value) => {
+      const arr = await es256Parts();
+      arr[1].set(label, value);
+      expect((await post(entryBytes(arr, "canonical"))).status).toBe(303);
+    },
+  );
+
+  it("admits an ES256 derived grant whose unprotected keys are not in canonical order", async () => {
+    const arr = await es256Parts();
+    arr[1].set(13, new Uint8Array(8).fill(7));
+    expect((await post(entryBytes(arr, "reversed"))).status).toBe(303);
+  });
+
+  it.each([
+    ["an unprotected -65800", "canonical"],
+    ["unprotected keys not in canonical order", "reversed"],
+  ] as const)(
+    "admits a KS256-bootstrapped derived grant with %s",
+    async (_name, order) => {
+      testState.bootstrapAlg = COSE_ALG_KS256;
+      testState.bootstrapKey = new Uint8Array(ks256StatementTestAddress());
+      const signed = decodeCborDeterministic(
+        signKs256StatementForTest(
+          await grantCommitmentHashFromGrant(endorsementGrant()),
+        ),
+      ) as Parts;
+      const arr = await es256Parts();
+      arr[0] = signed[0];
+      arr[2] = signed[2];
+      arr[3] = signed[3];
+      arr[1].set(-65800, [new Uint8Array(37), new Uint8Array(2)]);
+      expect((await post(entryBytes(arr, order))).status).toBe(303);
+    },
+  );
+
+  it("refuses a derived grant whose signature does not verify", async () => {
+    const arr = await es256Parts();
+    arr[3] = arr[3].slice();
+    arr[3][0] ^= 0xff;
+    expect((await post(entryBytes(arr, "canonical"))).status).toBe(403);
   });
 });
