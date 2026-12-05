@@ -1,5 +1,6 @@
-import { decodeCborDeterministic } from "@forestrie/encoding";
 import {
+  decodeCborDeterministic,
+  intKeyedMap,
   COSE_ALG_ES256,
   COSE_CRV_P256,
   COSE_EC2_CRV,
@@ -8,7 +9,7 @@ import {
   COSE_KEY_ALG,
   COSE_KEY_KTY,
   COSE_KTY_EC2,
-} from "./cose-key.js";
+} from "@forestrie/encoding";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
   FOREST_GENESIS_LABEL_GENESIS_ALG,
@@ -18,10 +19,7 @@ import {
 } from "./forest-genesis-labels.js";
 import { decodeTrustRootCbor } from "./decode-trust-root-cbor.js";
 import { isParsedKs256RootKey, type RootVerifyKey } from "./root-verify-key.js";
-import {
-  asGenesisUint8Array,
-  decodeGenesisBodyAsIntKeyMap,
-} from "./decode-genesis-cbor-map.js";
+import { asGenesisUint8Array } from "./decode-genesis-cbor-map.js";
 import type { DecodedTrustRoot } from "./decoded-trust-root.js";
 
 /**
@@ -45,8 +43,10 @@ export async function decodeTrustRootDetailsFromGenesis(
   } catch {
     throw new Error("genesis CBOR decode failed");
   }
-  const m = decodeGenesisBodyAsIntKeyMap(raw);
-  if (!m) throw new Error("genesis document must be a CBOR map");
+  if (!(raw instanceof Map)) {
+    throw new Error("genesis document must be a CBOR map");
+  }
+  const m = intKeyedMap(raw);
 
   const versionRaw = m.get(FOREST_GENESIS_LABEL_GENESIS_VERSION);
   if (versionRaw === FOREST_GENESIS_SCHEMA_V2) {

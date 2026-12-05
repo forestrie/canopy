@@ -220,6 +220,25 @@ describe("@forestrie/encoding CBOR codec vs reference `cbor`", () => {
     expect([...m.keys()]).toEqual([1, -65933, "b", long]);
   });
 
+  // V42: a text string that is not UTF-8 is malformed, the reason the
+  // protocol reference gives it; there is no separate UTF-8 reason.
+  it.each([
+    ["0xff", "61ff"],
+    ["a lone continuation byte", "6180"],
+    ["a truncated two-byte sequence", "61c3"],
+    ["an overlong encoding of /", "62c0af"],
+    ["a UTF-16 surrogate", "63eda080"],
+  ])("refuses a text string that is not UTF-8 (%s) as malformed", (_n, h) => {
+    expect(() =>
+      decodeCborDeterministic(new Uint8Array(Buffer.from(h, "hex"))),
+    ).toThrow(
+      expect.objectContaining({
+        reason: "malformed",
+        message: expect.stringMatching(/UTF-8/),
+      }),
+    );
+  });
+
   it("nests arrays, maps and tags at most 16 deep (ADR-0072 D6)", () => {
     // The top item is depth 0, so sixteen arrays put the integer at depth 16.
     const nest = (depth: number): unknown =>

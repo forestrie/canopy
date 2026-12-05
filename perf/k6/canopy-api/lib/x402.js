@@ -12,7 +12,7 @@
 
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
-import { stringToBytes } from "./cbor.js";
+import { utf8Encode } from "./text-encoder.js";
 
 /**
  * Parse payment requirements from base64-encoded header value.
@@ -367,7 +367,7 @@ function encodeData(typeName, data, types) {
  */
 function encodeValue(type, value, types) {
   if (type === "string") {
-    return keccak_256(stringToBytes(value));
+    return keccak_256(utf8Encode(value));
   }
   if (type === "bytes") {
     return keccak_256(hexToBytes(value));
@@ -409,7 +409,7 @@ function encodeValue(type, value, types) {
  */
 function hashType(typeName, types) {
   const typeString = encodeType(typeName, types);
-  return keccak_256(stringToBytes(typeString));
+  return keccak_256(utf8Encode(typeString));
 }
 
 /**

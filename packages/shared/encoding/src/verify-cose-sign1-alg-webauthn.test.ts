@@ -3,9 +3,10 @@
  * ADR-0063, plan-2608-13 1.4). The unprotected header carries
  * `[authenticatorData, clientDataJSON]` at label -65800; the envelope is
  * unsigned, so trust hinges on `clientDataJSON.challenge ==
- * base64url(sha256(Sig_structure))`. Fail-closed both directions: under
- * -65800 a missing/unbound envelope fails (never a plain-verify fallback);
- * under any other alg a present envelope label is rejected.
+ * base64url(sha256(Sig_structure))`. Under -65800 a missing or unbound
+ * envelope fails (never a plain-verify fallback). Under any other alg a
+ * present envelope label is refused (ADR-0063 §5), unless the caller is
+ * an entry (protocol ADR-0072 D4).
  */
 
 import { describe, expect, it } from "vitest";
@@ -19,6 +20,7 @@ import {
   verifyCoseSign1,
   verifyCoseSign1WithParsedKey,
 } from "./index.js";
+import { decodeCoseSign1 } from "./decode-cose-sign1.js";
 import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
 import { encodeCoseSign1Raw } from "./encode-cose-sign1-raw.js";
 import { encodeSigStructure } from "./encode-sig-structure.js";
@@ -227,6 +229,21 @@ describe("verifyCoseSign1WithParsedKey — ES256_WEBAUTHN envelope (ADR-0063)", 
     }
   });
 
+  it('finds no envelope under the text label "-65800" (F4)', async () => {
+    const root = await generateKeyPair();
+    const cert = decodeCoseSign1(await buildWebauthnCert(root))!;
+    const envelope = cert.unprotected.get(WEBAUTHN_ENVELOPE_LABEL);
+    const textLabelled = encodeCborDeterministic([
+      cert.protectedBstr,
+      new Map([[String(WEBAUTHN_ENVELOPE_LABEL), envelope]]),
+      cert.payloadBstr,
+      cert.signature,
+    ]);
+    expect(
+      await verifyCoseSign1WithParsedKey(textLabelled, root.publicKey),
+    ).toBe(false);
+  });
+
   it("rejects the malleable high-s twin (canonical wire form)", async () => {
     const root = await generateKeyPair();
     const cert = await buildWebauthnCert(root, { highS: true });
@@ -235,9 +252,9 @@ describe("verifyCoseSign1WithParsedKey — ES256_WEBAUTHN envelope (ADR-0063)", 
     );
   });
 
-  it("rejects an envelope label under ES256 — alg-specific material under an alg that defines none", async () => {
-    // A valid plain ES256 statement acquires a stray -65800 unprotected
-    // entry: mirror of on-chain UnexpectedDelegationAlgData, never ignored.
+  // An unprotected -65800 under another alg is refused, as on-chain
+  // UnexpectedDelegationAlgData does (devdocs ADR-0063 §5).
+  it("an ES256 Sign1 with an unprotected -65800 envelope is refused (ADR-0063 §5)", async () => {
     const root = await generateKeyPair();
     const protectedBstr = encodeCborDeterministic(
       new Map<number, unknown>([[1, COSE_ALG_ES256]]),
@@ -264,13 +281,13 @@ describe("verifyCoseSign1WithParsedKey — ES256_WEBAUTHN envelope (ADR-0063)", 
     expect(await verifyCoseSign1WithParsedKey(plain, root.publicKey)).toBe(
       true,
     );
-    const smuggled = mergeUnprotectedIntoCoseSign1(
+    const withEnvelope = mergeUnprotectedIntoCoseSign1(
       plain,
       new Map([[WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), payload]]]),
     );
-    expect(await verifyCoseSign1WithParsedKey(smuggled, root.publicKey)).toBe(
-      false,
-    );
+    expect(
+      await verifyCoseSign1WithParsedKey(withEnvelope, root.publicKey),
+    ).toBe(false);
   });
 });
 

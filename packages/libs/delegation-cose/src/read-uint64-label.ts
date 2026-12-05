@@ -20,7 +20,7 @@ import { toUint64 } from "@forestrie/encoding";
  *   {@link toUint64}).
  */
 export function readUint64Label(
-  payloadMap: ReadonlyMap<number, unknown>,
+  payloadMap: ReadonlyMap<number | bigint, unknown>,
   label: number,
   name: string,
 ): bigint {

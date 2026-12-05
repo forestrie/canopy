@@ -1,5 +1,5 @@
+import { COSE_ALG_ES256, COSE_ALG_KS256 } from "@forestrie/encoding";
 import { normalizeHexAddress } from "@forestrie/chain-rpc";
-import { COSE_ALG_ES256, COSE_ALG_KS256 } from "../../src/cose/cose-key.js";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
   FOREST_GENESIS_LABEL_CHAIN_ID,

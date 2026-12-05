@@ -5,10 +5,6 @@
 import {
   decodeCborDeterministic,
   encodeCborDeterministic,
-} from "@forestrie/encoding";
-import { env } from "cloudflare:test";
-import { describe, expect, it } from "vitest";
-import {
   COSE_ALG_ES256,
   COSE_ALG_KS256,
   COSE_CRV_P256,
@@ -18,7 +14,9 @@ import {
   COSE_KEY_ALG,
   COSE_KEY_KTY,
   COSE_KTY_EC2,
-} from "../src/cose/cose-key.js";
+} from "@forestrie/encoding";
+import { env } from "cloudflare:test";
+import { describe, expect, it } from "vitest";
 import {
   isGenesisV1,
   isGenesisV2,

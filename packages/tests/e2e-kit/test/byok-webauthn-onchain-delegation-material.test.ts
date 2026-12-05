@@ -6,11 +6,13 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { verifyCoseSign1WithParsedKey } from "@forestrie/encoding";
+import {
+  verifyCoseSign1WithParsedKey,
+  encodeCborDeterministic,
+} from "@forestrie/encoding";
 import {
   assembleWebauthnDelegationAlgData,
   decodeDelegatedCoseKeyFromBytes,
-  encodeIntKeyCbor,
   normalizeEs256SignatureLowS,
   parseDelegatedCoseKeyFromPayload,
   verifyDelegationCertificateEs256,
@@ -29,7 +31,7 @@ function testDelegatedCoseKey(seed: number): Uint8Array {
     x[i] = (seed + i) & 0xff;
     y[i] = (seed + 100 + i) & 0xff;
   }
-  return encodeIntKeyCbor(
+  return encodeCborDeterministic(
     new Map<number, unknown>([
       [1, 2],
       [-1, 1],

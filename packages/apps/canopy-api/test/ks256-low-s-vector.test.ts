@@ -20,7 +20,7 @@ import {
 import type { ParsedKs256RootKey } from "../src/grant/parsed-ks256-root-key.js";
 
 const VECTOR_SHA256 =
-  "3a325aaa1bb296316f3f4ef8e2d8a8ae4c1728c00fc283f3cdd2438a2c9d88dc";
+  "d92779dedcb6cdf96ffcea449b63186ecd8415ac6060ceed31d0923ae6fa3b24";
 
 interface Ks256LowSCase {
   name: string;

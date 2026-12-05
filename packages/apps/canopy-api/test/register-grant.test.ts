@@ -3,7 +3,7 @@
  * Auth: Authorization: Forestrie-Grant <base64> (Custodian COSE profile).
  */
 
-import { encodeGrantRequest } from "@forestrie/encoding";
+import { encodeGrantPayload } from "@forestrie/encoding";
 import { encodeCborDeterministic } from "@forestrie/encoding";
 import { decodeCborAsObject } from "./helpers/cbor-decode-object.js";
 import { env } from "cloudflare:test";
@@ -48,7 +48,7 @@ describe("POST /register/{bootstrap}/grants and POST /register/{bootstrap}/entri
       grantData: new Uint8Array([]),
     };
 
-    const bodyBytes = encodeGrantRequest({
+    const bodyBytes = encodeGrantPayload({
       logId: uuidToBytes(logId),
       ownerLogId: uuidToBytes("660e8400-e29b-41d4-a716-446655440001"),
       grant: new Uint8Array(8),
@@ -143,7 +143,7 @@ describe("POST /register/{bootstrap}/grants and POST /register/{bootstrap}/entri
   });
 
   it("returns 401 without Authorization: Forestrie-Grant for POST /register/{bootstrap}/grants", async () => {
-    const bodyBytes = encodeGrantRequest({
+    const bodyBytes = encodeGrantPayload({
       logId: uuidToBytes(logId),
       ownerLogId: uuidToBytes("660e8400-e29b-41d4-a716-446655440001"),
       grant: new Uint8Array(8),

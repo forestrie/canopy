@@ -1,35 +1,19 @@
 /**
- * Normalize COSE Sign1 unprotected headers after cbor-x decode.
- * Custodian and merge helpers expect `Map<number, unknown>`; cbor-x may yield
- * plain objects with numeric string keys.
+ * The unprotected header of a COSE_Sign1 as an integer-keyed map.
  */
 
+import { intKeyedMap } from "./int-keyed-map.js";
+
 /**
- * Convert a decoded unprotected header to a numeric-key Map.
+ * @deprecated Use {@link intKeyedMap} with `"skip"`. Kept exported while
+ * callers on other branches still import it.
  *
- * @param value - Decoded COSE Sign1 `[1]` (Map, plain object, or unknown)
- * @returns Map with finite numeric keys; empty map when input is not mappable
+ * @param value - Decoded COSE Sign1 `[1]`
+ * @returns Its integer labels and their values; a text label is skipped
+ * @throws When `value` is not a map
  */
-export function coseUnprotectedToMap(value: unknown): Map<number, unknown> {
-  if (value instanceof Map) {
-    const out = new Map<number, unknown>();
-    for (const [k, v] of value) {
-      const n = typeof k === "number" ? k : Number(k);
-      if (Number.isFinite(n)) out.set(n, v);
-    }
-    return out;
-  }
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    !(value instanceof Uint8Array)
-  ) {
-    const out = new Map<number, unknown>();
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      const n = Number(k);
-      if (Number.isFinite(n)) out.set(n, v);
-    }
-    return out;
-  }
-  return new Map();
+export function coseUnprotectedToMap(
+  value: unknown,
+): Map<number | bigint, unknown> {
+  return intKeyedMap(value, "skip");
 }

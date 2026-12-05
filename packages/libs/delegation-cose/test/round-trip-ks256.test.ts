@@ -3,20 +3,20 @@
  * when the root address has contract code (delegation-coordinator RPC path).
  */
 
+import {
+  encodeCborDeterministic,
+  COSE_CRV_P256,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_KTY,
+  COSE_KTY_EC2,
+} from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
   buildDelegationCertificateKs256,
   verifyDelegationCertificateKs256,
 } from "../src/index.js";
-import { encodeIntKeyCbor } from "../src/encode-int-map.js";
-import {
-  COSE_CRV,
-  COSE_CRV_P256,
-  COSE_KTY,
-  COSE_KTY_EC2,
-  COSE_X,
-  COSE_Y,
-} from "../src/payload-labels.js";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
 
@@ -30,12 +30,12 @@ async function generateDelegatedPublicKeyCbor(): Promise<Uint8Array> {
   const raw = new Uint8Array(
     await crypto.subtle.exportKey("raw", keyPair.publicKey),
   );
-  return encodeIntKeyCbor(
+  return encodeCborDeterministic(
     new Map<number, unknown>([
-      [COSE_KTY, COSE_KTY_EC2],
-      [COSE_CRV, COSE_CRV_P256],
-      [COSE_X, raw.slice(1, 33)],
-      [COSE_Y, raw.slice(33, 65)],
+      [COSE_KEY_KTY, COSE_KTY_EC2],
+      [COSE_EC2_CRV, COSE_CRV_P256],
+      [COSE_EC2_X, raw.slice(1, 33)],
+      [COSE_EC2_Y, raw.slice(33, 65)],
     ]),
   );
 }

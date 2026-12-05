@@ -5,12 +5,12 @@
  * certificate; the coordinator returns it to the sealer as `onchainProof`.
  */
 
+import { encodeCborDeterministic } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import {
   decodeDelegatedCoseKeyFromBytes,
-  encodeIntKeyCbor,
   parseDelegatedCoseKeyFromPayload,
   verifyOnchainDelegationSignatureKs256,
 } from "@forestrie/delegation-cose";
@@ -32,7 +32,7 @@ function testDelegatedCoseKey(seed: number): Uint8Array {
     x[i] = (seed + i) & 0xff;
     y[i] = (seed + 100 + i) & 0xff;
   }
-  return encodeIntKeyCbor(
+  return encodeCborDeterministic(
     new Map<number, unknown>([
       [1, 2],
       [-1, 1],

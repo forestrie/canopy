@@ -5,7 +5,7 @@
  * [arc checkpoint delegation isolation](https://github.com/forestrie/canopy/blob/main/docs/arc/arc-checkpoint-delegation-isolation.md).
  */
 
-import { encodeSigStructure } from "./encode-sig-structure.js";
+import { encodeSigStructure } from "@forestrie/encoding";
 import { decodeCoseSign1Parts } from "./parse-delegated-cose-key.js";
 import { toArrayBuffer } from "./bytes-utils.js";
 import { ES256_SIG_BYTES } from "./payload-labels.js";

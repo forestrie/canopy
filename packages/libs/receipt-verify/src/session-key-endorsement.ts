@@ -30,13 +30,14 @@
 import {
   COSE_ALG_ES256_WEBAUTHN,
   COSE_LABEL_TYP,
-  coseUnprotectedToMap,
   decodeCborDeterministic,
+  decodeCoseSign1,
   encodeCborDeterministic,
   encodeSigStructure,
   verifyCoseSign1WithParsedKey,
   WEBAUTHN_ENVELOPE_LABEL,
   type ParsedVerifyKey,
+  bytesEqual,
 } from "@forestrie/encoding";
 import { importEs256PublicKeyFromGrantDataXy64 } from "./decode-trust-root-cbor.js";
 
@@ -332,32 +333,26 @@ export function checkEndorsementWindow(
 
 type DecodedToken = {
   protectedHeader: Map<unknown, unknown>;
-  unprotected: unknown;
+  unprotected: Map<unknown, unknown>;
   payload: Uint8Array;
 };
 
 /** The token as an untagged, deterministic COSE Sign1, or null. */
 function decodeToken(bytes: Uint8Array): DecodedToken | null {
-  let token: unknown;
+  const token = decodeCoseSign1(bytes, { tag: "forbidden" });
+  if (token === null || token.detached) return null;
   let protectedHeader: unknown;
   try {
-    token = decodeCborDeterministic(bytes);
-    if (!Array.isArray(token) || token.length !== 4) return null;
-    if (!(token[0] instanceof Uint8Array)) return null;
-    protectedHeader = decodeCborDeterministic(token[0]);
+    protectedHeader = decodeCborDeterministic(token.protectedBstr);
   } catch {
     return null;
   }
-  const [, unprotected, payload, signature] = token as unknown[];
-  if (
-    !(protectedHeader instanceof Map) ||
-    !(unprotected instanceof Map) ||
-    !(payload instanceof Uint8Array) ||
-    !(signature instanceof Uint8Array)
-  ) {
-    return null;
-  }
-  return { protectedHeader, unprotected, payload };
+  if (!(protectedHeader instanceof Map)) return null;
+  return {
+    protectedHeader,
+    unprotected: token.unprotected,
+    payload: token.payloadBstr,
+  };
 }
 
 type DecodedClaims =
@@ -416,10 +411,10 @@ function decodeClaims(payload: Uint8Array): DecodedClaims {
 }
 
 /** Read the assertion's flags byte from the -65800 envelope, if well-shaped. */
-function envelopeFlags(unprotected: unknown): number | null {
-  const envelope = coseUnprotectedToMap(unprotected).get(
-    WEBAUTHN_ENVELOPE_LABEL,
-  );
+function envelopeFlags(
+  unprotected: ReadonlyMap<unknown, unknown>,
+): number | null {
+  const envelope = unprotected.get(WEBAUTHN_ENVELOPE_LABEL);
   if (!Array.isArray(envelope) || envelope.length !== 2) return null;
   const authenticatorData = envelope[0];
   if (
@@ -429,11 +424,4 @@ function envelopeFlags(unprotected: unknown): number | null {
     return null;
   }
   return authenticatorData[32]!;
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a[i]! ^ b[i]!;
-  return d === 0;
 }

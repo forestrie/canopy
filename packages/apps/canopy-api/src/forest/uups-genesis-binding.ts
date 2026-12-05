@@ -1,7 +1,7 @@
+import { bytesEqual } from "@forestrie/encoding";
 import { getAddress, type Address } from "viem";
 import { predictCreate3Address } from "../univocity/create3-address.js";
 import { uupsProxySaltString } from "../univocity/uups-proxy-salt.js";
-import { bytesEqual } from "../cbor-api/cbor-map-utils.js";
 import { asGenesisUint8Array } from "./genesis-wire.js";
 
 /** Default shared CREATE3 factory (Forestrie deployment.json). */

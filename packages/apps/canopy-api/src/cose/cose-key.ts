@@ -1,16 +1,6 @@
 /**
- * IANA COSE_Key parameters (RFC 9052 / IANA COSE registry).
- * Shared by forest genesis, receipt verification, and future COSE consumers.
+ * @deprecated The COSE algorithm identifiers and COSE_Key parameters come
+ * from `@forestrie/encoding`. This re-export stays only for test files
+ * that another open branch also edits; it goes once that branch merges.
  */
-
-export const COSE_KEY_KTY = 1;
-export const COSE_KEY_ALG = 3;
-export const COSE_EC2_CRV = -1;
-export const COSE_EC2_X = -2;
-export const COSE_EC2_Y = -3;
-
-export const COSE_KTY_EC2 = 2;
-export const COSE_CRV_P256 = 1;
-export const COSE_ALG_ES256 = -7;
-/** KS256: secp256k1 + Keccak-256 + Ethereum address (COSE private use). */
-export const COSE_ALG_KS256 = -65799;
+export { COSE_ALG_ES256, COSE_ALG_KS256 } from "@forestrie/encoding";

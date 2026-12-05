@@ -103,9 +103,6 @@ export function encodeAckResponse(acked: number): ArrayBuffer {
 export function decodeAckResponse(data: ArrayBuffer): { acked: number } {
   // Maps always decode to a JS Map; read the field by key.
   const decoded = decodeCborDeterministic(new Uint8Array(data));
-  const acked =
-    decoded instanceof Map
-      ? decoded.get("acked")
-      : (decoded as { acked: unknown }).acked;
+  const acked = decoded instanceof Map ? decoded.get("acked") : undefined;
   return { acked: Number(acked) };
 }

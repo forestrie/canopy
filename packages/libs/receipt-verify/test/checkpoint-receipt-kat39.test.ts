@@ -34,8 +34,8 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   decodeCborDeterministic,
-  decodeCborUnwrapCose,
   encodeCborDeterministic,
+  readCoseSign1,
   verifyCoseSign1WithParsedKey,
   type ParsedEcPublicKey,
 } from "@forestrie/encoding";
@@ -163,9 +163,11 @@ describe("verifyCheckpointChain vs KAT39 receipts (ES256)", () => {
   for (const row of es256Rows) {
     it(`${row.name}: verifies end to end from the trusted origin`, async () => {
       const receiptBytes = fromHex(row.receipt_cbor_hex);
-      // Sanity: the fixture really is a tag-18 COSE_Sign1 the shared decoder
-      // unwraps, matching the format doc's Receipt byte convention.
-      expect(() => decodeCborUnwrapCose(receiptBytes)).not.toThrow();
+      // Sanity: the fixture really is a tag-18 COSE_Sign1, matching the
+      // format doc's Receipt byte convention.
+      expect(() =>
+        readCoseSign1(receiptBytes, { tag: "required" }),
+      ).not.toThrow();
 
       const result = await verifyCheckpointChain({
         checkpoints: [receiptBytes],

@@ -70,6 +70,22 @@ describe("COSE Sign1 with kid (k6-compatible encode / API decode)", () => {
     ).toBeNull();
   });
 
+  it.each([
+    // F1: a fifth element is not signed; F2: tag 98 is COSE_Sign.
+    ["an array of five", (hex: string) => `85${hex.slice(2)}00`],
+    ["tag 98 (COSE_Sign)", (hex: string) => `d862${hex}`],
+  ])("getSignerFromCoseSign1 returns null for %s", (_name, reencode) => {
+    const hex = Buffer.from(
+      encodeCoseSign1WithKid(new Uint8Array(0), signer32),
+    ).toString("hex");
+    expect(
+      getSignerFromCoseSign1(new Uint8Array(Buffer.from(reencode(hex), "hex"))),
+    ).toBeNull();
+    expect(
+      getSignerFromCoseSign1(new Uint8Array(Buffer.from(`d2${hex}`, "hex"))),
+    ).toEqual(signer32);
+  });
+
   it("getSignerFromCoseSign1 returns null for COSE with empty protected (no kid)", () => {
     // COSE Sign1: [ protected=0x40 (empty bstr), unprotected=0xa0, payload=0x40, signature=64 bytes ]
     const emptyProtected = new Uint8Array([

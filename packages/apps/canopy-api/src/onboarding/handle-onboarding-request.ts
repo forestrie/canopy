@@ -585,7 +585,10 @@ async function handleCreateRequest(
   );
 }
 
-function readString(m: Map<number, unknown>, key: number): string | undefined {
+function readString(
+  m: ReadonlyMap<number | bigint, unknown>,
+  key: number,
+): string | undefined {
   const v = m.get(key);
   if (typeof v !== "string") return undefined;
   const s = v.trim();

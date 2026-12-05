@@ -8,46 +8,24 @@
  * encoding and breaks verification. The grant payload goes through this
  * package's tag-free {@link ./encode-cbor-deterministic.ts}; `Sig_structure`
  * and Sign1 assembly (grant-builder) stream byte strings and text through the
- * helpers below. Unsigned integers stream through
- * {@link ./append-cbor-uint64.ts}.
+ * helpers below, whose heads come from {@link ./cbor-head.ts}.
  */
 
+import { appendHead, MAJOR_BSTR, MAJOR_TSTR } from "./cbor-head.js";
 import type { Grant } from "./grant.js";
 import { encodeGrantPayload } from "./grant-codec.js";
 
 /** Append a CBOR byte string (major type 2) with canonical length prefix. */
 export function appendCborBstr(out: number[], bytes: Uint8Array): void {
-  const n = bytes.length;
-  if (n < 24) out.push(0x40 | n);
-  else if (n <= 0xff) out.push(0x58, n);
-  else if (n <= 0xffff) out.push(0x59, (n >> 8) & 0xff, n & 0xff);
-  else
-    out.push(
-      0x5a,
-      (n >>> 24) & 0xff,
-      (n >> 16) & 0xff,
-      (n >> 8) & 0xff,
-      n & 0xff,
-    );
-  for (let i = 0; i < n; i++) out.push(bytes[i]!);
+  appendHead(out, MAJOR_BSTR, bytes.length);
+  for (let i = 0; i < bytes.length; i++) out.push(bytes[i]!);
 }
 
-/** Append a CBOR text string (major type 3). */
+/** Append a CBOR text string (major type 3) with canonical length prefix. */
 export function appendCborText(out: number[], s: string): void {
   const bytes = new TextEncoder().encode(s);
-  const n = bytes.length;
-  if (n < 24) out.push(0x60 | n);
-  else if (n <= 0xff) out.push(0x78, n);
-  else out.push(0x79, (n >> 8) & 0xff, n & 0xff);
-  for (let i = 0; i < n; i++) out.push(bytes[i]!);
-}
-
-export function leftPadBytes(b: Uint8Array, length: number): Uint8Array {
-  if (b.length === length) return b;
-  if (b.length > length) return b.slice(-length);
-  const out = new Uint8Array(length);
-  out.set(b, length - b.length);
-  return out;
+  appendHead(out, MAJOR_TSTR, bytes.length);
+  for (let i = 0; i < bytes.length; i++) out.push(bytes[i]!);
 }
 
 /**

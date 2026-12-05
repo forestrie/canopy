@@ -66,7 +66,8 @@ tasks:
           echo "Run first: CANOPY_PERF_LOG_IDS=$CANOPY_PERF_LOG_IDS pnpm --filter @canopy/perf run generate-grant-pool" >&2
           exit 1
         fi
-        k6 run "{{.K6_DIR}}/scenarios/write-constant-arrival.js"
+        pnpm -s -C "{{.ROOT_DIR}}" perf:k6:bundle-canopy-api
+        k6 run "{{.K6_DIR}}/dist/write-constant-arrival.bundle.js"
 
   write:10:
     desc: "Sustained write test at 10 req/s"
@@ -149,7 +150,8 @@ tasks:
           echo "Run first: CANOPY_PERF_LOG_IDS=$CANOPY_PERF_LOG_IDS pnpm --filter @canopy/perf run generate-grant-pool" >&2
           exit 1
         fi
-        k6 run "{{.K6_DIR}}/scenarios/write-constant-arrival.js"
+        pnpm -s -C "{{.ROOT_DIR}}" perf:k6:bundle-canopy-api
+        k6 run "{{.K6_DIR}}/dist/write-constant-arrival.bundle.js"
 
   write:local:smoke:
     desc: "Quick smoke test against local wrangler dev (port 8789). Create grant pool first against local API."
@@ -170,4 +172,5 @@ tasks:
           echo "Create grant pool first: CANOPY_BASE_URL=http://localhost:8789 SCRAPI_API_KEY=test-api-key CANOPY_PERF_LOG_IDS=550e8400-e29b-41d4-a716-446655440000 pnpm --filter @canopy/perf run generate-grant-pool"
           exit 1
         fi
-        k6 run "{{.K6_DIR}}/scenarios/write-constant-arrival.js"
+        pnpm -s -C "{{.ROOT_DIR}}" perf:k6:bundle-canopy-api
+        k6 run "{{.K6_DIR}}/dist/write-constant-arrival.bundle.js"

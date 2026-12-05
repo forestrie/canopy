@@ -1,5 +1,8 @@
 import { readFileSync } from "node:fs";
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import {
+  decodeCborDeterministic,
+  encodeCborDeterministic,
+} from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import { decodeChainBindingFromGenesis } from "../src/decode-chain-binding-from-genesis.js";
 import {
@@ -114,6 +117,19 @@ describe("decodeChainBindingFromGenesis", () => {
       [FOREST_GENESIS_LABEL_LOG_ID]: new Uint8Array(32).fill(2),
     });
     expect(() => decodeChainBindingFromGenesis(genesis)).toThrow(/is not 2/);
+  });
+
+  it("throws on a text key, which is no genesis label (V42, F4)", () => {
+    const genesis = buildGenesisCbor(
+      new Uint8Array(64).fill(1),
+      "660e8400-e29b-41d4-a716-446655440001",
+    );
+    expect(() => decodeChainBindingFromGenesis(genesis)).not.toThrow();
+    const m = decodeCborDeterministic(genesis) as Map<unknown, unknown>;
+    m.set(String(FOREST_GENESIS_LABEL_GENESIS_VERSION), 1);
+    expect(() =>
+      decodeChainBindingFromGenesis(encodeCborDeterministic(m)),
+    ).toThrow(/not an integer/);
   });
 
   it("throws when not a CBOR map", () => {

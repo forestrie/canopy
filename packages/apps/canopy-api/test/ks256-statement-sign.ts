@@ -6,6 +6,7 @@ import {
   encodeCoseProtectedMapBytes,
   encodeCoseSign1Statement,
   encodeSigStructure,
+  bytesEqual,
 } from "@forestrie/encoding";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { secp256k1 } from "@noble/curves/secp256k1";
@@ -29,12 +30,6 @@ function hexToBytes(hex: string): Uint8Array {
     out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
   }
   return out;
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
 }
 
 function signKeccak256Ethereum(

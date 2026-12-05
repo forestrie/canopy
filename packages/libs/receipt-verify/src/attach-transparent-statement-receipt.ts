@@ -6,9 +6,10 @@
  * (plan-2607-12 Phase 2, FOR-353).
  */
 import {
-  coseUnprotectedToMap,
+  concatBytes,
   decodeCoseSign1,
   encodeCborDeterministic,
+  intKeyedMap,
 } from "@forestrie/encoding";
 import { HEADER_RECEIPTS } from "./forest-genesis-labels.js";
 import { readStatementEnvelope } from "./statement-entry-digest.js";
@@ -33,21 +34,14 @@ export function attachReceiptsToTransparentStatement(
   if (!decoded) {
     throw new Error("attachReceiptsToTransparentStatement: invalid COSE Sign1");
   }
-  const unprotected = coseUnprotectedToMap(decoded.unprotected);
+  const unprotected = intKeyedMap(decoded.unprotected, "skip");
   unprotected.set(HEADER_RECEIPTS, [...receipts]);
   const unprotectedItem = encodeCborDeterministic(unprotected);
-  const parts = [
+  return concatBytes(
     Uint8Array.of(0x84),
     envelope.protectedItem,
     unprotectedItem,
     envelope.payloadItem,
     envelope.signatureItem,
-  ];
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let off = 0;
-  for (const p of parts) {
-    out.set(p, off);
-    off += p.length;
-  }
-  return out;
+  );
 }

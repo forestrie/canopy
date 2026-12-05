@@ -7,7 +7,7 @@
 import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
 
 /**
- * Serialize a COSE Sign1 four-tuple via cbor-x.
+ * Serialize a COSE Sign1 four-tuple through the deterministic writer.
  *
  * @param protectedBstr - COSE Sign1 `[0]` protected header bstr
  * @param unprotected - COSE Sign1 `[1]` unprotected header map
@@ -17,7 +17,7 @@ import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
  */
 export function encodeCoseSign1Raw(
   protectedBstr: Uint8Array,
-  unprotected: Map<number, unknown>,
+  unprotected: ReadonlyMap<number | bigint, unknown>,
   payloadBstr: Uint8Array,
   signature: Uint8Array,
 ): Uint8Array {

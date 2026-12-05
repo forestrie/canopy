@@ -35,6 +35,9 @@ import {
   encodeSigStructure,
   isLowS,
   type CoseLabel,
+  COSE_KID,
+  COSE_LABEL_ALG,
+  bytesEqual,
 } from "@forestrie/encoding";
 import {
   includedRootChecked,
@@ -56,12 +59,10 @@ import type {
 import { SubtleHasher } from "./subtle-hasher.js";
 import type { VerifiedInclusion } from "./verified-inclusion.js";
 
-const COSE_LABEL_ALG = 1;
-const COSE_LABEL_KID = 4;
 /** The labels a receipt of inclusion's crit may list. */
 const INCLUSION_HEADER_LABELS: readonly CoseLabel[] = [
   COSE_LABEL_ALG,
-  COSE_LABEL_KID,
+  COSE_KID,
   COSE_LABEL_VDS,
 ];
 const MAX_UINT64 = (1n << 64n) - 1n;
@@ -399,11 +400,4 @@ function isInteger(v: unknown): v is number | bigint {
   return (
     (typeof v === "number" && Number.isInteger(v)) || typeof v === "bigint"
   );
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let x = 0;
-  for (let i = 0; i < a.length; i++) x |= a[i]! ^ b[i]!;
-  return x === 0;
 }

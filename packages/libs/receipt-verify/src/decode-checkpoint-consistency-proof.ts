@@ -187,7 +187,7 @@ function decodeProofAt(
  *   or its `-2` entry is neither a byte string nor an array of byte strings.
  */
 export function decodeConsistencyProofsFromUnprotected(
-  unprotected: Map<number, unknown>,
+  unprotected: ReadonlyMap<number | bigint, unknown>,
 ): DecodedConsistencyProof[] | null {
   const vdpRaw = unprotected.get(COSE_LABEL_VDP);
   if (vdpRaw === undefined || vdpRaw === null) return null;

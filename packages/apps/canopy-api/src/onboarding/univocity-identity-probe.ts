@@ -1,6 +1,4 @@
-/** COSE algorithm identifiers (matches arbor univocity validBootstrapIdentity). */
-export const COSE_ALG_ES256 = -7;
-export const COSE_ALG_KS256 = -65799;
+import { COSE_ALG_ES256, COSE_ALG_KS256 } from "@forestrie/encoding";
 
 const SELECTOR_BOOTSTRAP_CONFIG = "0x198865fe";
 const SELECTOR_ROOT_LOG_ID = "0x72b76e4d";

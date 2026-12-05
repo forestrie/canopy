@@ -14,7 +14,7 @@
  *
  * Pure over bytes; no network (canopy rule C1).
  */
-import { VDS_MMR_CONSISTENCY } from "@forestrie/encoding";
+import { VDS_MMR_CONSISTENCY, bytesEqual } from "@forestrie/encoding";
 import {
   verifyCheckpointChain,
   type CheckpointChainLink,
@@ -190,11 +190,4 @@ export async function verifyReceiptAgainstCheckpointChain(
     stage: "anchor",
     reason: "peak_not_in_checkpoint_chain",
   };
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let x = 0;
-  for (let i = 0; i < a.length; i++) x |= a[i]! ^ b[i]!;
-  return x === 0;
 }

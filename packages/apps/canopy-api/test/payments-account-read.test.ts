@@ -11,6 +11,8 @@ import { keccak_256 } from "@noble/hashes/sha3";
 import {
   encodeCborDeterministic,
   encodeSigStructure,
+  COSE_ALG_ES256,
+  COSE_ALG_KS256,
 } from "@forestrie/encoding";
 import { env } from "cloudflare:test";
 import { describe, expect, it, vi, afterEach } from "vitest";
@@ -27,8 +29,6 @@ import {
 } from "../src/payments/account-read-attestation.js";
 import { ACCOUNT_READ_AUTH_SCHEME } from "../src/payments/account-read.js";
 import {
-  COSE_ALG_ES256,
-  COSE_ALG_KS256,
   bootstrapConfigCallData,
   rootLogIdCallData,
 } from "../src/onboarding/univocity-identity-probe.js";

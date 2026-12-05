@@ -10,12 +10,12 @@ import { describe, expect, it } from "vitest";
 import {
   base64UrlEncode,
   verifyCoseSign1WithParsedKey,
+  encodeCborDeterministic,
 } from "@forestrie/encoding";
 import {
   buildDelegationCertificateWebauthn,
   buildDelegationToBeSignedWebauthn,
   deriveEs256KidFromPublicKey,
-  encodeIntKeyCbor,
   normalizeEs256SignatureLowS,
   parseDelegationCertificate,
   verifyDelegationCertificateEs256,
@@ -44,7 +44,7 @@ function delegatedCoseKey(seed: number): Uint8Array {
     x[i] = (seed + i) & 0xff;
     y[i] = (seed + 100 + i) & 0xff;
   }
-  return encodeIntKeyCbor(
+  return encodeCborDeterministic(
     new Map<number, unknown>([
       [1, 2],
       [-1, 1],

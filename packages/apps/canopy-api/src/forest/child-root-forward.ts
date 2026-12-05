@@ -13,7 +13,7 @@
  * and plan-2610-03 decisions D2 and D6.
  */
 
-import { COSE_ALG_ES256, COSE_ALG_KS256 } from "../cose/cose-key.js";
+import { COSE_ALG_ES256, COSE_ALG_KS256 } from "@forestrie/encoding";
 import type { ForestGenesisChainBinding } from "./genesis-wire.js";
 
 /** A child's root key as the coordinator public-root POST takes it. */

@@ -9,12 +9,12 @@ import { sha256 } from "@noble/hashes/sha2";
 import {
   encodeCborDeterministic,
   encodeSigStructure,
+  COSE_ALG_ES256,
 } from "@forestrie/encoding";
 import {
   CLAIM_CHAIN_BINDING,
   ONBOARD_ATTESTATION_CONTENT_TYPE,
 } from "../../src/onboarding/onboard-attestation.js";
-import { COSE_ALG_ES256 } from "../../src/onboarding/univocity-identity-probe.js";
 
 /** Origin the onboard tests post to; the handler always accepts it as aud. */
 export const ONBOARD_TEST_ORIGIN = "http://localhost";

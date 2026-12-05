@@ -1,9 +1,14 @@
 /**
  * Decode CBOR trust-root responses: v2 `{ alg: int, key: bstr }` and v1 `{ alg: "ES256", x, y }`.
+ * The key constructors come from `@forestrie/receipt-verify`, whose
+ * `ks256RootFromAddress` refuses an address that is not 20 bytes.
  */
 
 import { COSE_ALG_ES256, COSE_ALG_KS256 } from "@forestrie/encoding";
-import { importEs256PublicKeyFromGrantDataXy64 } from "../scrapi/custodian-grant.js";
+import {
+  importEs256PublicKeyFromGrantDataXy64,
+  ks256RootFromAddress,
+} from "@forestrie/receipt-verify";
 import type { ParsedKs256RootKey } from "../grant/parsed-ks256-root-key.js";
 import { isParsedKs256RootKey } from "../grant/parsed-ks256-root-key.js";
 import type { ParsedVerifyKey } from "@forestrie/encoding";
@@ -26,10 +31,6 @@ function parseAlgInt(raw: unknown): number | null {
     if (Number.isInteger(n)) return n;
   }
   return null;
-}
-
-function ks256RootFromAddress(address: Uint8Array): ParsedKs256RootKey {
-  return { kind: "KS256", alg: COSE_ALG_KS256, address };
 }
 
 function recordToTrustRootFields(decoded: unknown): Record<string, unknown> {

@@ -6,8 +6,11 @@
 
 import {
   COSE_LABEL_VDP,
+  CborDecodeError,
+  type DecodedCoseSign1,
   VDP_CONSISTENCY_PROOF_KEY,
   decodeCborDeterministic,
+  readCoseSign1,
   readProtectedTreeSize2,
 } from "@forestrie/encoding";
 import { v2CheckpointObjectKey } from "@forestrie/merklelog";
@@ -34,22 +37,6 @@ function checkpointPath(
   massifIndex: number,
 ): string {
   return v2CheckpointObjectKey(massifHeight, logId, massifIndex);
-}
-
-/**
- * Unwrap COSE Sign1 (tag 18) and return inner value if present.
- */
-function unwrapCoseSign1Tag(value: unknown): unknown {
-  if (value && typeof value === "object" && !(value instanceof Map)) {
-    const tagged = value as { tag?: number; value?: unknown };
-    if (
-      Object.prototype.hasOwnProperty.call(tagged, "value") &&
-      tagged.tag === 18
-    ) {
-      return tagged.value;
-    }
-  }
-  return value;
 }
 
 type DecodedCheckpointPayload = {
@@ -79,30 +66,20 @@ type DecodedCheckpointPayload = {
 function decodeCheckpointPayload(
   bytes: Uint8Array,
 ): DecodedCheckpointPayload | null {
-  const decoded = decodeCborDeterministic(bytes) as unknown;
-  const unwrapped = unwrapCoseSign1Tag(decoded);
-  if (!Array.isArray(unwrapped) || unwrapped.length < 4) {
+  // Bytes that are not deterministic CBOR throw; CBOR that is not a
+  // COSE_Sign1 is treated as a checkpoint with no proof.
+  let sign1: DecodedCoseSign1;
+  try {
+    sign1 = readCoseSign1(bytes);
+  } catch (err) {
+    if (err instanceof CborDecodeError) throw err;
     return null;
   }
-  const [protectedHeader, unprotected] = unwrapped as [
-    unknown,
-    unknown,
-    unknown,
-    unknown,
-  ];
-  let vdp: unknown;
-  if (unprotected instanceof Map) {
-    vdp = unprotected.get(COSE_LABEL_VDP);
-  } else if (unprotected && typeof unprotected === "object") {
-    vdp = (unprotected as Record<string, unknown>)[String(COSE_LABEL_VDP)];
-  }
-  if (vdp === undefined || vdp === null) {
+  const vdp = sign1.unprotected.get(COSE_LABEL_VDP);
+  if (!(vdp instanceof Map)) {
     return null;
   }
-  const proofEntry =
-    vdp instanceof Map
-      ? vdp.get(VDP_CONSISTENCY_PROOF_KEY)
-      : (vdp as Record<string, unknown>)[String(VDP_CONSISTENCY_PROOF_KEY)];
+  const proofEntry = vdp.get(VDP_CONSISTENCY_PROOF_KEY);
   // -2 carries `consistency-proofs = [ + consistency-proof ]` (ADR-0066 D2:
   // a checkpoint may relay several sealed steps under one signature), and,
   // on checkpoints sealed before that array form, the single proof bstr on
@@ -118,10 +95,7 @@ function decodeCheckpointPayload(
   if (!Array.isArray(proof) || proof.length < 2) {
     return null;
   }
-  if (!(protectedHeader instanceof Uint8Array)) {
-    return null;
-  }
-  const signedTreeSize2 = readProtectedTreeSize2(protectedHeader);
+  const signedTreeSize2 = readProtectedTreeSize2(sign1.protectedBstr);
   if (signedTreeSize2 === null) {
     return null;
   }

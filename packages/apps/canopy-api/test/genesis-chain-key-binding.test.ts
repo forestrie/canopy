@@ -5,10 +5,9 @@
  * and a same-R retry must repeat the registered genesis byte-for-byte.
  */
 
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import { encodeCborDeterministic, COSE_ALG_KS256 } from "@forestrie/encoding";
 import { env } from "cloudflare:test";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { COSE_ALG_KS256 } from "../src/cose/cose-key.js";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
   FOREST_GENESIS_LABEL_GENESIS_ALG,

@@ -3,9 +3,8 @@
  * Used by SCRAPI routes scoped by bootstrap log id in the URL path.
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
-
 import {
+  decodeCborDeterministic,
   COSE_ALG_ES256,
   COSE_ALG_KS256,
   COSE_CRV_P256,
@@ -15,16 +14,15 @@ import {
   COSE_KEY_ALG,
   COSE_KEY_KTY,
   COSE_KTY_EC2,
-} from "../cose/cose-key.js";
+  bytesEqual,
+} from "@forestrie/encoding";
+
 import {
   logIdToStorageSegment,
   logIdToWireBytes,
   toPaddedWire32,
 } from "../grant/log-id-wire.js";
-import {
-  decodeBodyAsIntKeyMap,
-  bytesEqual,
-} from "../cbor-api/cbor-map-utils.js";
+import { decodeBodyAsIntKeyMap } from "../cbor-api/cbor-map-utils.js";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
   FOREST_GENESIS_LABEL_BOOTSTRAP_LOG_ID,
@@ -43,6 +41,7 @@ import {
   parseUnivocityAddrOptional,
   type ForestGenesisChainBinding,
 } from "./genesis-wire.js";
+import { parseGenesisAlg } from "./parse-genesis-alg.js";
 import type { GenesisCacheEnv } from "./genesis-cache-env.js";
 import type { GenesisLookupResult } from "./genesis-lookup-result.js";
 import type { ParsedForestGenesis } from "./parsed-forest-genesis.js";
@@ -64,20 +63,20 @@ const COSE_KEYS = new Set([
   FOREST_GENESIS_LABEL_BOOTSTRAP_LOG_ID,
 ]);
 
-const V0_EXTRA_KEYS = new Set([
+const V0_EXTRA_KEYS = new Set<number | bigint>([
   ...COSE_KEYS,
   FOREST_GENESIS_LABEL_UNIVOCITY_ADDR,
   FOREST_GENESIS_LABEL_UNIVOCITY_CHAIN_IDS,
 ]);
 
-const V1_EXTRA_KEYS = new Set([
+const V1_EXTRA_KEYS = new Set<number | bigint>([
   ...COSE_KEYS,
   FOREST_GENESIS_LABEL_GENESIS_VERSION,
   FOREST_GENESIS_LABEL_UNIVOCITY_ADDR,
   FOREST_GENESIS_LABEL_CHAIN_ID,
 ]);
 
-const V2_EXTRA_KEYS = new Set([
+const V2_EXTRA_KEYS = new Set<number | bigint>([
   FOREST_GENESIS_LABEL_GENESIS_VERSION,
   FOREST_GENESIS_LABEL_GENESIS_ALG,
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
@@ -96,17 +95,8 @@ export function isGenesisV2(genesis: ParsedForestGenesis): boolean {
   return genesis.schemaVersion === 2;
 }
 
-function parseGenesisAlg(raw: unknown): number | null {
-  if (typeof raw === "number" && Number.isInteger(raw)) return raw;
-  if (typeof raw === "bigint") {
-    const n = Number(raw);
-    return Number.isSafeInteger(n) ? n : null;
-  }
-  return null;
-}
-
 function parseV2Genesis(
-  m: Map<number, unknown>,
+  m: ReadonlyMap<number | bigint, unknown>,
   expectedLogId: Uint8Array,
 ): ParsedForestGenesis | null {
   for (const k of m.keys()) {

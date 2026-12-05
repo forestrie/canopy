@@ -24,20 +24,21 @@
 
 import { keccak_256 } from "@noble/hashes/sha3";
 import { secp256k1 } from "@noble/curves/secp256k1";
-import { base64UrlEncode, toUint64 } from "@forestrie/encoding";
-import { bytesEqual, toArrayBuffer } from "./bytes-utils.js";
-import { encodeIntKeyCbor } from "./encode-int-map.js";
-import { encodeSigStructure } from "./encode-sig-structure.js";
-import type { Ks256VerifyHooks } from "./ks256-verify-hooks.js";
-import { recoverKs256Signer } from "./recover-ks256-signer.js";
 import {
+  base64UrlEncode,
+  encodeSigStructure,
+  toUint64,
+  encodeCborDeterministic,
   COSE_ALG_ES256,
   COSE_ALG_ES256_WEBAUTHN,
   COSE_ALG_KS256,
-  COSE_HEADER_ALG,
-  ES256_SIG_BYTES,
-  KS256_EOA_SIG_BYTES,
-} from "./payload-labels.js";
+  COSE_LABEL_ALG,
+  bytesEqual,
+} from "@forestrie/encoding";
+import { toArrayBuffer } from "./bytes-utils.js";
+import type { Ks256VerifyHooks } from "./ks256-verify-hooks.js";
+import { recoverKs256Signer } from "./recover-ks256-signer.js";
+import { ES256_SIG_BYTES, KS256_EOA_SIG_BYTES } from "./payload-labels.js";
 import {
   decodeWebauthnDelegationAlgData,
   WEBAUTHN_FLAG_BE,
@@ -137,8 +138,8 @@ function buildOnchainDelegationToBeSignedWithAlg(
   if (input.delegatedKeyX.length !== 32 || input.delegatedKeyY.length !== 32) {
     throw new Error("delegated key coordinates must be 32 bytes each");
   }
-  const protectedHeader = encodeIntKeyCbor(
-    new Map<number, unknown>([[COSE_HEADER_ALG, alg]]),
+  const protectedHeader = encodeCborDeterministic(
+    new Map<number, unknown>([[COSE_LABEL_ALG, alg]]),
   );
   const logId32 = logId32FromHex(input.logIdHex);
   const domain = new TextEncoder().encode(ONCHAIN_DELEGATION_DOMAIN);

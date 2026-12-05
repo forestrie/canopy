@@ -87,4 +87,24 @@ describe("encodeCborDeterministic value coverage", () => {
     expect(() => encodeCborDeterministic(1.5)).toThrow();
     expect(() => encodeCborDeterministic(undefined)).toThrow();
   });
+
+  it("encodes a map with 200,000 entries without a call-stack overflow", () => {
+    const n = 200_000;
+    const value = new Map<number, number>();
+    for (let i = 0; i < n; i++) value.set(i, 1);
+    const decoded = cbor.decodeFirstSync(
+      Buffer.from(encodeCborDeterministic(value)),
+    ) as Map<number, number>;
+    expect(decoded.size).toBe(n);
+    expect(decoded.get(n - 1)).toBe(1);
+  });
+
+  it("encodes an array of 200,000 items without a call-stack overflow", () => {
+    const n = 200_000;
+    const decoded = cbor.decodeFirstSync(
+      Buffer.from(encodeCborDeterministic(new Array(n).fill(1))),
+    ) as number[];
+    expect(decoded.length).toBe(n);
+    expect(decoded[n - 1]).toBe(1);
+  });
 });

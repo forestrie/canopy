@@ -1,3 +1,4 @@
+import { COSE_ALG_KS256 } from "@forestrie/encoding";
 import { randomUUID } from "node:crypto";
 import { SELF } from "cloudflare:test";
 import { privateKeyToAccount } from "viem/accounts";
@@ -10,7 +11,6 @@ import {
 } from "../../src/auth/wallet-challenge/session-token.js";
 import { bytesToBase64 } from "../../src/encoding.js";
 import { normalizeLogIdToHex32 } from "../../src/log-id.js";
-import { COSE_ALG_KS256 } from "../../src/types/trust-root-response.js";
 import type { WalletChallengeEnvelope } from "../../src/types/wallet-challenge.js";
 
 const TEST_APP_TOKEN = "test-coordinator-token";

@@ -28,10 +28,6 @@ import type { CurrentDelegationResponse } from "../types/current-delegation-resp
 import { hex32ToWireLogIdBytes, logIdWireBytesToHex32 } from "../log-id.js";
 import type { PutPublicRootBody } from "../types/put-public-root-body.js";
 import type { TrustRootResponseCbor } from "../types/trust-root-response.js";
-import {
-  COSE_ALG_ES256,
-  COSE_ALG_KS256,
-} from "../types/trust-root-response.js";
 import type { PublicRootMaterial } from "../validate-byok-certificate.js";
 import { base64ToBytes, bytesToBase64 } from "../encoding.js";
 import type { DelegationIssueRequest } from "../types/delegation-issue-request.js";
@@ -89,6 +85,9 @@ import {
   decodeUint64Be8,
   encodeUint64Be8,
   toUint64,
+  COSE_ALG_ES256,
+  COSE_ALG_KS256,
+  bytesEqual,
 } from "@forestrie/encoding";
 import { Erc1271UnavailableError } from "@forestrie/chain-rpc";
 import {
@@ -4143,11 +4142,4 @@ function invalidRangeResponse(error: unknown): Response {
     },
     { status: 400 },
   );
-}
-
-/** Byte-for-byte equality (stored voucher against a registration's). */
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
 }

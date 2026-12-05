@@ -10,7 +10,7 @@ const K6_SIGNATURE_PLACEHOLDER_LENGTH = 64;
 
 /**
  * Encode COSE Sign1 with kid in protected header (k6-compatible).
- * Same contract as perf/k6/canopy-api/lib/cose.js encodeCoseSign1WithKid.
+ * perf/k6/canopy-api/lib/cose.js bundles this same encoder for k6.
  */
 export function encodeCoseSign1WithKid(
   payload: Uint8Array,

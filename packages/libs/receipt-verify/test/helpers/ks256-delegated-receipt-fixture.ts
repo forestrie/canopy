@@ -8,16 +8,14 @@
 
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
-import {
-  buildDelegationToBeSignedKs256,
-  encodeIntKeyCbor,
-} from "@forestrie/delegation-cose";
+import { buildDelegationToBeSignedKs256 } from "@forestrie/delegation-cose";
 import {
   encodeCborDeterministic,
   encodeSigStructure,
+  COSE_ALG_ES256,
+  COSE_ALG_KS256,
 } from "@forestrie/encoding";
 import type { Grant } from "@forestrie/encoding";
-import { COSE_ALG_ES256, COSE_ALG_KS256 } from "../../src/cose-key.js";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
   FOREST_GENESIS_LABEL_CHAIN_ID,
@@ -133,7 +131,7 @@ export async function buildKs256DelegatedReceiptFixture(opts?: {
     rootAddress,
   );
   const protectedBytes = opts?.algConfusion
-    ? encodeIntKeyCbor(
+    ? encodeCborDeterministic(
         new Map<number, unknown>([
           [1, COSE_ALG_ES256],
           [4, rootAddress],
@@ -148,7 +146,7 @@ export async function buildKs256DelegatedReceiptFixture(opts?: {
   const signer =
     opts?.wrongSigner || opts?.contractRoot ? newKs256Root() : root;
   const certSignature = ks256Sign(signer.sk, sigStructure);
-  const delegationCert = encodeIntKeyCbor([
+  const delegationCert = encodeCborDeterministic([
     protectedBytes,
     new Map<number, unknown>(),
     tbs.payloadBytes,
