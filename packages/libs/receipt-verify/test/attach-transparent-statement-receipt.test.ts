@@ -45,6 +45,23 @@ describe("attachReceiptsToTransparentStatement (ADR-0072 D5)", () => {
     expect(unprotected.has(-65537)).toBe(false);
   });
 
+  it("drops a text unprotected label instead of throwing (D2, D4)", () => {
+    const withText = encodeCoseSign1Raw(
+      protectedBstr,
+      new Map<number | string, unknown>([
+        ["x", 1],
+        [-70000, 1],
+      ]) as Map<number, unknown>,
+      payload,
+      signature,
+    );
+    const completed = attachReceiptsToTransparentStatement(withText, [
+      new Uint8Array([1]),
+    ]);
+    const unprotected = intKeyedMap(decodeCoseSign1(completed)!.unprotected);
+    expect([...unprotected.keys()].sort()).toEqual([-70000, 394]);
+  });
+
   it("replaces the receipts a statement already carries", () => {
     const once = attachReceiptsToTransparentStatement(statement, [
       new Uint8Array([1]),

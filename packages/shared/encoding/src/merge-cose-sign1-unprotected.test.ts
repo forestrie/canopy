@@ -65,6 +65,28 @@ describe("encodeCoseSign1Raw + mergeUnprotectedIntoCoseSign1", () => {
     expect(u.get(396)).toEqual(new Uint8Array([2, 2]));
   });
 
+  // ADR-0072 D2 admits a text label in an unprotected header and D4 ignores
+  // it, so a statement carrying one still takes a receipt.
+  it("merge drops a text unprotected label instead of throwing", () => {
+    const base = encodeCoseSign1Raw(
+      protectedBstr,
+      new Map<number | string, unknown>([
+        ["x", 1],
+        [-70000, 1],
+      ]) as Map<number, unknown>,
+      payload,
+      signature,
+    );
+    const merged = mergeUnprotectedIntoCoseSign1(
+      base,
+      new Map<number, unknown>([[396, new Uint8Array([1])]]),
+    );
+    const u = decodeCoseSign1(merged)!.unprotected;
+    expect([...u.keys()].sort((a, b) => Number(a) - Number(b))).toEqual([
+      -70000, 396,
+    ]);
+  });
+
   it("throws on invalid Sign1 bytes", () => {
     expect(() =>
       mergeUnprotectedIntoCoseSign1(new Uint8Array([0xff]), new Map()),
