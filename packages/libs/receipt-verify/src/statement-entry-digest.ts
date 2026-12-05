@@ -130,6 +130,9 @@ const UNPROTECTED_VALUE: CborReaderPolicy = {
   ...UNPROTECTED_POLICY,
   emit: "value",
   maxDepth: MAX_NESTING_DEPTH,
+  // As the reference and main read 394: a byte string is a view onto the
+  // statement, not a second copy of a million receipts.
+  viewBytes: true,
   fault: (kind, detail) =>
     kind === "nesting_too_deep"
       ? new TooDeep(detail)

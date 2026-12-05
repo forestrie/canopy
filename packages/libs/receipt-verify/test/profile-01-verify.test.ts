@@ -362,6 +362,19 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
     },
   );
 
+  it("readUnprotectedLabel: a receipt at 394 is a view onto the statement", () => {
+    const row = v.transparent_statements.find(
+      (r) => r.name === "accept/statement-one-receipt",
+    )!;
+    const statement = hex(row.transparent_statement_hex);
+    const env = readStatementEnvelope(statement);
+    const [receipt] = readUnprotectedLabel(
+      env,
+      HEADER_RECEIPTS,
+    ) as Uint8Array[];
+    expect(receipt!.buffer).toBe(statement.buffer);
+  });
+
   // D4: the unprotected header is not committed, so a label beside 394,
   // however deep (2000 arrays, as the statements row
   // accept/unprotected-label-deeply-nested), changes nothing. Only 394 is

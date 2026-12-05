@@ -48,7 +48,7 @@ type Frame =
  * Walk the item at `start` under `policy`.
  *
  * Values: a map is a `Map` (keys as decoded), a byte string a fresh
- * `Uint8Array`, an integer a `number` when safe else a `bigint`, a tag a
+ * `Uint8Array` (a view onto `buf` under `viewBytes`), an integer a `number` when safe else a `bigint`, a tag a
  * {@link CborTag}, a simple value other than false/true/null a
  * {@link CborSimple}, a float a {@link CborFloat}.
  *
@@ -303,6 +303,9 @@ function readString(
     }
   }
   if (h.major === 2) {
+    if (p.viewBytes && h.arg !== null && p.emit === "value") {
+      return { end: pos, value: parts[0] };
+    }
     return {
       end: pos,
       value: p.emit === "value" ? concatByteList(parts) : undefined,

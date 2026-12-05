@@ -54,6 +54,12 @@ export type CborReaderPolicy = {
    * (a dropped tag adds no depth).
    */
   readonly tags: "wrap" | "strip";
+  /**
+   * A definite-length byte string's value is a view onto the input rather
+   * than a copy, for a reader that keeps the input alive and would
+   * otherwise double what many small strings cost. Default: a copy.
+   */
+  readonly viewBytes?: boolean;
   /** Build the item's value, or only find where it ends. */
   readonly emit: "value" | "span";
   /** The caller's error for a fault. */
