@@ -18,6 +18,7 @@ import {
   decodeCborDeterministic,
   encodeCborDeterministic,
   type ParsedVerifyKey,
+  uuidToBytes,
 } from "@forestrie/encoding";
 import { ReceiptRefusal } from "@forestrie/receipt-verify";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -31,7 +32,6 @@ import type { Grant } from "../src/grant/grant.js";
 import type { GrantResult } from "../src/grant/grant-result.js";
 import { grantCommitmentHashFromGrant } from "../src/grant/grant-commitment.js";
 import { decodeTransparentStatement } from "../src/grant/transparent-statement.js";
-import { uuidToBytes } from "../src/grant/uuid-bytes.js";
 import { encodeCustodianProfileForestrieGrant } from "./helpers/custodian-transparent-grant.js";
 import { inclusionReceipt } from "./helpers/grant-receipt-01.js";
 

@@ -16,7 +16,7 @@ import { cborResponse } from "../cbor-api/cbor-response.js";
 import { ClientErrors, ServerErrors } from "../cbor-api/problem-details.js";
 import { isCanopyApiPoolTestMode } from "../env/runtime-mode.js";
 import type { LogAuthorityReader } from "../env/log-authority-reader.js";
-import { bytesToUuid } from "../grant/uuid-bytes.js";
+import { bytesToUuid } from "@forestrie/encoding";
 
 /** Problem type for a log that is claimed but not yet anchored. */
 export const PROBLEM_AUTHORITY_PENDING = "authority-pending";

@@ -18,7 +18,7 @@ import type { Grant } from "../src/grant/grant.js";
 import { grantCommitmentHashFromGrant } from "../src/grant/grant-commitment.js";
 import { resolveReceiptVerifyKey } from "../src/grant/delegation-verify.js";
 import { decodeTransparentStatement } from "../src/grant/transparent-statement.js";
-import { uuidToBytes } from "../src/grant/uuid-bytes.js";
+import { uuidToBytes } from "@forestrie/encoding";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   buildDelegationCert,

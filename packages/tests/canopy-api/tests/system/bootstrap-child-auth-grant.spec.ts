@@ -5,7 +5,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { Grant } from "@e2e-canopy-api-src/grant/types.js";
-import { uuidToBytes } from "@e2e-canopy-api-src/grant/uuid-bytes.js";
+import { uuidToBytes } from "@forestrie/encoding";
 import { expectAPI as expect, test } from "@e2e-fixtures/auth";
 import { sequencingBackoff } from "@e2e-utils/arithmetic-backoff-poll";
 import {

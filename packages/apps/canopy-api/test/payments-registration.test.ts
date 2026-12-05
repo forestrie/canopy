@@ -657,7 +657,7 @@ describe("genesis endorsement-grant auth (retired, ADR-0059 slice 02)", () => {
     const { derivedEndorsementGrantFlags } = await import(
       "../src/grant/grant-flags.js"
     );
-    const { uuidToBytes } = await import("../src/grant/uuid-bytes.js");
+    const { uuidToBytes } = await import("@forestrie/encoding");
     const { forestrieGrantAuthorizationHeader } = await import(
       "./helpers/custodian-transparent-grant.js"
     );

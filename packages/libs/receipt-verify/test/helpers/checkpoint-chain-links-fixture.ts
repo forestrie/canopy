@@ -32,7 +32,7 @@ import {
   accumulatorPayload,
   type Ks256Attestation,
 } from "../../src/index.js";
-import { toPaddedWire32 } from "../../src/uuid-bytes.js";
+import { toPaddedWire32 } from "@forestrie/encoding";
 import { uuidToBytes } from "./grant-receipt-fixture.js";
 import {
   FIXTURE_IDTIMESTAMP,

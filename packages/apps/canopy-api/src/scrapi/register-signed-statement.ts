@@ -75,7 +75,7 @@ import {
   isStatementRegistrationGrant,
   statementSignerBindingBytes,
 } from "../grant/statement-signer-binding.js";
-import { bytesToUuid, uuidToBytes } from "../grant/uuid-bytes.js";
+import { bytesToUuid, uuidToBytes } from "@forestrie/encoding";
 import {
   getGrantFromRequest,
   grantAuthorize,

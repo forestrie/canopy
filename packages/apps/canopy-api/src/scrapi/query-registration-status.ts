@@ -22,7 +22,7 @@ import { mmrIndex } from "@forestrie/merklelog";
 import { encodeEntryId } from "./entry-id";
 import { readIdtimestampFromMassif } from "./sequencing-result.js";
 import { logIdSegmentToCanonicalUuid } from "../grant/log-id-wire.js";
-import { bytesToUuid, uuidToBytes } from "../grant/uuid-bytes.js";
+import { bytesToUuid, uuidToBytes } from "@forestrie/encoding";
 import { getParsedGenesis } from "../forest/genesis-cache.js";
 
 function isSha256Hex(id: string): boolean {

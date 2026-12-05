@@ -6,23 +6,23 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Grant } from "../src/grant/types.js";
 import { derivedEndorsementGrantFlags } from "../src/grant/grant-flags.js";
-import { uuidToBytes } from "../src/grant/uuid-bytes.js";
+import {
+  uuidToBytes,
+  decodeCborDeterministic,
+  encodeCborDeterministic,
+  encodeCoseSign1Raw,
+  encodeSigStructure,
+  COSE_ALG_KS256,
+} from "@forestrie/encoding";
 import {
   registerGrant,
   type RegisterGrantEnv,
 } from "../src/scrapi/register-grant.js";
 import { anchoredReader } from "./helpers/log-authority-stub.js";
 import { COSE_ALG_ES256 } from "../src/cose/cose-key.js";
-import {
-  decodeCborDeterministic,
-  encodeCborDeterministic,
-  encodeCoseSign1Raw,
-  encodeSigStructure,
-} from "@forestrie/encoding";
 import { decodeCborAsObject } from "./helpers/cbor-decode-object.js";
 import { encodeCustodianProfileForestrieGrant } from "./helpers/custodian-transparent-grant.js";
 import { grantCommitmentHashFromGrant } from "../src/grant/grant-commitment.js";
-import { COSE_ALG_KS256 } from "@forestrie/encoding";
 import {
   ks256StatementTestAddress,
   randomKs256PrivateKeyHex,

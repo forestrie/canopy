@@ -201,7 +201,6 @@ export type {
   VerifyEndorsedLeafStage,
 } from "./verify-endorsed-leaf.js";
 export { decodeForestrieGrantCose } from "./decode-forestrie-grant-cose.js";
-export { decodeGrantPayload, decodeGrantResponse } from "./grant-codec.js";
 
 /** Transparent statements: receipts at 394 (ADR-0072 D5; FOR-353). */
 export { attachReceiptsToTransparentStatement } from "./attach-transparent-statement-receipt.js";

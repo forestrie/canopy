@@ -2,15 +2,15 @@
  * Grant format unit tests (Plan 0001 Step 1; Forestrie-Grant wire **v0**: keys 1–6 / 0–6).
  */
 
-import { encodeCborDeterministic } from "@forestrie/encoding";
-import { describe, expect, it } from "vitest";
 import {
+  encodeCborDeterministic,
   decodeGrantPayload,
   decodeGrantResponse,
   encodeGrantForResponse,
+  uuidToBytes,
 } from "@forestrie/encoding";
+import { describe, expect, it } from "vitest";
 import { grantDataToBytes, type Grant } from "../src/grant/types.js";
-import { uuidToBytes } from "../src/grant/uuid-bytes.js";
 import grantVectors from "./fixtures/grant_vectors.json";
 import grantVectorsNegative from "./fixtures/grant_vectors_negative.json";
 

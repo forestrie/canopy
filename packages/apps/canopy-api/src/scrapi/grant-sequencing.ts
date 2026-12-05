@@ -5,7 +5,7 @@
 
 import type { SequencingQueueStub } from "@canopy/forestrie-ingress-types";
 import { getQueueForLog } from "../sequeue/logshard.js";
-import { bytesToUuid } from "../grant/uuid-bytes.js";
+import { bytesToUuid } from "@forestrie/encoding";
 import { grantCommitmentHashToHex } from "../grant/grant-commitment.js";
 import type {
   GrantSequencingEnv,

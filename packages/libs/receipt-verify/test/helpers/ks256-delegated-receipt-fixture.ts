@@ -26,7 +26,7 @@ import {
   FOREST_GENESIS_SCHEMA_V2,
 } from "../../src/forest-genesis-labels.js";
 import { grantCommitmentHashFromGrant } from "../../src/grant-commitment.js";
-import { toPaddedWire32 } from "../../src/uuid-bytes.js";
+import { toPaddedWire32 } from "@forestrie/encoding";
 import {
   buildDelegatedPeakReceipt,
   coseKeyMapFor,

@@ -1,6 +1,5 @@
-import { grantDataToBytes } from "@forestrie/encoding";
+import { grantDataToBytes, toPaddedWire32 } from "@forestrie/encoding";
 import type { Grant } from "@forestrie/encoding";
-import { toPaddedWire32 } from "./uuid-bytes.js";
 
 const GRANT_FLAGS_32_BYTES = 32;
 const U64_BYTES = 8;

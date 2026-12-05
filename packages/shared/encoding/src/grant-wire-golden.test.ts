@@ -178,13 +178,21 @@ describe("grant wire padding and lengths", () => {
   const tail = (gdHead: string, gd: Uint8Array): string =>
     "0e" + "05" + "19012c" + "06" + gdHead + hex(gd);
 
-  it("pads a 32-byte logId to its low 16 bytes in encodeGrantPayload (toPaddedWire32)", () => {
+  // ADR-0076: a 32-byte log id is taken only with a zero high half. It
+  // used to be truncated to its low 16 bytes, rewriting the id.
+  it("refuses a 32-byte logId whose high half is not zero (toPaddedWire32)", () => {
     const logId32 = Uint8Array.from([
       ...new Uint8Array(16).fill(0xaa),
       ...base.logId,
     ]);
-    const g = { ...base, logId: logId32 };
-    const pay = hex(encodePayload(g));
+    expect(() => encodePayload({ ...base, logId: logId32 })).toThrow(
+      /high 16 bytes are not zero/,
+    );
+  });
+
+  it("writes a 32-byte logId with a zero high half as given", () => {
+    const logId32 = Uint8Array.from([...new Uint8Array(16), ...base.logId]);
+    const pay = hex(encodePayload({ ...base, logId: logId32 }));
     expect(pay.slice(0, 2 + 2 + 4 + 64)).toBe(
       "a6" +
         "01" +

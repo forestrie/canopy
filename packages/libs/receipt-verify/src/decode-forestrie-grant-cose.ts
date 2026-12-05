@@ -8,13 +8,12 @@
  * This decodes; it verifies no signature. `verifyTransparentStatement`
  * verifies the owner's signature and the one receipt.
  */
-import type { Grant } from "@forestrie/encoding";
+import { decodeGrantPayload, type Grant } from "@forestrie/encoding";
 import {
   HEADER_FORESTRIE_GRANT_V0,
   HEADER_RECEIPTS,
 } from "./forest-genesis-labels.js";
 import { grantFieldsInnerHash } from "./grant-fields-inner-hash.js";
-import { decodeGrantPayload } from "./grant-codec.js";
 import { ReceiptRefusal } from "./receipt-refusal.js";
 import {
   byteStringContent,
