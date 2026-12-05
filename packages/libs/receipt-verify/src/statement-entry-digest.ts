@@ -409,10 +409,12 @@ function protectedAlgOf(
 ): bigint | null {
   const item = labels.get(`i${COSE_LABEL_ALG}`);
   if (item === undefined || item[0]! >> 5 === 6) return null;
-  const { value } = walkCborItem(item, 0, 0, V33_VALUE);
-  return typeof value === "number" || typeof value === "bigint"
-    ? BigInt(value)
-    : null;
+  // Only an integer is read, from its head, so any other value is left
+  // unbuilt (a 1 MB array of maps would cost a Map per byte).
+  const head = readCborHead(item, 0, V33_POLICY);
+  if (head.major === 0) return head.arg!;
+  if (head.major === 1) return -1n - head.arg!;
+  return null;
 }
 
 /**
@@ -438,17 +440,24 @@ function walkSubmittedProtectedHeader(
         break;
       }
     }
-    const label = walkCborItem(content, pos, 0, V33_VALUE);
-    const v = label.value;
-    const key =
-      typeof v === "number" || typeof v === "bigint"
-        ? `i${v}`
-        : typeof v === "string"
-          ? `t${v}`
-          : refuseHeader("a label that is not an integer or a text string");
+    // The label's type is read from its first byte, so a label that is
+    // neither an integer nor a text string is refused before it is walked.
+    const lead = readCborHead(content, pos, V33_POLICY);
+    let key: string;
+    let labelEnd: number;
+    if (lead.major === 0 || lead.major === 1) {
+      key = `i${lead.major === 0 ? lead.arg! : -1n - lead.arg!}`;
+      labelEnd = lead.end;
+    } else if (lead.major === 3) {
+      const label = walkCborItem(content, pos, 0, V33_VALUE);
+      key = `t${label.value as string}`;
+      labelEnd = label.end;
+    } else {
+      refuseHeader("a label that is not an integer or a text string");
+    }
     if (values.has(key)) refuseHeader("a label twice");
-    const value = walkCborItem(content, label.end, 0, V33_POLICY);
-    values.set(key, content.subarray(label.end, value.end));
+    const value = walkCborItem(content, labelEnd, 0, V33_POLICY);
+    values.set(key, content.subarray(labelEnd, value.end));
     pos = value.end;
   }
   if (pos !== content.length) refuseHeader("bytes after the map");

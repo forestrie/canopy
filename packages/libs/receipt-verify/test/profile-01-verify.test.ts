@@ -544,6 +544,14 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
     ["a value at 394 nested to the byte limit", "deepValue", null],
     ["a key of nested arrays beside 394", "deepKey", 0],
     ["a key of nested tags on 394", "deepTags", 0],
+    // The protected header is read in constant memory too: a 1 MB alg or
+    // label of empty maps must not be built as 1M maps.
+    ["a 1 MB protected alg of empty maps", "protectedAlg", 0],
+    [
+      "a 1 MB protected label of empty maps",
+      "protectedLabel",
+      "protected_header_invalid",
+    ],
   ] as const)(
     "readUnprotectedLabel: %s in constant memory",
     async (_n, shape, expected) => {
@@ -567,6 +575,8 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
         put(0xa1, ...label394);
         fill(0x81, N - at - 1);
         put(0x00);
+      } else if (shape === "protectedAlg" || shape === "protectedLabel") {
+        put(0xa1, ...label394, 0x00);
       } else if (shape === "deepKey") {
         put(0xa2);
         fill(0x81, N - at - 1 - 1 - label394.length - 1);
@@ -576,10 +586,41 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
         fill(0xc1, N - at - label394.length - 1);
         put(...label394, 0x00);
       }
+      let protectedItem: Uint8Array = env.protectedItem;
+      if (shape === "protectedAlg" || shape === "protectedLabel") {
+        const M = 1024 * 1024;
+        const maps = new Uint8Array(M).fill(0xa0);
+        const arrayHead = [
+          0x9a,
+          M >>> 24,
+          (M >>> 16) & 255,
+          (M >>> 8) & 255,
+          M & 255,
+        ];
+        const body =
+          shape === "protectedAlg"
+            ? [0xa1, 0x01, ...arrayHead]
+            : [0xa1, ...arrayHead];
+        // a label is followed by its value 0; an alg ends the map
+        const content = new Uint8Array(
+          body.length + M + (shape === "protectedLabel" ? 1 : 0),
+        );
+        content.set(body);
+        content.set(maps, body.length);
+        const len = content.length;
+        protectedItem = new Uint8Array([
+          0x5a,
+          len >>> 24,
+          (len >>> 16) & 255,
+          (len >>> 8) & 255,
+          len & 255,
+          ...content,
+        ]);
+      }
       const statement = new Uint8Array([
         0xd2,
         0x84,
-        ...env.protectedItem,
+        ...protectedItem,
         ...unprotected.subarray(0, at),
         ...env.payloadItem,
         ...env.signatureItem,
