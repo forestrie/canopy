@@ -354,6 +354,94 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
     );
   }, 60_000);
 
+  // readUnprotectedLabel keeps nothing per nesting level either: a key that
+  // cannot equal an integer label is skipped in constant memory, tags in
+  // front of an integer key are stepped over, and the matched value is read
+  // under the nesting bound, so a value nested to the byte limit is
+  // refused as envelope_malformed. Each runs in a Worker capped at 64 MB.
+  it.each([
+    [
+      "a value at 394 nested to the byte limit",
+      "deepValue",
+      "envelope_malformed",
+    ],
+    ["a key of nested arrays beside 394", "deepKey", 0],
+    ["a key of nested tags on 394", "deepTags", 0],
+  ] as const)(
+    "readUnprotectedLabel: %s in constant memory",
+    async (_n, shape, expected) => {
+      const row = v.transparent_statements.find(
+        (r) => r.name === "accept/statement-one-receipt",
+      )!;
+      const env = readStatementEnvelope(hex(row.transparent_statement_hex));
+      const label394 = [0x19, 0x01, 0x8a];
+      const N = 4 * 1024 * 1024;
+      const unprotected = new Uint8Array(N);
+      let at = 0;
+      const put = (...b: number[]) => {
+        unprotected.set(b, at);
+        at += b.length;
+      };
+      const fill = (byte: number, n: number) => {
+        unprotected.fill(byte, at, at + n);
+        at += n;
+      };
+      if (shape === "deepValue") {
+        put(0xa1, ...label394);
+        fill(0x81, N - at - 1);
+        put(0x00);
+      } else if (shape === "deepKey") {
+        put(0xa2);
+        fill(0x81, N - at - 1 - 1 - label394.length - 1);
+        put(0x00, 0x00, ...label394, 0x00);
+      } else {
+        put(0xa1);
+        fill(0xc1, N - at - label394.length - 1);
+        put(...label394, 0x00);
+      }
+      const statement = new Uint8Array([
+        0xd2,
+        0x84,
+        ...env.protectedItem,
+        ...unprotected.subarray(0, at),
+        ...env.payloadItem,
+        ...env.signatureItem,
+      ]);
+      const dir = mkdtempSync(join(tmpdir(), "unprotected-nesting-"));
+      const bundle = join(dir, "bundle.mjs");
+      buildSync({
+        entryPoints: [new URL("../src/index.ts", import.meta.url).pathname],
+        bundle: true,
+        format: "esm",
+        platform: "node",
+        outfile: bundle,
+        logLevel: "silent",
+      });
+      const worker = new Worker(
+        `import { parentPort, workerData } from "node:worker_threads";
+         import { readStatementEnvelope, readUnprotectedLabel } from ${JSON.stringify(bundle)};
+         try {
+           parentPort.postMessage(
+             readUnprotectedLabel(readStatementEnvelope(workerData), 394),
+           );
+         } catch (err) {
+           parentPort.postMessage(err.reason);
+         }`,
+        {
+          eval: true,
+          workerData: statement,
+          resourceLimits: { maxOldGenerationSizeMb: 64 },
+        },
+      );
+      const got = await new Promise((resolve, reject) => {
+        worker.once("message", resolve);
+        worker.once("error", reject);
+      });
+      expect(got).toBe(expected);
+    },
+    60_000,
+  );
+
   // ADR-0077: every path that reads a log entry's envelope refuses a
   // protected -65801, a grant's included. The row is re-headed without
   // re-signing, as the envelope is read before any signature.

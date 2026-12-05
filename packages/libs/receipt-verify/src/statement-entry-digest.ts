@@ -118,9 +118,15 @@ const UNPROTECTED_POLICY: CborReaderPolicy = {
     ),
 };
 
+/**
+ * A value read out of the unprotected header is decoded under the V33
+ * nesting bound: what is kept per level is bounded by it, not by the
+ * bytes. Deeper is `envelope_malformed`, as the header is unreadable.
+ */
 const UNPROTECTED_VALUE: CborReaderPolicy = {
   ...UNPROTECTED_POLICY,
   emit: "value",
+  maxDepth: MAX_NESTING_DEPTH,
 };
 
 /**
@@ -251,9 +257,10 @@ export function readStatementEnvelope(data: Uint8Array): StatementEnvelope {
  * absent. Only that value is decoded, but every label is read, so text that
  * is not valid UTF-8 anywhere in the header is refused, as the reference
  * refuses it. Any key order; a later duplicate label wins; tags are
- * dropped, so a tagged key or value reads as its content. The walk is
- * iterative, so nesting is bounded by nothing but the bytes, as at
- * admission.
+ * dropped, so a tagged key or value reads as its content. Keys that
+ * cannot be an integer label and values at other labels are skipped in
+ * constant memory, whatever their nesting; the value read is refused when
+ * nested deeper than {@link MAX_NESTING_DEPTH}.
  *
  * @throws {ReceiptRefusal} `envelope_malformed` when the header cannot be
  *   read
@@ -267,11 +274,26 @@ export function readUnprotectedLabel(
   let pos = map.end;
   let value: unknown;
   for (let i = 0n; i < map.arg!; i++) {
-    const key = walkCborItem(data, pos, 0, UNPROTECTED_VALUE);
-    const match = key.value === label;
+    // A key equals an integer label only when its first non-tag head is
+    // an integer; any other key is skipped without decoding it.
+    let at = pos;
+    let head = readCborHead(data, at, UNPROTECTED_POLICY);
+    while (head.major === 6) {
+      at = head.end;
+      head = readCborHead(data, at, UNPROTECTED_POLICY);
+    }
+    let match = false;
+    let keyEnd: number;
+    if (head.major === 0 || head.major === 1) {
+      const key = walkCborItem(data, at, 0, UNPROTECTED_VALUE);
+      match = key.value === label;
+      keyEnd = key.end;
+    } else {
+      keyEnd = walkCborItem(data, pos, 0, UNPROTECTED_POLICY).end;
+    }
     const item = walkCborItem(
       data,
-      key.end,
+      keyEnd,
       0,
       match ? UNPROTECTED_VALUE : UNPROTECTED_POLICY,
     );
@@ -285,7 +307,8 @@ export function readUnprotectedLabel(
  * An admitted envelope's whole unprotected header, read as
  * {@link readUnprotectedLabel} reads one label's value: any key order, a
  * later duplicate label winning, tags dropped, text valid UTF-8, nesting
- * bounded by nothing but the bytes. For a caller that reads several labels;
+ * bounded by {@link MAX_NESTING_DEPTH} (the whole header is decoded, so a
+ * label that {@link readUnprotectedLabel} skips may refuse it). For a caller that reads several labels;
  * reading one, {@link readUnprotectedLabel} decodes nothing else.
  *
  * @throws {ReceiptRefusal} `envelope_malformed` when the header cannot be
