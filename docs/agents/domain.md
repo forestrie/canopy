@@ -31,11 +31,12 @@ that the statement COSE **`kid`** must equal at register-statement. ES256: first
 32 bytes of 64-byte `x‖y`; KS256: full 20-byte address. Distinct from the grant
 envelope signer (authority key on `ownerLogId`).
 
-**Forest root R**: a Canopy forest's root authority log id (a UUID, e.g. the
-`E2E_UNIVOCITY_GENESIS_LOG_ID_ES256` fixture). A forest is bound to a contract by
-**key**: the root creation grant's `grantData` must equal `bootstrapConfig()`.
-The forest root R is **not** required to equal the contract's on-chain root log
-id.
+**Forest root R**: a Canopy forest's root authority log id (a UUID). A forest is
+bound to a contract by **key**: the root creation grant's `grantData` must equal
+`bootstrapConfig()`. On an `-01` ImutableUnivocity instance (univocity v0.7.0,
+protocol ADR-0078) R must also equal the instance address's first 16 bytes as a
+UUID, or the first checkpoint reverts `RootLogIdNotDerived`. The e2e kit derives
+it with `rootLogIdFromInstanceAddress`.
 
 **On-chain root authority log**: the contract sets `rootLogId` to the `logId` of
 the **first** `publishCheckpoint` (whose grant must carry `grantData ==

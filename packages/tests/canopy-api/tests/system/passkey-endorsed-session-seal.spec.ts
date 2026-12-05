@@ -138,7 +138,7 @@ describeForEachBootstrapPool(
       assertSystemE2eEnv();
       variant = pool.claim("passkey endorsed session");
       const custody = custodianCustodySignEnv()!;
-      const rootLogId = e2eReceiptBootstrapRootLogId();
+      const rootLogId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
       const authLogId = randomUUID();
       const userLogId = randomUUID();
       const baseURL = testInfo.project.use.baseURL ?? "";

@@ -1,18 +1,22 @@
-import { randomUUID } from "node:crypto";
 import { custodianCustodySignEnv } from "./custodian-custody-grant.js";
 import { hasCoordinatorApiE2eEnv } from "./coordinator-api-env.js";
 import { KS256_UNIVOCITY_MANIFEST_PLACEHOLDER } from "./system-test-manifest-constants.js";
 import { CONTRACT_POOL_FILE_ENV } from "./univocity-contract-pool.js";
+import { rootLogIdFromInstanceAddress } from "./instance-root-log-id.js";
 import { univocityProvisionSkipReason } from "./univocity-genesis-e2e.js";
 
 /**
- * New bootstrap forest log id for e2e (genesis + contract-bootstrap root grant + register).
+ * Bootstrap root log id for the univocity instance a spec claimed: the id
+ * {@link rootLogIdFromInstanceAddress} derives from `contractAddr`, which the
+ * `-01` contract requires of a root's first checkpoint.
  *
- * Always a **fresh** UUID so the first `POST /register/.../grants` hits the MMRS-cold
- * bootstrap branch on shared dev.
+ * Each pool contract is claimed once (one instance root, set once), so a
+ * fresh contract gives a fresh id and the first `POST /register/.../grants`
+ * still hits the MMRS-cold bootstrap branch on shared dev. A spec with
+ * several roots claims one contract per root.
  */
-export function e2eReceiptBootstrapRootLogId(): string {
-  return randomUUID();
+export function e2eReceiptBootstrapRootLogId(contractAddr: string): string {
+  return rootLogIdFromInstanceAddress(contractAddr);
 }
 
 const BOOTSTRAP_MINT_E2E_HELP =

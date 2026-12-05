@@ -5,7 +5,7 @@
 **Prerequisites:** [overview.md](./overview.md) — base flows A (mint) and B (register → receipt)
 
 Serial suite; uses a **fresh UUID** per test except the long poll test which uses
-`e2eReceiptBootstrapRootLogId()` for stable receipt polling.
+`e2eReceiptBootstrapRootLogId(variant.contractAddr)` for stable receipt polling.
 
 ## What this spec proves
 

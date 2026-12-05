@@ -59,7 +59,7 @@ describeForEachBootstrapPool(
       );
       variant = pool.claim("first signed entry");
 
-      const logId = e2eReceiptBootstrapRootLogId();
+      const logId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
       const baseURL = testInfo.project.use.baseURL ?? "";
 
       const { grantBase64: mintGrantB64 } = await mintBootstrapGrant(
