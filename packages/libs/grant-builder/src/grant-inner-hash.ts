@@ -6,6 +6,13 @@
  * signs. `@forestrie/receipt-verify`'s `grantFieldsInnerHash` is the
  * verifier's form of the same hash; this one is synchronous so grant
  * assembly stays synchronous. Browser-safe (noble hashes).
+ *
+ * Like the verifier's, it refuses a log id (keys 1 and 2) whose leading 16
+ * bytes are not zero: the 16-byte UUID is left-padded, and a grant
+ * pre-image that begins `0x00…` is what keeps it from colliding with a
+ * statement's data-hash input, which begins `d2 84` (ADR-0072 D3). Every
+ * grant this package signs is hashed here first, so none is signed over
+ * such a log id.
  */
 
 import { sha256 } from "@noble/hashes/sha256";
@@ -20,7 +27,9 @@ const WIDTHS: [number, number][] = [
 
 /**
  * @param grantPayloadBytes - the grant's canonical payload form, keys 1 to 6
- * @throws when the bytes are not the six grant fields at their widths
+ * @throws an Error whose message begins `grant_payload_mismatch` (the
+ *   verifier's reason) when the bytes are not the six grant fields at their
+ *   widths, or a log id's leading 16 bytes are not zero
  */
 export function grantPayloadInnerHash(
   grantPayloadBytes: Uint8Array,
@@ -31,25 +40,30 @@ export function grantPayloadInnerHash(
     fields.size !== 6 ||
     ![1, 2, 3, 4, 5, 6].every((k) => (fields as Map<unknown, unknown>).has(k))
   ) {
-    throw new Error("grant payload must hold exactly keys 1 to 6");
+    mismatch("grant payload must hold exactly keys 1 to 6");
   }
   const m = fields as Map<number, unknown>;
   for (const k of [1, 2, 3, 6]) {
     if (!(m.get(k) instanceof Uint8Array)) {
-      throw new Error(`grant payload key ${k} is not a byte string`);
+      mismatch(`grant payload key ${k} is not a byte string`);
     }
   }
   for (const [k, width] of WIDTHS) {
     const n = (m.get(k) as Uint8Array).length;
     if (n !== width) {
-      throw new Error(`grant payload key ${k} is ${n} bytes, not ${width}`);
+      mismatch(`grant payload key ${k} is ${n} bytes, not ${width}`);
+    }
+  }
+  for (const k of [1, 2]) {
+    if ((m.get(k) as Uint8Array).subarray(0, 16).some((b) => b !== 0)) {
+      mismatch(`grant payload key ${k} is not a UUID left-padded with zeros`);
     }
   }
   const u64 = (k: number): Uint8Array => {
     const v = m.get(k);
     const n = typeof v === "number" || typeof v === "bigint" ? BigInt(v) : -1n;
     if (n < 0n || n > 0xffffffffffffffffn) {
-      throw new Error(`grant payload key ${k} is not a uint64`);
+      mismatch(`grant payload key ${k} is not a uint64`);
     }
     const out = new Uint8Array(8);
     new DataView(out.buffer).setBigUint64(0, n, false);
@@ -72,4 +86,9 @@ export function grantPayloadInnerHash(
     off += p.length;
   }
   return sha256(preimage);
+}
+
+/** Refuse under the verifier's reason, `grant_payload_mismatch`. */
+function mismatch(detail: string): never {
+  throw new Error(`grant_payload_mismatch: ${detail}`);
 }

@@ -79,6 +79,102 @@ describe("grantPayloadInnerHash (ADR-0072 D3)", () => {
   });
 });
 
+// CBOR review finding F5 (plan decision V43): a log id is a 16-byte UUID
+// left-padded to 32 with zeros. A grant pre-image beginning 0x00… is what
+// keeps it apart from a statement's data-hash input, which begins d2 84
+// (ADR-0072 D3), so a non-zero high half is refused, as receipt-verify's
+// grantFieldsInnerHash refuses it.
+describe("log ids at keys 1 and 2 are left-padded UUIDs (F5)", () => {
+  const UUID = uuidToBytes("0198c1a2-3b4c-7d5e-8f60-718293a4b5c6");
+
+  /** A 32-byte wire log id: `high` over the zero high half, then `low`. */
+  function wireLogId(high: [number, number][], low = UUID): Uint8Array {
+    const out = new Uint8Array(32);
+    for (const [i, b] of high) out[i] = b;
+    out.set(low, 16);
+    return out;
+  }
+
+  /** The grant's payload form, keys 1 and 2 written as given. */
+  function fieldsWith(logId: Uint8Array, ownerLogId: Uint8Array): Uint8Array {
+    return encodeCborDeterministic(
+      new Map<number, unknown>([
+        [1, logId],
+        [2, ownerLogId],
+        [3, authLogBootstrapShapedFlags()],
+        [4, 0],
+        [5, 0],
+        [6, new Uint8Array(64).fill(7)],
+      ]),
+    );
+  }
+
+  const padded = wireLogId([]);
+  const refused: [string, Uint8Array][] = [
+    ["a high byte 01", wireLogId([[0, 0x01]])],
+    ["byte 15 set", wireLogId([[15, 0x01]])],
+    [
+      "a log id beginning d2 84",
+      wireLogId([
+        [0, 0xd2],
+        [1, 0x84],
+      ]),
+    ],
+  ];
+
+  describe.each([
+    ["key 1 (logId)", (id: Uint8Array) => fieldsWith(id, padded)],
+    ["key 2 (ownerLogId)", (id: Uint8Array) => fieldsWith(padded, id)],
+  ])("%s", (_k, fields) => {
+    it.each(refused)(
+      "refuses %s with grant_payload_mismatch, to hash or to sign",
+      (_n, id) => {
+        const { privateKey } = generateKeyPairSync("ec", {
+          namedCurve: "P-256",
+        });
+        const pem = privateKey.export({
+          type: "pkcs8",
+          format: "pem",
+        }) as string;
+        expect(() => grantPayloadInnerHash(fields(id))).toThrow(
+          /grant_payload_mismatch/,
+        );
+        expect(() => signGrantPayloadWithEs256Pem(fields(id), pem)).toThrow(
+          /grant_payload_mismatch/,
+        );
+        expect(() =>
+          signGrantPayloadWithKs256Wallet(
+            fields(id),
+            randomKs256PrivateKeyHex(),
+          ),
+        ).toThrow(/grant_payload_mismatch/);
+      },
+    );
+  });
+
+  it("accepts an all-zero high half under a UUID beginning ff", () => {
+    const ff = UUID.slice();
+    ff[0] = 0xff;
+    const id = wireLogId([], ff);
+    const fields = fieldsWith(id, id);
+    const preimage = new Uint8Array([
+      ...id,
+      ...new Uint8Array(24),
+      ...authLogBootstrapShapedFlags(),
+      ...new Uint8Array(8),
+      ...new Uint8Array(8),
+      ...id,
+      ...new Uint8Array(64).fill(7),
+    ]);
+    expect(grantPayloadInnerHash(fields)).toEqual(sha256(preimage));
+    const key = randomKs256PrivateKeyHex();
+    const [, , payload] = sign1Of(
+      signGrantPayloadWithKs256Wallet(fields, key),
+    ) as [Uint8Array, Map<number, unknown>, Uint8Array];
+    expect(payload).toEqual(sha256(preimage));
+  });
+});
+
 describe("signed grants carry the inner hash and only -65538", () => {
   it("ES256", () => {
     const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
