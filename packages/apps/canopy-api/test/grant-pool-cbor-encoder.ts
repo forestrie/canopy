@@ -1,11 +1,9 @@
 /**
- * Grant request CBOR — re-exports canonical encoder from @forestrie/encoding.
+ * Grant request CBOR through the one grant encoder in @forestrie/encoding.
  * Helpers for tests that need hex ↔ signer bytes (matching k6 / generate-grant-pool).
  */
 
-import { encodeGrantRequest } from "@forestrie/encoding";
-
-export { encodeGrantRequest };
+import { encodeGrantPayload } from "@forestrie/encoding";
 
 /**
  * Encode grant content as CBOR (v0: keys 1–6 only).
@@ -20,7 +18,7 @@ export function encodeGrantRequestCbor(
     minGrowth?: number;
   },
 ): Uint8Array {
-  return encodeGrantRequest({
+  return encodeGrantPayload({
     logId,
     ownerLogId,
     grant,

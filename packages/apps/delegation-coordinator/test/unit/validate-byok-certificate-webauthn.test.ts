@@ -6,8 +6,10 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { decodeCborDeterministic } from "@forestrie/encoding";
-import { encodeIntKeyCbor } from "@forestrie/delegation-cose";
+import {
+  decodeCborDeterministic,
+  encodeCborDeterministic,
+} from "@forestrie/encoding";
 import { validateByokDelegationCertificate } from "../../src/validate-byok-certificate.js";
 import {
   buildTestByokMaterial,
@@ -111,7 +113,7 @@ describe("validateByokDelegationCertificate — WebAuthn envelope (ADR-0063)", (
     // Re-assemble the valid plain certificate with a spurious envelope in the
     // unprotected header; Sig_structure (and so the signature) is unchanged.
     const arr = decodeCborDeterministic(plain.certificate) as unknown[];
-    const tampered = encodeIntKeyCbor([
+    const tampered = encodeCborDeterministic([
       arr[0],
       new Map<number, unknown>([
         [-65800, [new Uint8Array(37), new Uint8Array(8)]],

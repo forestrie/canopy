@@ -33,6 +33,7 @@ import {
   VDS_MMR_CONSISTENCY,
   decodeCborDeterministic,
   encodeCborDeterministic,
+  bytesEqual,
 } from "@forestrie/encoding";
 import { normalizeHexAddress } from "@forestrie/chain-rpc";
 import { decodeInclusionReceipt } from "./inclusion-receipt.js";
@@ -60,13 +61,6 @@ function toContractLogId(logId: string): string {
     );
   }
   return "0x" + hex.padStart(64, "0");
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let x = 0;
-  for (let i = 0; i < a.length; i++) x |= a[i]! ^ b[i]!;
-  return x === 0;
 }
 
 /** CBOR map labels for the snapshot artifact (strict RFC 8949 §4.2). */

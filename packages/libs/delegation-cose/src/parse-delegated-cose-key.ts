@@ -5,50 +5,35 @@
  * — sealer rejects nested-bstr field 5 and non-EC2 keys.
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
-import { bytesFromUnknown } from "./bytes-utils.js";
 import {
-  COSE_CRV,
+  decodeCborDeterministic,
+  intKeyedMap,
+  readCoseSign1,
   COSE_CRV_P256,
-  COSE_KTY,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_KTY,
   COSE_KTY_EC2,
-  COSE_X,
-  COSE_Y,
-  PAYLOAD_DELEGATED_KEY,
-} from "./payload-labels.js";
+} from "@forestrie/encoding";
+import { bytesFromUnknown } from "./bytes-utils.js";
+import { PAYLOAD_DELEGATED_KEY } from "./payload-labels.js";
 import type { ParsedDelegatedKey } from "./parsed-delegated-key.js";
 
 /**
- * Coerce decoded CBOR into a numeric-key map as required by the Forestrie
- * delegation profile (Go `mapsAsObjects: false` equivalent).
+ * @deprecated Use `intKeyedMap` from `@forestrie/encoding`. Kept exported
+ * while callers on other branches still import it. It no longer reads a
+ * cbor-x plain object (string keys) and throws on one: decode with
+ * `decodeCborDeterministic` first.
  *
- * @param raw - Decoded CBOR map (JS Map or plain object).
- * @throws When keys are not integers or value is not map-like.
+ * @param raw - A decoded CBOR map
+ * @returns Its entries, keys integers (a bigint beyond 2^53 kept exact)
+ * @throws When `raw` is not a map or a key is not an integer
  */
-export function normalizeIntKeyedMap(raw: unknown): Map<number, unknown> {
-  if (raw instanceof Map) {
-    return new Map(
-      [...raw.entries()].map(([key, value]) => {
-        const numericKey = Number(key);
-        if (!Number.isInteger(numericKey)) {
-          throw new Error(`map key ${String(key)} is not an integer`);
-        }
-        return [numericKey, value];
-      }),
-    );
-  }
-  if (raw && typeof raw === "object" && !(raw instanceof Uint8Array)) {
-    const out = new Map<number, unknown>();
-    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-      const numericKey = Number(key);
-      if (!Number.isInteger(numericKey)) {
-        throw new Error(`map key ${key} is not an integer`);
-      }
-      out.set(numericKey, value);
-    }
-    return out;
-  }
-  throw new Error("delegated COSE_Key is not a map");
+export function normalizeIntKeyedMap(
+  raw: unknown,
+): Map<number | bigint, unknown> {
+  return intKeyedMap(raw);
 }
 
 /**
@@ -66,17 +51,17 @@ export function parseDelegatedCoseKeyFromPayload(
       "payload field 5 must be inline integer-key COSE_Key map, not bstr",
     );
   }
-  const m = normalizeIntKeyedMap(raw);
-  const kty = Number(m.get(COSE_KTY));
+  const m = intKeyedMap(raw);
+  const kty = Number(m.get(COSE_KEY_KTY));
   if (kty !== COSE_KTY_EC2) {
     throw new Error("delegated public key: expected kty EC2");
   }
-  const crv = Number(m.get(COSE_CRV));
+  const crv = Number(m.get(COSE_EC2_CRV));
   if (crv !== COSE_CRV_P256) {
     throw new Error("delegated public key: unsupported crv");
   }
-  const x = bytesFromUnknown(m.get(COSE_X), "delegated key x");
-  const y = bytesFromUnknown(m.get(COSE_Y), "delegated key y");
+  const x = bytesFromUnknown(m.get(COSE_EC2_X), "delegated key x");
+  const y = bytesFromUnknown(m.get(COSE_EC2_Y), "delegated key y");
   if (x.length !== 32 || y.length !== 32) {
     throw new Error("delegated public key: x and y must be 32 bytes");
   }
@@ -92,9 +77,8 @@ export function parseDelegatedCoseKeyFromPayload(
  */
 export function decodeDelegatedCoseKeyFromBytes(
   bytes: Uint8Array,
-): Map<number, unknown> {
-  const raw = decodeCborDeterministic(bytes);
-  return normalizeIntKeyedMap(raw);
+): Map<number | bigint, unknown> {
+  return intKeyedMap(decodeCborDeterministic(bytes));
 }
 
 /**
@@ -106,32 +90,35 @@ export function decodeDelegatedCoseKeyFromBytes(
  */
 export function assertDelegatedKeyInCertificate(certificate: Uint8Array): void {
   const { payloadBytes } = decodeCoseSign1Parts(certificate);
-  const payloadMap = normalizeIntKeyedMap(
-    decodeCborDeterministic(payloadBytes),
-  );
+  const payloadMap = intKeyedMap(decodeCborDeterministic(payloadBytes));
   parseDelegatedCoseKeyFromPayload(payloadMap.get(PAYLOAD_DELEGATED_KEY));
 }
 
 /**
- * Split an untagged COSE_Sign1 array into protected, payload, and signature
- * bstr components.
+ * Split a delegation certificate into its COSE_Sign1 elements. A
+ * certificate is an untagged COSE_Sign1 with an attached payload (arbor
+ * [delegationcert](https://github.com/forestrie/arbor/tree/main/services/pkgs/delegationcert)).
  *
- * @param certificate - CBOR COSE_Sign1 `[protected, {}, payload, signature]`.
- * @returns Raw bstr parts for Sig_structure reconstruction and parsing.
- * @throws When outer array length is not four.
+ * @param certificate - CBOR COSE_Sign1 `[protected, unprotected, payload, signature]`.
+ * @returns Raw bstr parts for Sig_structure reconstruction and parsing, and
+ *   the unprotected header map with its keys as decoded.
+ * @throws When it is not an untagged COSE_Sign1 of four elements, or its
+ *   payload is nil.
  */
 export function decodeCoseSign1Parts(certificate: Uint8Array): {
   protectedBytes: Uint8Array;
+  unprotected: Map<unknown, unknown>;
   payloadBytes: Uint8Array;
   signature: Uint8Array;
 } {
-  const cert = decodeCborDeterministic(certificate) as unknown[];
-  if (!Array.isArray(cert) || cert.length !== 4) {
-    throw new Error("delegation certificate must be COSE_Sign1 array");
+  const sign1 = readCoseSign1(certificate, { tag: "forbidden" });
+  if (sign1.detached) {
+    throw new Error("not a COSE_Sign1 certificate: its payload is nil");
   }
   return {
-    protectedBytes: bytesFromUnknown(cert[0], "protected"),
-    payloadBytes: bytesFromUnknown(cert[2], "payload"),
-    signature: bytesFromUnknown(cert[3], "signature"),
+    protectedBytes: sign1.protectedBstr,
+    unprotected: sign1.unprotected,
+    payloadBytes: sign1.payloadBstr,
+    signature: sign1.signature,
   };
 }

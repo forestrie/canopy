@@ -1,3 +1,4 @@
+import { COSE_ALG_KS256 } from "@forestrie/encoding";
 import { normalizeHexAddress } from "@forestrie/chain-rpc";
 import {
   erc1271HooksForEnvChainId,
@@ -6,7 +7,6 @@ import {
   supportedChainIdsForEnv,
 } from "../env/supported-chains-for-env.js";
 import type { BootstrapKeyVerifyCapabilities } from "./onboard-attestation.js";
-import { COSE_ALG_KS256 } from "./univocity-identity-probe.js";
 import {
   readPositiveGateCache,
   writePositiveGateCache,

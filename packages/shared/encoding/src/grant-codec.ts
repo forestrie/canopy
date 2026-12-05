@@ -13,6 +13,7 @@ import { decodeCborDeterministic } from "./decode-cbor-deterministic.js";
 import { grantDataToBytes } from "./grant-data.js";
 import { fromPaddedWire32, toPaddedWire32 } from "./uuid-bytes.js";
 import { grantUintFromCbor, grantUintToCbor } from "./grant-uint.js";
+import { intKeyedMap } from "./int-keyed-map.js";
 
 const CBOR_KEY_IDTIMESTAMP = 0;
 const CBOR_KEY_LOG_ID = 1;
@@ -24,24 +25,6 @@ const CBOR_KEY_GRANT_DATA = 6;
 
 const WIRE_GRANT_FLAGS_BYTES = 8;
 const IDTIMESTAMP_BYTES = 8;
-
-function assertNoObsoleteWireKeys(
-  m: Map<number, unknown> | Record<number, unknown>,
-): void {
-  const keys =
-    m instanceof Map
-      ? [...m.keys()]
-      : Object.keys(m as Record<string, unknown>)
-          .map(Number)
-          .filter((n) => Number.isFinite(n));
-  for (const k of keys) {
-    if (k === 7 || k === 8) {
-      throw new Error(
-        "Grant wire v0: obsolete CBOR keys 7 (signer) and 8 (kind) must not be present; use grantData in the commitment only.",
-      );
-    }
-  }
-}
 
 // --- Public API (entry points) ---
 
@@ -69,17 +52,8 @@ export function decodeGrantResponse(bytes: Uint8Array): {
   grant: Grant;
   idtimestamp: Uint8Array;
 } {
-  if (!bytes?.length) throw new Error("Grant payload is empty");
-  const raw = decodeCborDeterministic(bytes) as unknown;
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
-    throw new Error("Grant payload must be a CBOR map");
-  const m = raw as Map<number, unknown> | Record<number, unknown>;
-  assertNoObsoleteWireKeys(m);
-
-  const get = (k: number): unknown =>
-    m instanceof Map ? m.get(k) : (m as Record<number, unknown>)[k];
-
-  const idtimestampVal = get(CBOR_KEY_IDTIMESTAMP);
+  const m = readGrantMap(bytes);
+  const idtimestampVal = m.get(CBOR_KEY_IDTIMESTAMP);
   if (
     !(idtimestampVal instanceof Uint8Array) ||
     idtimestampVal.length < IDTIMESTAMP_BYTES
@@ -108,18 +82,40 @@ export function encodeGrantPayload(grant: Grant): Uint8Array {
 
 /** Decode grant payload (CBOR map keys 1–6 only). */
 export function decodeGrantPayload(bytes: Uint8Array): Grant {
-  if (!bytes?.length) throw new Error("Grant payload is empty");
-  const raw = decodeCborDeterministic(bytes) as unknown;
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw))
-    throw new Error("Grant payload must be a CBOR map");
-  const m = raw as Map<number, unknown> | Record<number, unknown>;
-  assertNoObsoleteWireKeys(m);
-  return mapToGrant(m);
+  return mapToGrant(readGrantMap(bytes));
 }
 
-function mapToGrant(m: Map<number, unknown> | Record<number, unknown>): Grant {
-  const get = (k: number): unknown =>
-    m instanceof Map ? m.get(k) : (m as Record<number, unknown>)[k];
+/**
+ * Read a grant map: integer keys only, under V42 (a text key is refused),
+ * and neither obsolete key 7 (signer) nor 8 (kind).
+ */
+function readGrantMap(bytes: Uint8Array): Map<number | bigint, unknown> {
+  if (!bytes?.length) throw new Error("Grant payload is empty");
+  const raw = decodeCborDeterministic(bytes);
+  if (!(raw instanceof Map))
+    throw new Error("Grant payload must be a CBOR map");
+  let m: Map<number | bigint, unknown>;
+  try {
+    m = intKeyedMap(raw);
+  } catch (err) {
+    throw new Error(`Grant payload: ${(err as Error).message}`);
+  }
+  assertNoObsoleteWireKeys(m);
+  return m;
+}
+
+function assertNoObsoleteWireKeys(m: Map<number | bigint, unknown>): void {
+  for (const k of m.keys()) {
+    if (k === 7 || k === 8) {
+      throw new Error(
+        "Grant wire v0: obsolete CBOR keys 7 (signer) and 8 (kind) must not be present; use grantData in the commitment only.",
+      );
+    }
+  }
+}
+
+function mapToGrant(m: Map<number | bigint, unknown>): Grant {
+  const get = (k: number): unknown => m.get(k);
 
   const requireBstr = (v: unknown, minLen = 0): Uint8Array => {
     if (!(v instanceof Uint8Array))

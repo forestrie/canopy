@@ -13,12 +13,11 @@ import {
   COSE_LABEL_TREE_SIZE_2,
   COSE_LABEL_VDS,
 } from "./cose-labels.js";
-import { coseUnprotectedToMap } from "./cose-unprotected-map.js";
 import {
   CborDecodeError,
   decodeCborDeterministic,
-  decodeCborUnwrapCose,
 } from "./decode-cbor-deterministic.js";
+import { decodeCoseSign1 } from "./decode-cose-sign1.js";
 import {
   decodeProtectedHeader,
   type CoseLabel,
@@ -44,11 +43,10 @@ export const WEBAUTHN_ENVELOPE_LABEL = COSE_ALG_ES256_WEBAUTHN;
 /**
  * Unprotected header label carrying a passkey session-key endorsement (a COSE
  * Sign1, embedded as bytes) on every endorsed per-turn leaf (devdocs ADR-0065
- * §2). Reserved for that artifact only — it is NOT the WebAuthn envelope: a
- * -65800 entry on a plain-ES256 leaf stays a fail-closed rejection here, and
- * this label is deliberately ignored by the plain verify path (the endorsed
- * leaf verifies under the SESSION key; only `@forestrie/receipt-verify`
- * `verifyEndorsedLeaf` / canopy admission chain root → endorsement → leaf).
+ * §2). Reserved for that artifact only — it is NOT the WebAuthn envelope, and
+ * the plain verify path ignores it: the endorsed leaf verifies under the
+ * SESSION key; only `@forestrie/receipt-verify` `verifyEndorsedLeaf` / canopy
+ * admission chain root → endorsement → leaf.
  */
 export const COSE_LABEL_SESSION_KEY_ENDORSEMENT = -65801;
 
@@ -176,11 +174,6 @@ export function extractAlgFromProtected(
     const map = decodeCborDeterministic(protectedBstr) as unknown;
     if (map instanceof Map) {
       const alg = map.get(1);
-      if (typeof alg === "number") return alg;
-      if (typeof alg === "bigint") return Number(alg);
-    } else if (typeof map === "object" && map !== null) {
-      const obj = map as Record<string | number, unknown>;
-      const alg = obj[1] ?? obj["1"];
       if (typeof alg === "number") return alg;
       if (typeof alg === "bigint") return Number(alg);
     }
@@ -415,11 +408,11 @@ async function webauthnEnvelopeSignedBytes(
 /**
  * Verify COSE Sign1 with a {@link ParsedVerifyKey} (CryptoKey or raw P-256 coords).
  *
- * Alg handling is fail-closed both directions (ADR-0063 §5): under
- * ES256_WEBAUTHN a missing/malformed envelope fails (never a plain-verify
- * fallback), and under any other alg a present envelope label is rejected —
- * alg-specific material under an alg that defines none is evidence of
- * confusion, never ignorable.
+ * Under ES256_WEBAUTHN a missing or malformed envelope fails, never a
+ * plain-verify fallback (ADR-0063 §5). Under any other alg an envelope label
+ * is refused (ADR-0063 §5). An entry's unprotected header is not committed
+ * (protocol ADR-0072 D4), so this is not the entry reader: see
+ * `verifyEntrySignature`.
  *
  * @param coseSign1Bytes - CBOR COSE Sign1 tuple
  * @param verifyKey - Web Crypto key or parsed coordinates
@@ -452,9 +445,9 @@ export async function verifyCoseSign1WithParsedKey(
   }
 
   const alg = extractAlgFromProtected(protectedBstr);
-  const envelope = coseUnprotectedToMap(decoded.unprotected).get(
-    WEBAUTHN_ENVELOPE_LABEL,
-  );
+  // Only the integer label is the envelope: a text "-65800" is a different
+  // label (RFC 9052 §3.1).
+  const envelope = decoded.unprotected.get(WEBAUTHN_ENVELOPE_LABEL);
   if (alg !== COSE_ALG_ES256_WEBAUTHN && envelope !== undefined) {
     logVerifyFailure(opts, "unexpected_webauthn_envelope", { alg });
     return false;
@@ -534,55 +527,4 @@ export async function verifyCoseSign1WithParsedKey(
     });
     return false;
   }
-}
-
-/** Parsed components of a COSE Sign1 four-tuple after CBOR decode. */
-export interface DecodedCoseSign1 {
-  /** COSE Sign1 `[0]` protected header bstr (map bytes inside). */
-  protectedBstr: Uint8Array;
-  /** COSE Sign1 `[1]` unprotected header (Map or cbor-x object shape). */
-  unprotected: unknown;
-  /** COSE Sign1 `[2]` payload bstr (empty when detached). */
-  payloadBstr: Uint8Array;
-  /** COSE Sign1 `[3]` signature bstr. */
-  signature: Uint8Array;
-}
-
-/**
- * Decode COSE Sign1 bytes to components.
- *
- * @param coseSign1Bytes - CBOR-encoded COSE Sign1
- * @returns Parsed tuple fields, or null when CBOR shape is invalid
- */
-export function decodeCoseSign1(
-  coseSign1Bytes: Uint8Array,
-): DecodedCoseSign1 | null {
-  let arr: unknown[];
-  try {
-    arr = decodeCborUnwrapCose(coseSign1Bytes) as unknown[];
-  } catch {
-    return null;
-  }
-  if (!Array.isArray(arr) || arr.length < 4) return null;
-
-  const protectedBstr = arr[0];
-  const payloadRaw = arr[2];
-  const sig = arr[3];
-
-  if (!(protectedBstr instanceof Uint8Array)) return null;
-  const payloadBstr =
-    payloadRaw === null || payloadRaw === undefined
-      ? new Uint8Array(0)
-      : payloadRaw instanceof Uint8Array
-        ? payloadRaw
-        : null;
-  if (payloadBstr === null) return null;
-  if (!(sig instanceof Uint8Array)) return null;
-
-  return {
-    protectedBstr,
-    unprotected: arr[1],
-    payloadBstr,
-    signature: sig,
-  };
 }

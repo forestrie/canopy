@@ -1,8 +1,5 @@
-import { decodeCborDeterministic } from "@forestrie/encoding";
-import {
-  asGenesisUint8Array,
-  decodeGenesisBodyAsIntKeyMap,
-} from "./decode-genesis-cbor-map.js";
+import { decodeCborDeterministic, intKeyedMap } from "@forestrie/encoding";
+import { asGenesisUint8Array } from "./decode-genesis-cbor-map.js";
 import {
   FOREST_GENESIS_LABEL_CHAIN_ID,
   FOREST_GENESIS_LABEL_GENESIS_VERSION,
@@ -39,8 +36,10 @@ export function decodeChainBindingFromGenesis(
       `genesis CBOR decode failed: ${err instanceof Error ? err.message : String(err)}`,
     );
   }
-  const m = decodeGenesisBodyAsIntKeyMap(raw);
-  if (!m) throw new Error("genesis document must be a CBOR map");
+  if (!(raw instanceof Map)) {
+    throw new Error("genesis document must be a CBOR map");
+  }
+  const m = intKeyedMap(raw);
 
   const versionRaw = m.get(FOREST_GENESIS_LABEL_GENESIS_VERSION);
   if (versionRaw === undefined) {

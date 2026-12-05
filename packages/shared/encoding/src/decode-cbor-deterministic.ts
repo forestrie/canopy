@@ -34,6 +34,7 @@
  * See status-2607-03-remove-cbor-x-for-scitt-cose-canonicity.
  */
 
+import { decodeFloat16 } from "./float16.js";
 import { compareCanonicalKeys } from "./canonical-key-order.js";
 
 /** A decoded CBOR tag (major type 6): `tag(number)` wrapping `value`. */
@@ -77,8 +78,9 @@ export class CborFloat {
  *
  * - Any item: `shortest_form`, `indefinite_length`, `malformed` (reserved
  *   additional information, a break code, a two-byte simple value below 32,
- *   a protected header that is not a map), `truncated`, `trailing_bytes`,
- *   `key_order`, `duplicate_key`, `invalid_utf8`, `nesting_too_deep`.
+ *   a text string that is not UTF-8, a protected header that is not a map),
+ *   `truncated`, `trailing_bytes`, `key_order`, `duplicate_key`,
+ *   `nesting_too_deep`.
  * - A protected header's labels (ADR-0072 D6.2 and D6.4): `label_type` (a
  *   label neither an integer nor a text string), `key_beyond_int64`,
  *   `crit_invalid` (`crit` not a non-empty array of labels present in the
@@ -94,7 +96,6 @@ export type CborDecodeReason =
   | "trailing_bytes"
   | "key_order"
   | "duplicate_key"
-  | "invalid_utf8"
   | "nesting_too_deep"
   | "label_type"
   | "key_beyond_int64"
@@ -246,10 +247,7 @@ export class CborReader {
         "f97e00",
       );
     }
-    const sign = half & 0x8000 ? -1 : 1;
-    if (exponent === 0) return sign * fraction * 2 ** -24;
-    if (exponent === 0x1f) return fraction ? NaN : sign * Infinity;
-    return sign * (fraction + 1024) * 2 ** (exponent - 25);
+    return decodeFloat16(half);
   }
 
   /**
@@ -513,7 +511,7 @@ function decodeUtf8(bytes: Uint8Array): string {
     );
   } catch {
     throw new CborDecodeError(
-      "invalid_utf8",
+      "malformed",
       "decodeCbor: text string is not valid UTF-8",
     );
   }
@@ -537,15 +535,5 @@ export function decodeCborDeterministic(bytes: Uint8Array): unknown {
   const r = new CborReader(bytes);
   const v = r.value(0);
   r.end();
-  return v;
-}
-
-/**
- * Decode a CBOR item, unwrapping a leading COSE tag (18 = COSE_Sign1, 98 =
- * COSE_Sign) if present. Convenience for COSE call sites.
- */
-export function decodeCborUnwrapCose(bytes: Uint8Array): unknown {
-  const v = decodeCborDeterministic(bytes);
-  if (v instanceof CborTag && (v.tag === 18 || v.tag === 98)) return v.value;
   return v;
 }

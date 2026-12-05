@@ -7,9 +7,9 @@
  * fixed inputs — if either side changes, delegation-cert signatures stop
  * interoperating (see status-2607-03-remove-cbor-x-for-scitt-cose-canonicity).
  */
+import { encodeCborDeterministic } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import { buildDelegationToBeSignedEs256 } from "../src/build-tbs-es256.js";
-import { encodeIntKeyCbor } from "../src/encode-int-map.js";
 
 function hex(u8: Uint8Array): string {
   return Buffer.from(u8).toString("hex");
@@ -19,7 +19,7 @@ function hex(u8: Uint8Array): string {
 function fixedDelegatedKeyCbor(): Uint8Array {
   const x = new Uint8Array(32).map((_, i) => 0x10 + i);
   const y = new Uint8Array(32).map((_, i) => 0x40 + i);
-  return encodeIntKeyCbor(
+  return encodeCborDeterministic(
     new Map<number, unknown>([
       [1, 2], // kty EC2
       [-1, 1], // crv P-256

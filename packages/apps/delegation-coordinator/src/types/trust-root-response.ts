@@ -18,9 +18,3 @@ export interface TrustRootResponseCbor {
   contractAddress?: string;
   domain?: string;
 }
-
-/** COSE KS256 alg int for v2 wire encoding. */
-export const COSE_ALG_KS256 = -65799;
-
-/** COSE ES256 alg int for v2 wire encoding. */
-export const COSE_ALG_ES256 = -7;

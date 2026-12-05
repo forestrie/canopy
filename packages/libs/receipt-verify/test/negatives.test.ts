@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   COSE_LABEL_VDS,
   encodeCborDeterministic as encodeCbor,
+  COSE_ALG_ES256,
 } from "@forestrie/encoding";
 import { verifyGrantReceiptOffline } from "../src/verify-grant-receipt-offline.js";
 import {
@@ -20,7 +21,6 @@ import {
   FOREST_GENESIS_LABEL_GENESIS_VERSION,
   FOREST_GENESIS_SCHEMA_V2,
 } from "../src/forest-genesis-labels.js";
-import { COSE_ALG_ES256 } from "../src/cose-key.js";
 
 describe("verifyGrantReceiptOffline negatives", () => {
   it("rejects_tampered_receipt", async () => {

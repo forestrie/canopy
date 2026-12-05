@@ -6,10 +6,10 @@
  * per [univocity KS256 / ES256 models](https://github.com/forestrie/univocity/blob/main/docs/arc/).
  */
 
+import { COSE_ALG_KS256, bytesEqual } from "@forestrie/encoding";
 import { decodeCborStruct } from "../../cbor.js";
 import type { Env } from "../../env.js";
 import { getStoreStubForLogId } from "../../handlers/handler.js";
-import { COSE_ALG_KS256 } from "../../types/trust-root-response.js";
 import type { TrustRootResponseCbor } from "../../types/trust-root-response.js";
 
 /** Parsed public root material for signer comparison. */
@@ -70,13 +70,6 @@ export function ks256AddressMatchesRoot(
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");
   return addr === `0x${expected}`;
-}
-
-/** Constant-time byte equality for public key coordinates. */
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
 }
 
 /**

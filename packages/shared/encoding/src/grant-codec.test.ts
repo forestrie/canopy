@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { decodeCborDeterministic } from "./decode-cbor-deterministic.js";
 import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
 import {
   bytesToUuid,
@@ -24,6 +25,10 @@ function dataLogCreateExtendFlags(): Uint8Array {
   grant[3] = 0x03;
   grant[7] = 0x02;
   return grant;
+}
+
+function decodeGrantPayloadMap(bytes: Uint8Array): Map<unknown, unknown> {
+  return decodeCborDeterministic(bytes) as Map<unknown, unknown>;
 }
 
 function testGrant(): Grant {
@@ -63,6 +68,29 @@ describe("grant payload codec (keys 1-6)", () => {
       ),
     );
     expect(() => decodeGrantPayload(bytes)).toThrow(/obsolete CBOR keys/);
+  });
+
+  // V42: a grant is an integer-keyed payload map. A text key is refused,
+  // even beside the six integer keys, rather than read or ignored.
+  it.each<[string, (m: Map<unknown, unknown>) => unknown]>([
+    ["an extra text key", (m) => m.set("x", 1)],
+    ['the text key "1"', (m) => m.set("1", m.get(1))],
+  ])("refuses a grant map with %s", (_name, edit) => {
+    const m = new Map<unknown, unknown>([
+      ...decodeGrantPayloadMap(encodeGrantPayload(testGrant())),
+    ]);
+    edit(m);
+    const bytes = encodeCborDeterministic(m);
+    expect(() => decodeGrantPayload(bytes)).toThrow(/not an integer/);
+    const idts = new Map<unknown, unknown>([[0, new Uint8Array(8)], ...m]);
+    expect(() => decodeGrantResponse(encodeCborDeterministic(idts))).toThrow(
+      /not an integer/,
+    );
+  });
+
+  it("refuses a payload that is not a map", () => {
+    const bytes = encodeCborDeterministic(new Uint8Array(4));
+    expect(() => decodeGrantPayload(bytes)).toThrow(/must be a CBOR map/);
   });
 });
 

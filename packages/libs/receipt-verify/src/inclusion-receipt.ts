@@ -18,10 +18,12 @@
  */
 import {
   COSE_LABEL_VDP,
-  CborTag,
+  CborDecodeError,
+  type DecodedCoseSign1,
   VDP_INCLUSION_PROOF_KEY,
   decodeCborDeterministic,
   encodeCborDeterministic,
+  readCoseSign1,
 } from "@forestrie/encoding";
 import { ReceiptRefusal } from "./receipt-refusal.js";
 
@@ -152,35 +154,19 @@ export function encodeInclusionReceipt(
  *   (V38), proofs out of order
  */
 export function decodeInclusionReceipt(bytes: Uint8Array): InclusionReceipt {
-  let decoded: unknown;
+  let sign1: DecodedCoseSign1;
   try {
-    decoded = decodeCborDeterministic(bytes);
+    sign1 = readCoseSign1(bytes, { tag: "required" });
   } catch (err) {
-    throw malformed(`not deterministic CBOR: ${describe(err)}`);
-  }
-  if (!(decoded instanceof CborTag) || decoded.tag !== COSE_SIGN1_TAG) {
-    throw malformed("not tag 18 (COSE_Sign1)");
-  }
-  const sign1 = decoded.value;
-  if (!Array.isArray(sign1) || sign1.length !== 4) {
-    throw malformed("not a COSE_Sign1 array of four");
-  }
-  const [protectedHeader, unprotected, payload, signature] = sign1 as unknown[];
-  if (!(protectedHeader instanceof Uint8Array)) {
-    throw malformed("the protected header is not a byte string");
-  }
-  if (!(signature instanceof Uint8Array)) {
-    throw malformed("the signature is not a byte string");
-  }
-  if (payload !== null && !(payload instanceof Uint8Array)) {
-    throw malformed("the payload is neither nil nor a byte string");
-  }
-  if (!(unprotected instanceof Map)) {
-    throw malformed("the unprotected header is not a map");
+    throw malformed(
+      err instanceof CborDecodeError
+        ? `not deterministic CBOR: ${describe(err)}`
+        : describe(err),
+    );
   }
   const extras = new Map<number, unknown>();
   let proofs: InclusionProof[] = [];
-  for (const [label, value] of unprotected as Map<unknown, unknown>) {
+  for (const [label, value] of sign1.unprotected) {
     if (typeof label !== "number") {
       throw malformed("an unprotected label is not an integer");
     }
@@ -190,7 +176,13 @@ export function decodeInclusionReceipt(bytes: Uint8Array): InclusionReceipt {
       extras.set(label, value);
     }
   }
-  return { protectedHeader, extras, proofs, payload, signature };
+  return {
+    protectedHeader: sign1.protectedBstr,
+    extras,
+    proofs,
+    payload: sign1.detached ? null : sign1.payloadBstr,
+    signature: sign1.signature,
+  };
 }
 
 function decodeVerifiableProofs(value: unknown): InclusionProof[] {

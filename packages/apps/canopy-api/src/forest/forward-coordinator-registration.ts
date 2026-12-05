@@ -3,7 +3,7 @@
  * Brokers with canopy's COORDINATOR_APP_TOKEN so onboard-token holders need not hold it.
  */
 
-import { COSE_ALG_ES256, COSE_ALG_KS256 } from "../cose/cose-key.js";
+import { COSE_ALG_ES256, COSE_ALG_KS256 } from "@forestrie/encoding";
 import { logIdToStorageSegment } from "../grant/log-id-wire.js";
 import type { ForwardChainBinding } from "./child-root-forward.js";
 import type { CoordinatorRegistrationStatus } from "./coordinator-registration-status.js";

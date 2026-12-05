@@ -5,7 +5,7 @@
  * [plan-0031 KS256 forest roots](https://github.com/forestrie/canopy/blob/main/docs/plans/plan-0031-ks256-forest-roots.md).
  */
 
-import { bytesEqual } from "./bytes-utils.js";
+import { bytesEqual } from "@forestrie/encoding";
 import type { Ks256VerifyHooks } from "./ks256-verify-hooks.js";
 import { decodeKs256Certificate } from "./decode-ks256-certificate.js";
 import { recoverKs256Signer } from "./recover-ks256-signer.js";

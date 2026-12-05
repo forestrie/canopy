@@ -100,11 +100,11 @@ jobs:
       - name: Bundle k6 scenario
         run: pnpm perf:k6:bundle-canopy-api
 
-      - name: Verify COSE signature bstr in bundle
+      - name: Verify the bundle carries the encoding package's statement encoder
         run: |
           BUNDLE=perf/k6/canopy-api/dist/write-constant-arrival.bundle.js
-          if ! grep -q 'signatureBstr' "$BUNDLE"; then
-            echo "::error::Bundle missing COSE fix (signature as CBOR bstr); check perf/k6/canopy-api/lib/cose.js"
+          if ! grep -q 'function encodeCoseSign1Statement' "$BUNDLE"; then
+            echo "::error::Bundle lacks @forestrie/encoding's encodeCoseSign1Statement; check perf/k6/canopy-api/lib/cose.js"
             exit 1
           fi
 

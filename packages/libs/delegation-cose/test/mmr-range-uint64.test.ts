@@ -5,17 +5,18 @@
  * reject, as arbor's sealer (Go `uint64`) decodes it.
  */
 
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import {
+  encodeCborDeterministic,
+  COSE_CRV_P256,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_KTY,
+  COSE_KTY_EC2,
+} from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
-  COSE_CRV,
-  COSE_CRV_P256,
-  COSE_KTY,
-  COSE_KTY_EC2,
-  COSE_X,
-  COSE_Y,
   buildDelegationCertificateEs256,
-  encodeIntKeyCbor,
   parseDelegationCertificate,
   type DelegationInput,
 } from "../src/index.js";
@@ -35,12 +36,12 @@ async function delegatedKeyCbor(): Promise<Uint8Array> {
   const raw = new Uint8Array(
     await crypto.subtle.exportKey("raw", (await newKeyPair()).publicKey),
   );
-  return encodeIntKeyCbor(
+  return encodeCborDeterministic(
     new Map<number, unknown>([
-      [COSE_KTY, COSE_KTY_EC2],
-      [COSE_CRV, COSE_CRV_P256],
-      [COSE_X, raw.slice(1, 33)],
-      [COSE_Y, raw.slice(33, 65)],
+      [COSE_KEY_KTY, COSE_KTY_EC2],
+      [COSE_EC2_CRV, COSE_CRV_P256],
+      [COSE_EC2_X, raw.slice(1, 33)],
+      [COSE_EC2_Y, raw.slice(33, 65)],
     ]),
   );
 }
@@ -139,14 +140,18 @@ describe("parseDelegationCertificate rejects a malformed mmr range", () => {
   });
 
   it("rejects a negative mmrStart", () => {
-    const payload = encodeIntKeyCbor(payloadWith({ start: -1, end: 10 }));
+    const payload = encodeCborDeterministic(
+      payloadWith({ start: -1, end: 10 }),
+    );
     expect(() =>
       parseDelegationCertificate(certificateWithPayload(payload)),
     ).toThrow(/mmrStart \(label 3\) is not a uint64/);
   });
 
   it("rejects a text-string mmrEnd", () => {
-    const payload = encodeIntKeyCbor(payloadWith({ start: 0, end: "10" }));
+    const payload = encodeCborDeterministic(
+      payloadWith({ start: 0, end: "10" }),
+    );
     expect(() =>
       parseDelegationCertificate(certificateWithPayload(payload)),
     ).toThrow(/mmrEnd \(label 4\) is not a uint64/);
@@ -156,21 +161,25 @@ describe("parseDelegationCertificate rejects a malformed mmr range", () => {
     ["mmrStart", { end: 10 }, /payload missing mmrStart \(label 3\)/],
     ["mmrEnd", { start: 0 }, /payload missing mmrEnd \(label 4\)/],
   ])("rejects a missing %s", (_name, range, message) => {
-    const payload = encodeIntKeyCbor(payloadWith(range));
+    const payload = encodeCborDeterministic(payloadWith(range));
     expect(() =>
       parseDelegationCertificate(certificateWithPayload(payload)),
     ).toThrow(message);
   });
 
   it("rejects mmrStart > mmrEnd", () => {
-    const payload = encodeIntKeyCbor(payloadWith({ start: 11, end: 10 }));
+    const payload = encodeCborDeterministic(
+      payloadWith({ start: 11, end: 10 }),
+    );
     expect(() =>
       parseDelegationCertificate(certificateWithPayload(payload)),
     ).toThrow(/mmrStart 11 > mmrEnd 10/);
   });
 
   it("accepts mmrStart == mmrEnd", () => {
-    const payload = encodeIntKeyCbor(payloadWith({ start: 10, end: 10 }));
+    const payload = encodeCborDeterministic(
+      payloadWith({ start: 10, end: 10 }),
+    );
     const info = parseDelegationCertificate(certificateWithPayload(payload));
     expect(info.mmrStart).toBe(10n);
     expect(info.mmrEnd).toBe(10n);
@@ -203,7 +212,7 @@ describe("parseDelegationCertificate reads labels 7/8/9 strictly", () => {
     const m = payloadWith({ start: 0, end: 10 });
     if (value === undefined) m.delete(label);
     else m.set(label, value);
-    return encodeIntKeyCbor(m);
+    return encodeCborDeterministic(m);
   }
 
   const labels = [
@@ -215,7 +224,7 @@ describe("parseDelegationCertificate reads labels 7/8/9 strictly", () => {
   it("reads the validity window and schema version as numbers", () => {
     const info = parseDelegationCertificate(
       certificateWithPayload(
-        encodeIntKeyCbor(payloadWith({ start: 0, end: 10 })),
+        encodeCborDeterministic(payloadWith({ start: 0, end: 10 })),
       ),
     );
     expect(info.schemaVersion).toBe(1);

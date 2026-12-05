@@ -1,4 +1,4 @@
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import { encodeCborDeterministic, COSE_ALG_KS256 } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
@@ -14,7 +14,6 @@ import {
 } from "../src/forest/forest-genesis-labels.js";
 import { postForestGenesis } from "../src/forest/post-genesis.js";
 import { toPaddedWire32, logIdToWireBytes } from "../src/grant/log-id-wire.js";
-import { COSE_ALG_KS256 } from "../src/cose/cose-key.js";
 
 const vector = {
   logId: "a1b2c3d4-e5f6-7890-abcd-ef1234567890",

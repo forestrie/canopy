@@ -4,9 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  coseUnprotectedToMap,
   decodeCoseSign1,
   encodeCoseSign1Raw,
+  intKeyedMap,
 } from "@forestrie/encoding";
 import {
   HEADER_RECEIPTS,
@@ -37,12 +37,29 @@ describe("attachReceiptsToTransparentStatement (ADR-0072 D5)", () => {
     expect(decoded!.protectedBstr).toEqual(protectedBstr);
     expect(decoded!.payloadBstr).toEqual(payload);
     expect(decoded!.signature).toEqual(signature);
-    const unprotected = coseUnprotectedToMap(decoded!.unprotected);
+    const unprotected = intKeyedMap(decoded!.unprotected);
     expect(HEADER_RECEIPTS).toBe(394);
     expect(unprotected.get(394)).toEqual(receipts);
     expect(unprotected.get(-70000)).toBe(1);
     // -65537 is gone (D5): the idtimestamp rides in the receipt.
     expect(unprotected.has(-65537)).toBe(false);
+  });
+
+  it("drops a text unprotected label instead of throwing (D2, D4)", () => {
+    const withText = encodeCoseSign1Raw(
+      protectedBstr,
+      new Map<number | string, unknown>([
+        ["x", 1],
+        [-70000, 1],
+      ]) as Map<number, unknown>,
+      payload,
+      signature,
+    );
+    const completed = attachReceiptsToTransparentStatement(withText, [
+      new Uint8Array([1]),
+    ]);
+    const unprotected = intKeyedMap(decodeCoseSign1(completed)!.unprotected);
+    expect([...unprotected.keys()].sort()).toEqual([-70000, 394]);
   });
 
   it("replaces the receipts a statement already carries", () => {
@@ -52,9 +69,7 @@ describe("attachReceiptsToTransparentStatement (ADR-0072 D5)", () => {
     const twice = attachReceiptsToTransparentStatement(once, [
       new Uint8Array([2]),
     ]);
-    const unprotected = coseUnprotectedToMap(
-      decodeCoseSign1(twice)!.unprotected,
-    );
+    const unprotected = intKeyedMap(decodeCoseSign1(twice)!.unprotected);
     expect(unprotected.get(394)).toEqual([new Uint8Array([2])]);
   });
 

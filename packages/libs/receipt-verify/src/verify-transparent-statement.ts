@@ -18,7 +18,7 @@
  * low-s (V32): the leaf binds the fields, not that signature. Mirrors
  * `transparent_statement_verdict` in protocol `scripts/check-vectors.py`.
  */
-import { encodeSigStructure } from "@forestrie/encoding";
+import { encodeSigStructure, bytesEqual } from "@forestrie/encoding";
 import {
   HEADER_FORESTRIE_GRANT_V0,
   HEADER_RECEIPTS,
@@ -188,11 +188,4 @@ async function sha256(data: Uint8Array): Promise<Uint8Array> {
   return new Uint8Array(
     await crypto.subtle.digest("SHA-256", data as BufferSource),
   );
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let x = 0;
-  for (let i = 0; i < a.length; i++) x |= a[i]! ^ b[i]!;
-  return x === 0;
 }

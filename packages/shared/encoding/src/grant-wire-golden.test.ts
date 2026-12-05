@@ -21,7 +21,6 @@ import {
   decodeGrantResponse,
   encodeGrantForResponse,
   encodeGrantPayload,
-  encodeGrantRequest,
 } from "./index.js";
 import { encodeGrantPayloadV0Canonical } from "./grant-payload-canonical.js";
 import type { Grant } from "./grant.js";
@@ -94,11 +93,6 @@ const ENCODERS: [string, (g: Grant) => Uint8Array, string][] = [
     PAYLOAD_PREFIX,
   ],
   ["encodeGrantPayload", encodeGrantPayload, PAYLOAD_PREFIX],
-  [
-    "encodeGrantRequest",
-    (g) => encodeGrantRequest(g as Parameters<typeof encodeGrantRequest>[0]),
-    PAYLOAD_PREFIX,
-  ],
   [
     "encodeGrantForResponse",
     (g) => encodeGrantForResponse(g, IDTIMESTAMP),
@@ -184,23 +178,13 @@ describe("grant wire padding and lengths", () => {
   const tail = (gdHead: string, gd: Uint8Array): string =>
     "0e" + "05" + "19012c" + "06" + gdHead + hex(gd);
 
-  it("pads a 32-byte logId differently in encodeGrantRequest (leftPad) and encodeGrantPayload (toPaddedWire32)", () => {
+  it("pads a 32-byte logId to its low 16 bytes in encodeGrantPayload (toPaddedWire32)", () => {
     const logId32 = Uint8Array.from([
       ...new Uint8Array(16).fill(0xaa),
       ...base.logId,
     ]);
     const g = { ...base, logId: logId32 };
-    const req = hex(
-      encodeGrantRequest(g as Parameters<typeof encodeGrantRequest>[0]),
-    );
     const pay = hex(encodePayload(g));
-    expect(req.slice(0, 2 + 2 + 4 + 64)).toBe(
-      "a6" +
-        "01" +
-        "5820" +
-        "aa".repeat(16) +
-        "101112131415161718191a1b1c1d1e1f",
-    );
     expect(pay.slice(0, 2 + 2 + 4 + 64)).toBe(
       "a6" +
         "01" +
@@ -242,16 +226,10 @@ describe("grant wire padding and lengths", () => {
     }
   });
 
-  it("encodeGrantRequest normalises a structured grantData to its bytes", () => {
+  it("encodeGrantPayload normalises a structured grantData to its bytes", () => {
     const xy = base.grantData as Uint8Array;
-    const g = { ...base, grantData: { kind: "es256-xy", xy } };
-    expect(
-      hex(
-        encodeGrantRequest(
-          g as unknown as Parameters<typeof encodeGrantRequest>[0],
-        ),
-      ),
-    ).toBe(PAYLOAD_PREFIX + tail("5840", xy));
+    const g = { ...base, grantData: { kind: "es256-xy", xy } } as Grant;
+    expect(hex(encodePayload(g))).toBe(PAYLOAD_PREFIX + tail("5840", xy));
   });
 
   it("encodes Buffer subarrays with a nonzero byteOffset as their own bytes", () => {

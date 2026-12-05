@@ -3,6 +3,7 @@
  * (owner ruling D8): every supplied attestation is reported as used or as
  * unused with a reason, never silently ignored.
  */
+import { bytesEqual } from "@forestrie/encoding";
 import type { Ks256Attestation } from "./ks256-attestation.js";
 import type {
   CheckpointLinkFailure,
@@ -89,13 +90,6 @@ export function summarizeKs256AttestationUsage(
     usage.unused.push({ index, digestHex, reason });
   });
   return usage;
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let x = 0;
-  for (let i = 0; i < a.length; i++) x |= a[i]! ^ b[i]!;
-  return x === 0;
 }
 
 function bytesToHex(bytes: Uint8Array): string {

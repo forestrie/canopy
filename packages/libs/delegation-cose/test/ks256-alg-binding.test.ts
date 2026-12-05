@@ -6,13 +6,25 @@
  * {@link extractKs256CertificateDigest}. Keys are generated per run.
  */
 
+import {
+  encodeCborDeterministic,
+  COSE_ALG_ES256,
+  COSE_ALG_ES256_WEBAUTHN,
+  COSE_ALG_KS256,
+  COSE_CRV_P256,
+  COSE_KTY_EC2,
+  COSE_CTY,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_KTY,
+  COSE_KID,
+  COSE_LABEL_ALG,
+} from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
 import {
-  COSE_ALG_ES256,
-  COSE_ALG_ES256_WEBAUTHN,
-  COSE_ALG_KS256,
   extractKs256CertificateDigest,
   verifyDelegationCertificateKs256,
 } from "../src/index.js";
@@ -22,19 +34,7 @@ import {
   buildDelegationToBeSigned,
 } from "../src/build-delegation-payload.js";
 import { DELEGATION_CONTENT_TYPE } from "../src/delegation-content-type.js";
-import { encodeIntKeyCbor } from "../src/encode-int-map.js";
 import { decodeCoseSign1Parts } from "../src/parse-delegated-cose-key.js";
-import {
-  COSE_CRV,
-  COSE_CRV_P256,
-  COSE_HEADER_ALG,
-  COSE_HEADER_CTY,
-  COSE_HEADER_KID,
-  COSE_KTY,
-  COSE_KTY_EC2,
-  COSE_X,
-  COSE_Y,
-} from "../src/payload-labels.js";
 
 /** A fresh secp256k1 root and its 20-byte address. */
 function newRoot(): { sk: Uint8Array; address: Uint8Array } {
@@ -52,19 +52,19 @@ function signedCertificate(
   sk: Uint8Array,
   address: Uint8Array,
 ): Uint8Array {
-  const protectedBytes = encodeIntKeyCbor(
+  const protectedBytes = encodeCborDeterministic(
     new Map<number, unknown>([
-      [COSE_HEADER_ALG, alg],
-      [COSE_HEADER_CTY, DELEGATION_CONTENT_TYPE],
-      [COSE_HEADER_KID, address],
+      [COSE_LABEL_ALG, alg],
+      [COSE_CTY, DELEGATION_CONTENT_TYPE],
+      [COSE_KID, address],
     ]),
   );
-  const delegatedPublicKeyCbor = encodeIntKeyCbor(
+  const delegatedPublicKeyCbor = encodeCborDeterministic(
     new Map<number, unknown>([
-      [COSE_KTY, COSE_KTY_EC2],
-      [COSE_CRV, COSE_CRV_P256],
-      [COSE_X, new Uint8Array(32).fill(1)],
-      [COSE_Y, new Uint8Array(32).fill(2)],
+      [COSE_KEY_KTY, COSE_KTY_EC2],
+      [COSE_EC2_CRV, COSE_CRV_P256],
+      [COSE_EC2_X, new Uint8Array(32).fill(1)],
+      [COSE_EC2_Y, new Uint8Array(32).fill(2)],
     ]),
   );
   const payloadBytes = buildDelegationPayloadBytes({
@@ -90,7 +90,7 @@ function signedCertificate(
 function withWebauthnEnvelope(certificate: Uint8Array): Uint8Array {
   const { protectedBytes, payloadBytes, signature } =
     decodeCoseSign1Parts(certificate);
-  return encodeIntKeyCbor([
+  return encodeCborDeterministic([
     protectedBytes,
     new Map<number, unknown>([
       [COSE_ALG_ES256_WEBAUTHN, [new Uint8Array(37), new Uint8Array(8)]],
@@ -129,19 +129,25 @@ describe("KS256 alg binding", () => {
     expect(await verifyDelegationCertificateKs256(cert, address)).toBe(false);
   });
 
-  it("refuses, rather than throws on, a text-keyed unprotected header", async () => {
-    const { sk, address } = newRoot();
-    const { protectedBytes, payloadBytes, signature } = decodeCoseSign1Parts(
-      signedCertificate(COSE_ALG_KS256, sk, address),
-    );
-    const cert = encodeIntKeyCbor([
-      protectedBytes,
-      new Map<string, unknown>([["x", 1]]),
-      payloadBytes,
-      signature,
-    ]);
-    expect(await verifyDelegationCertificateKs256(cert, address)).toBe(false);
-  });
+  // V42, as arbor's unprotectedMapFromAny: a text label in the unprotected
+  // header is skipped, not refused. Text "-65800" is not the WebAuthn
+  // envelope label (RFC 9052 §3.1), so it is no alg confusion either.
+  it.each([["x"], [String(COSE_ALG_ES256_WEBAUTHN)]])(
+    "skips the text label %s in the unprotected header",
+    async (label) => {
+      const { sk, address } = newRoot();
+      const { protectedBytes, payloadBytes, signature } = decodeCoseSign1Parts(
+        signedCertificate(COSE_ALG_KS256, sk, address),
+      );
+      const cert = encodeCborDeterministic([
+        protectedBytes,
+        new Map<string, unknown>([[label, [new Uint8Array(37), payloadBytes]]]),
+        payloadBytes,
+        signature,
+      ]);
+      expect(await verifyDelegationCertificateKs256(cert, address)).toBe(true);
+    },
+  );
 
   it("refuses before consulting ERC-1271 hooks", async () => {
     const { sk, address } = newRoot();

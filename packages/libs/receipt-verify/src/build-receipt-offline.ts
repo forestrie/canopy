@@ -17,7 +17,6 @@
 
 import {
   COSE_LABEL_PEAK_RECEIPTS,
-  decodeCborDeterministic,
   readProtectedTreeSize2,
 } from "@forestrie/encoding";
 import {
@@ -28,12 +27,7 @@ import {
   peakIndexForLeafProof,
   type MassifNodeStore,
 } from "@forestrie/merklelog";
-import {
-  requireCoseSign1,
-  toHeaderMap,
-  unwrapCoseSign1Tag,
-  type CoseSign1,
-} from "./cose-sign1.js";
+import { requireCoseSign1, type CoseSign1 } from "./cose-sign1.js";
 import {
   decodeInclusionReceipt,
   encodeInclusionReceipt,
@@ -55,7 +49,7 @@ export type { MassifNodeStore };
 
 export type ParsedCheckpoint = {
   coseSign1: CoseSign1;
-  unprotected: Map<number, unknown>;
+  unprotected: Map<number | bigint, unknown>;
   /** Pre-signed peak receipts (label -65931), or null when absent. */
   peakReceipts: unknown[] | null;
   /**
@@ -76,9 +70,8 @@ export type ParsedCheckpoint = {
 
 /** Parse a format-v3 checkpoint (`.sth`) COSE Sign1. */
 export function parseCheckpoint(checkpointBytes: Uint8Array): ParsedCheckpoint {
-  const decoded = decodeCborDeterministic(checkpointBytes);
-  const coseSign1 = requireCoseSign1(unwrapCoseSign1Tag(decoded));
-  const unprotected = toHeaderMap(coseSign1[1]);
+  const coseSign1 = requireCoseSign1(checkpointBytes);
+  const unprotected = coseSign1[1];
 
   const peakReceiptsRaw = unprotected.get(COSE_LABEL_PEAK_RECEIPTS);
   const peakReceipts = Array.isArray(peakReceiptsRaw) ? peakReceiptsRaw : null;
@@ -289,7 +282,7 @@ export async function computeAccumulatorPeak(opts: {
  */
 function sealedSizeFromCheckpoint(
   coseSign1: CoseSign1,
-  unprotected: Map<number, unknown>,
+  unprotected: ReadonlyMap<number | bigint, unknown>,
 ): bigint | null {
   const declared = decodeConsistencyProofsFromUnprotected(unprotected);
   if (declared === null) return null;

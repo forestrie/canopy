@@ -5,13 +5,12 @@
  * See [plan-0035](https://github.com/forestrie/canopy/blob/main/docs/plans/plan-0035-delegation-cose-library.md).
  */
 
-import type { DelegationToBeSigned } from "./delegation-tbs.js";
-import { encodeIntKeyCbor } from "./encode-int-map.js";
 import {
+  encodeCborDeterministic,
   COSE_ALG_ES256_WEBAUTHN,
-  ES256_SIG_BYTES,
-  KS256_EOA_SIG_BYTES,
-} from "./payload-labels.js";
+} from "@forestrie/encoding";
+import type { DelegationToBeSigned } from "./delegation-tbs.js";
+import { ES256_SIG_BYTES, KS256_EOA_SIG_BYTES } from "./payload-labels.js";
 import { WEBAUTHN_AUTH_DATA_MIN_BYTES } from "./webauthn-assertion.js";
 
 /**
@@ -36,7 +35,7 @@ export function assembleDelegationCertificate(
       `signature must be ${ES256_SIG_BYTES} (ES256) or ${KS256_EOA_SIG_BYTES} (KS256) bytes`,
     );
   }
-  return encodeIntKeyCbor([
+  return encodeCborDeterministic([
     tbs.protectedBytes,
     new Map<string, unknown>(),
     tbs.payloadBytes,
@@ -76,7 +75,7 @@ export function assembleDelegationCertificateWebauthn(
       `authenticatorData must be at least ${WEBAUTHN_AUTH_DATA_MIN_BYTES} bytes`,
     );
   }
-  return encodeIntKeyCbor([
+  return encodeCborDeterministic([
     tbs.protectedBytes,
     new Map<number, unknown>([
       [COSE_ALG_ES256_WEBAUTHN, [authenticatorData, clientDataJSON]],

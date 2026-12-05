@@ -6,8 +6,8 @@
  * entry (the leaf verifies under the endorsed SESSION key), and an unaware
  * verifier holding only the ROOT must FAIL to verify an endorsed leaf — the
  * endorsement is the only route from root to leaf signer. -65800 (the
- * WebAuthn envelope) is never an endorsement: on a plain-ES256 leaf it stays
- * a fail-closed rejection.
+ * WebAuthn envelope) is never an endorsement: on a plain-ES256 leaf it is
+ * ignored like any other unprotected label (protocol ADR-0072 D4).
  */
 
 import { describe, expect, it } from "vitest";
@@ -75,17 +75,6 @@ describe("COSE_LABEL_SESSION_KEY_ENDORSEMENT (ADR-0065)", () => {
     // The pinned property: nothing in the plain path lets a verifier that
     // knows only the root accept a session-signed leaf.
     expect(await verifyCoseSign1WithParsedKey(leaf, root.publicKey)).toBe(
-      false,
-    );
-  });
-
-  it("a -65800 entry on a plain-ES256 leaf still fails closed — never read as an endorsement", async () => {
-    const session = await generateKeyPair();
-    const leaf = await buildEs256Leaf(
-      session,
-      new Map([[WEBAUTHN_ENVELOPE_LABEL, new Uint8Array(64).fill(0xee)]]),
-    );
-    expect(await verifyCoseSign1WithParsedKey(leaf, session.publicKey)).toBe(
       false,
     );
   });

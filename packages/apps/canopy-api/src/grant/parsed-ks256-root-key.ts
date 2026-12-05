@@ -2,7 +2,7 @@
  * KS256 forest / trust-root key material (20-byte Ethereum address).
  */
 
-import { COSE_ALG_KS256 } from "../cose/cose-key.js";
+import { COSE_ALG_KS256 } from "@forestrie/encoding";
 
 /** Parsed KS256 root: contract address or EOA used for COSE KS256 verify. */
 export interface ParsedKs256RootKey {

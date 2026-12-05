@@ -19,8 +19,14 @@ export {
   CborSimple,
   CborTag,
   decodeCborDeterministic,
-  decodeCborUnwrapCose,
 } from "./decode-cbor-deterministic.js";
+/** The one strict COSE_Sign1 reader. */
+export {
+  type DecodeCoseSign1Options,
+  decodeCoseSign1,
+  readCoseSign1,
+} from "./decode-cose-sign1.js";
+export type { DecodedCoseSign1 } from "./decoded-cose-sign1.js";
 export {
   type CoseLabel,
   checkProtectedHeaderCrit,
@@ -28,15 +34,6 @@ export {
   walkProtectedHeader,
 } from "./decode-protected-header.js";
 export { encodeSigStructure } from "./encode-sig-structure.js";
-export {
-  encodeGrantRequest,
-  GRANT_REQUEST_KEYS,
-  type GrantRequestInput,
-} from "./encode-grant-request.js";
-export {
-  encodeProblemDetailsCbor,
-  type ProblemDetail,
-} from "./problem-details.js";
 export {
   COSE_ALG,
   COSE_CTY,
@@ -64,6 +61,15 @@ export {
   VDP_CONSISTENCY_PROOF_KEY,
   VDP_INCLUSION_PROOF_KEY,
 } from "./cose-labels.js";
+export {
+  COSE_CRV_P256,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_ALG,
+  COSE_KEY_KTY,
+  COSE_KTY_EC2,
+} from "./cose-key-labels.js";
 export { readProtectedTreeSize2 } from "./cose-protected-tree-size.js";
 export { encodeCoseSign1Statement } from "./encode-cose-sign1-statement.js";
 export { signCoseSign1Statement } from "./sign-cose-sign1-statement.js";
@@ -76,8 +82,6 @@ export {
   COSE_LABEL_SESSION_KEY_ENDORSEMENT,
   type CoseAlgorithm,
   WEBAUTHN_ENVELOPE_LABEL,
-  decodeCoseSign1,
-  type DecodedCoseSign1,
   extractAlgFromProtected,
   isLowS,
   ProtectedHeaderAlgError,
@@ -97,6 +101,8 @@ export {
 } from "./verify-delegate-key-voucher.js";
 export { coseKeyThumbprintUriP256 } from "./cose-key-thumbprint.js";
 export { coseUnprotectedToMap } from "./cose-unprotected-map.js";
+/** The one integer-keyed map normaliser (V42). */
+export { intKeyedMap } from "./int-keyed-map.js";
 export { encodeCoseSign1Raw } from "./encode-cose-sign1-raw.js";
 export { mergeUnprotectedIntoCoseSign1 } from "./merge-cose-sign1-unprotected.js";
 
@@ -125,10 +131,13 @@ export {
   appendCborBstr,
   appendCborText,
   encodeGrantPayloadV0Canonical,
-  leftPadBytes,
 } from "./grant-payload-canonical.js";
-/** The one streaming CBOR uint writer (full uint64 range). */
-export { appendCborUint64 } from "./append-cbor-uint64.js";
+/** The one CBOR head writer (shortest form, full uint64 range). */
+export { appendHead, encodeHead } from "./cbor-head.js";
+/** Byte concatenation shared by the writers and receipt-verify. */
+export { concatByteList, concatBytes } from "./concat-bytes.js";
+/** The one byte-array equality for canopy's packages. */
+export { bytesEqual } from "./bytes-equal.js";
 /** Grant maxHeight / minGrowth conversion (shared with receipt-verify). */
 export { grantUintFromCbor, grantUintToCbor } from "./grant-uint.js";
 

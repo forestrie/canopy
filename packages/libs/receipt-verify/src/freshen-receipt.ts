@@ -45,6 +45,7 @@
  * tested go-merklelog port); this module only assembles node values by index
  * from the old receipt path + the consistency proofs.
  */
+import { bytesEqual } from "@forestrie/encoding";
 import {
   includedRootChecked,
   inclusionProofPath,
@@ -109,13 +110,6 @@ export type FreshenReceiptResult = {
   /** Sealed size the freshened receipt is anchored at. */
   sealedSize: bigint;
 };
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let x = 0;
-  for (let i = 0; i < a.length; i++) x |= a[i]! ^ b[i]!;
-  return x === 0;
-}
 
 /**
  * Freshen a stale receipt to the latest sealed state. Throws if a link's

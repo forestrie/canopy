@@ -85,7 +85,7 @@ function attachCors(
 }
 
 function readOptionalStringField(
-  m: Map<number, unknown>,
+  m: ReadonlyMap<number | bigint, unknown>,
   key: number,
 ): string | undefined {
   const v = m.get(key);
@@ -95,7 +95,9 @@ function readOptionalStringField(
   return s || undefined;
 }
 
-function readOptionalExpiry(m: Map<number, unknown>): number | undefined {
+function readOptionalExpiry(
+  m: ReadonlyMap<number | bigint, unknown>,
+): number | undefined {
   const v = m.get(2);
   if (v === undefined || v === null) return undefined;
   if (typeof v === "number" && Number.isInteger(v)) return v;
@@ -106,7 +108,9 @@ function readOptionalExpiry(m: Map<number, unknown>): number | undefined {
   return undefined;
 }
 
-function readEnabledField(m: Map<number, unknown>): boolean | undefined {
+function readEnabledField(
+  m: ReadonlyMap<number | bigint, unknown>,
+): boolean | undefined {
   const v = m.get(1);
   if (typeof v === "boolean") return v;
   return undefined;

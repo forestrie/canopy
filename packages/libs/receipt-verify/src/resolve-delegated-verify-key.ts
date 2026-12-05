@@ -37,11 +37,17 @@
  */
 
 import {
-  coseUnprotectedToMap,
   decodeCborDeterministic,
   decodeCoseSign1,
+  intKeyedMap,
   toUint64,
   verifyCoseSign1WithParsedKey,
+  COSE_CRV_P256,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_KTY,
+  COSE_KTY_EC2,
 } from "@forestrie/encoding";
 import { toSafeUint } from "@forestrie/delegation-cose";
 import { isParsedKs256RootKey, type RootVerifyKey } from "./root-verify-key.js";
@@ -52,14 +58,6 @@ import {
 
 /** Unprotected header label carrying the delegation certificate. */
 const DELEGATION_CERT_LABEL = 1000;
-
-/** COSE_Key labels (RFC 9052) and EC2/P-256 constants. */
-const COSE_KEY_KTY = 1;
-const COSE_KEY_CRV = -1;
-const COSE_KEY_X = -2;
-const COSE_KEY_Y = -3;
-const COSE_KTY_EC2 = 2;
-const COSE_CRV_P256 = 1;
 
 /** Delegation-cert payload labels (must match @forestrie/delegation-cose). */
 const PAYLOAD_MMR_START = 3;
@@ -128,20 +126,24 @@ export type DelegatedResolution =
     }
   | { kind: "broken"; reason?: string };
 
-function extractDelegationCertBytes(unprotected: unknown): Uint8Array | null {
-  const umap = coseUnprotectedToMap(unprotected);
-  const certRaw = umap.get(DELEGATION_CERT_LABEL);
+function extractDelegationCertBytes(
+  unprotected: ReadonlyMap<unknown, unknown>,
+): Uint8Array | null {
+  const certRaw = unprotected.get(DELEGATION_CERT_LABEL);
   return certRaw instanceof Uint8Array && certRaw.length > 0 ? certRaw : null;
 }
 
+/**
+ * A reader of a payload map or COSE_Key by integer label, or `null` when it
+ * is not a map or has a text or float key (V42: refused, never ignored).
+ */
 function labelGetter(map: unknown): ((label: number) => unknown) | null {
-  if (map instanceof Map) return (label) => map.get(label);
-  if (typeof map === "object" && map !== null) {
-    // Presence, not truthiness: a label present as null is not absent.
-    const obj = map as Record<string, unknown>;
-    return (label) => (String(label) in obj ? obj[String(label)] : undefined);
+  try {
+    const ints = intKeyedMap(map);
+    return (label) => ints.get(label);
+  } catch {
+    return null;
   }
-  return null;
 }
 
 function parseCoseKeyEC2(
@@ -152,11 +154,11 @@ function parseCoseKeyEC2(
 
   const kty = get(COSE_KEY_KTY);
   if (kty !== COSE_KTY_EC2 && kty !== BigInt(COSE_KTY_EC2)) return null;
-  const crv = get(COSE_KEY_CRV);
+  const crv = get(COSE_EC2_CRV);
   if (crv !== COSE_CRV_P256 && crv !== BigInt(COSE_CRV_P256)) return null;
 
-  const x = get(COSE_KEY_X);
-  const y = get(COSE_KEY_Y);
+  const x = get(COSE_EC2_X);
+  const y = get(COSE_EC2_Y);
   if (!(x instanceof Uint8Array) || x.length !== 32) return null;
   if (!(y instanceof Uint8Array) || y.length !== 32) return null;
   return { x, y };

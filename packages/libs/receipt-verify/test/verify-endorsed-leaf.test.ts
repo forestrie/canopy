@@ -26,6 +26,7 @@ import { ReceiptRefusal } from "../src/receipt-refusal.js";
 import {
   extractLeafEndorsement,
   verifyEndorsedLeaf,
+  verifyEntrySignature,
 } from "../src/verify-endorsed-leaf.js";
 import { generateP256KeyPair } from "./helpers/grant-receipt-fixture.js";
 import {
@@ -246,30 +247,54 @@ describe("verifyEndorsedLeaf (ADR-0071 §4)", () => {
     });
   });
 
-  it("rejects a -65800 entry on the leaf itself — the envelope label is never an endorsement", async () => {
+  it("verifies an ES256 leaf whose unprotected header carries -65800: D4 ignores it, and it is never an endorsement", async () => {
     const f = await buildEndorsedLeafFixture();
-    const smuggled = await buildEndorsedLeaf(
+    const withLabel = await buildEndorsedLeaf(
       f.session,
       f.endorsement,
       new Map([
         [WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), new Uint8Array(2)]],
       ]),
     );
+    expect(extractLeafEndorsement(withLabel)).toEqual({
+      kind: "ok",
+      endorsement: f.endorsement,
+      kid: f.sessionXy.slice(0, 32),
+    });
     const receipt = await buildReceiptOverStatement({
       sealer: f.root,
-      statement: smuggled,
+      statement: withLabel,
       idtimestamp: f.idtimestamp,
     });
     const result = await verifyEndorsedLeaf({
       rootPublicKeyXY: f.rootXy,
-      statementCbor: smuggled,
+      statementCbor: withLabel,
       receiptCbor: receipt,
     });
-    expect(result).toEqual({
-      ok: false,
-      stage: "leaf",
-      reason: "leaf_signature_invalid",
-    });
+    expect(result.ok).toBe(true);
+  });
+
+  // FOR-781 probe: the grantData path's signature check. Nothing in the
+  // unprotected header is committed or read (ADR-0072 D4), so each of these
+  // has the same entry-digest and the same verdict.
+  it.each<[string, Map<number, unknown>]>([
+    ["an empty unprotected header", new Map()],
+    [
+      "-65800 (the WebAuthn envelope label)",
+      new Map([[-65800, new Uint8Array(0)]]),
+    ],
+    [
+      "a -65800 envelope",
+      new Map([
+        [WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), new Uint8Array(0)]],
+      ]),
+    ],
+    ["-70000", new Map([[-70000, new Uint8Array(0)]])],
+  ])("verifyEntrySignature verifies an ES256 entry with %s", async (_n, u) => {
+    const signer = await generateP256KeyPair();
+    const xy = await exportXy(signer.publicKey);
+    const entry = await buildLeaf(signer, xy.slice(0, 32), u);
+    expect(await verifyEntrySignature(entry, signer.publicKey)).toBe(true);
   });
 
   it("verifies an entry whose unprotected header is not deterministic: D2 admits it, so the signature check never decodes it", async () => {

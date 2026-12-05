@@ -5,6 +5,13 @@
  * [delegationcert KS256](https://github.com/forestrie/arbor/tree/main/services/pkgs/delegationcert).
  */
 
+import {
+  encodeCborDeterministic,
+  COSE_ALG_KS256,
+  COSE_CTY,
+  COSE_KID,
+  COSE_LABEL_ALG,
+} from "@forestrie/encoding";
 import { DELEGATION_CONTENT_TYPE } from "./delegation-content-type.js";
 import type { DelegationInput } from "./delegation-input.js";
 import type { DelegationToBeSigned } from "./delegation-tbs.js";
@@ -12,13 +19,6 @@ import {
   buildDelegationPayloadBytes,
   buildDelegationToBeSigned,
 } from "./build-delegation-payload.js";
-import { encodeIntKeyCbor } from "./encode-int-map.js";
-import {
-  COSE_ALG_KS256,
-  COSE_HEADER_ALG,
-  COSE_HEADER_CTY,
-  COSE_HEADER_KID,
-} from "./payload-labels.js";
 
 /**
  * Build KS256 delegation TBS: protected header, payload, and Sig_structure
@@ -35,11 +35,11 @@ export function buildDelegationToBeSignedKs256(
   if (rootSignerAddress.length !== 20) {
     throw new Error("KS256 root signer address must be 20 bytes");
   }
-  const protectedBytes = encodeIntKeyCbor(
+  const protectedBytes = encodeCborDeterministic(
     new Map<number, unknown>([
-      [COSE_HEADER_ALG, COSE_ALG_KS256],
-      [COSE_HEADER_CTY, DELEGATION_CONTENT_TYPE],
-      [COSE_HEADER_KID, rootSignerAddress],
+      [COSE_LABEL_ALG, COSE_ALG_KS256],
+      [COSE_CTY, DELEGATION_CONTENT_TYPE],
+      [COSE_KID, rootSignerAddress],
     ]),
   );
   const payloadBytes = buildDelegationPayloadBytes(input);

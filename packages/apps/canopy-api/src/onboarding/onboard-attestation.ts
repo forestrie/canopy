@@ -43,16 +43,15 @@ import { Erc1271UnavailableError } from "@forestrie/chain-rpc";
 import {
   decodeCborDeterministic,
   encodeSigStructure,
+  COSE_CTY,
+  COSE_LABEL_ALG,
+  COSE_ALG_ES256,
+  COSE_ALG_KS256,
 } from "@forestrie/encoding";
-import { COSE_ALG_ES256, COSE_ALG_KS256 } from "./univocity-identity-probe.js";
 
 /** Signed content type — the domain separator for this envelope. */
 export const ONBOARD_ATTESTATION_CONTENT_TYPE =
   "application/forestrie-onboard-attestation+cwt";
-
-/** COSE protected header labels (RFC 9052). */
-const HDR_ALG = 1;
-const HDR_CONTENT_TYPE = 3;
 
 /** CWT claim keys (RFC 8392) + the private chain-binding claim. */
 const CLAIM_ISS = 1;
@@ -256,14 +255,14 @@ export async function verifyBootstrapKeyCwt(
   if (!header) {
     return { ok: false, detail: "protected header is not a CBOR map" };
   }
-  const alg = mapGetNumber(header, HDR_ALG);
+  const alg = mapGetNumber(header, COSE_LABEL_ALG);
   if (alg !== expected.alg) {
     return {
       ok: false,
       detail: `attestation alg ${alg} does not match chain bootstrapAlg ${expected.alg}`,
     };
   }
-  const contentType = mapGetString(header, HDR_CONTENT_TYPE);
+  const contentType = mapGetString(header, COSE_CTY);
   if (contentType !== expectedContentType) {
     // Domain separation: a bootstrap grant / delegation certificate signed by
     // the same key carries a different signed content type and must not

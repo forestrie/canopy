@@ -3,7 +3,7 @@
  * bootstrap authority key (ARC-0019 §4: envelope signer for leaves under O).
  */
 
-import { COSE_ALG_ES256, COSE_ALG_KS256 } from "../cose/cose-key.js";
+import { COSE_ALG_ES256, COSE_ALG_KS256 } from "@forestrie/encoding";
 import type { ParsedForestGenesis } from "../forest/genesis-cache.js";
 import { verifyKs256CoseSign1 } from "../grant/ks256-verify.js";
 import type { GrantResult } from "../grant/types.js";

@@ -6,10 +6,18 @@
  * on delegation certs uses verifyKs256DelegationCert (keccak + ecrecover/ERC-1271).
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import {
+  decodeCborDeterministic,
+  intKeyedMap,
+  COSE_CRV_P256,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_KTY,
+  COSE_KTY_EC2,
+} from "@forestrie/encoding";
 import {
   COSE_ALG_ES256,
-  coseUnprotectedToMap,
   decodeCoseSign1,
   type ParsedEcPublicKey,
   verifyCoseSign1WithParsedKey,
@@ -25,18 +33,6 @@ export type { DelegationVerifyResult, ResolveReceiptResult } from "./types.js";
 /** Unprotected header label for delegation certificate (sealer embeds via Custodian per-log delegation). */
 export const DELEGATION_CERT_LABEL = 1000;
 
-/** COSE_Key labels per RFC 9052. */
-const COSE_KEY_KTY = 1;
-const COSE_KEY_CRV = -1;
-const COSE_KEY_X = -2;
-const COSE_KEY_Y = -3;
-
-/** COSE key type EC2. */
-const COSE_KTY_EC2 = 2;
-
-/** COSE curve P-256 (secp256r1). */
-const COSE_CRV_P256 = 1;
-
 /** Delegation payload label for delegated key. */
 const PAYLOAD_DELEGATED_KEY = 5;
 
@@ -46,8 +42,8 @@ const PAYLOAD_DELEGATED_KEY = 5;
 export function extractDelegationCertBytes(
   receiptUnprotected: unknown,
 ): Uint8Array | null {
-  const umap = coseUnprotectedToMap(receiptUnprotected);
-  const certRaw = umap.get(DELEGATION_CERT_LABEL);
+  if (!(receiptUnprotected instanceof Map)) return null;
+  const certRaw = receiptUnprotected.get(DELEGATION_CERT_LABEL);
   if (certRaw instanceof Uint8Array && certRaw.length > 0) {
     return certRaw;
   }
@@ -58,24 +54,23 @@ function parseCoseKeyEC2(keyMap: unknown): {
   x: Uint8Array;
   y: Uint8Array;
 } | null {
-  let getValue: (label: number) => unknown;
-  if (keyMap instanceof Map) {
-    getValue = (label: number) => keyMap.get(label);
-  } else if (typeof keyMap === "object" && keyMap !== null) {
-    const obj = keyMap as Record<string | number, unknown>;
-    getValue = (label: number) => obj[label] ?? obj[String(label)];
-  } else {
+  // A text or float key is refused, not ignored (V42).
+  let ints: Map<number | bigint, unknown>;
+  try {
+    ints = intKeyedMap(keyMap);
+  } catch {
     return null;
   }
+  const getValue = (label: number) => ints.get(label);
 
   const kty = getValue(COSE_KEY_KTY);
   if (kty !== COSE_KTY_EC2 && kty !== BigInt(COSE_KTY_EC2)) return null;
 
-  const crv = getValue(COSE_KEY_CRV);
+  const crv = getValue(COSE_EC2_CRV);
   if (crv !== COSE_CRV_P256 && crv !== BigInt(COSE_CRV_P256)) return null;
 
-  const x = getValue(COSE_KEY_X);
-  const y = getValue(COSE_KEY_Y);
+  const x = getValue(COSE_EC2_X);
+  const y = getValue(COSE_EC2_Y);
   if (!(x instanceof Uint8Array) || x.length !== 32) return null;
   if (!(y instanceof Uint8Array) || y.length !== 32) return null;
 
@@ -123,17 +118,11 @@ export function extractDelegatedKeyFromPayload(
     return null;
   }
 
-  let getValue: (label: number) => unknown;
-  if (payloadMap instanceof Map) {
-    getValue = (label: number) => payloadMap.get(label);
-  } else if (typeof payloadMap === "object" && payloadMap !== null) {
-    const obj = payloadMap as Record<string | number, unknown>;
-    getValue = (label: number) => obj[label] ?? obj[String(label)];
-  } else {
+  try {
+    return intKeyedMap(payloadMap).get(PAYLOAD_DELEGATED_KEY) ?? null;
+  } catch {
     return null;
   }
-
-  return getValue(PAYLOAD_DELEGATED_KEY);
 }
 
 /**
@@ -162,7 +151,10 @@ export async function verifyDelegationCert(
       signatureVerified = await verifyCoseSign1WithParsedKey(
         delegationCertBytes,
         custodyKey,
-        { logFailures: true, logPrefix: "delegation-cert" },
+        {
+          logFailures: true,
+          logPrefix: "delegation-cert",
+        },
       );
     }
     if (!signatureVerified) {

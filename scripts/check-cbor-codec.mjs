@@ -23,9 +23,13 @@ const DEP_PATTERN = /"cbor-x"\s*:/;
 
 const SELF = "scripts/check-cbor-codec.mjs";
 
-const files = execFileSync("git", ["ls-files", "--", "packages", "scripts"], {
-  encoding: "utf8",
-})
+const files = execFileSync(
+  "git",
+  ["ls-files", "--", "packages", "perf", "scripts"],
+  {
+    encoding: "utf8",
+  },
+)
   .split("\n")
   .filter(
     (f) =>

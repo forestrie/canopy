@@ -1,9 +1,9 @@
 /** Golden-vector tests: @forestrie/encoding merge-cose-sign1-unprotected as consumed by the kit. */
 import { describe, expect, it } from "vitest";
 import {
-  coseUnprotectedToMap,
   decodeCoseSign1,
   encodeCoseSign1Raw,
+  intKeyedMap,
   mergeUnprotectedIntoCoseSign1,
 } from "@forestrie/encoding";
 
@@ -32,7 +32,7 @@ describe("encodeCoseSign1Raw + mergeUnprotectedIntoCoseSign1 (kit drift guard)",
     expect(d!.protectedBstr).toEqual(protectedBstr);
     expect(d!.payloadBstr).toEqual(payload);
     expect(d!.signature).toEqual(signature);
-    const u = coseUnprotectedToMap(d!.unprotected);
+    const u = intKeyedMap(d!.unprotected);
     expect(u.get(396)).toEqual(receipt);
     expect(u.get(-65537)).toEqual(idts);
   });

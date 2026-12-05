@@ -1,117 +1,46 @@
 /**
- * COSE Sign1 encoder for k6.
+ * COSE Sign1 statements for k6.
  *
- * Generates COSE Sign1 messages compatible with the SCRAPI /entries endpoint.
- * Uses empty protected headers, unprotected headers, and signature for load
- * testing (same structure as scripts/gen-cose-sign1.mjs).
+ * The bytes come from `@forestrie/encoding`'s `encodeCoseSign1Statement`,
+ * the encoder canopy-api's tests use, bundled by esbuild
+ * (`pnpm perf:k6:bundle-canopy-api`), so the load test sends what the
+ * API's own encoder writes. k6 cannot resolve the package itself: run the
+ * bundle, not this source.
  *
- * COSE Sign1 structure (RFC 8152):
- * [
- *   protected: bstr (empty),
- *   unprotected: {} (empty map),
- *   payload: bstr,
- *   signature: bstr (empty for testing)
- * ]
- *
- * Reference: RFC 8152 (COSE), RFC 9052 (COSE Structures)
+ * Reference: RFC 9052 §4.2 (COSE_Sign1)
  */
 
-import {
-  encodeArrayHeader,
-  encodeBstr,
-  encodeEmptyMap,
-  concat,
-  stringToBytes,
-} from "./cbor.js";
+import "./text-encoder.js";
+import { encodeCoseSign1Statement } from "@forestrie/encoding";
+import { utf8Encode } from "./text-encoder.js";
 
-/** COSE header label for key id (kid). */
-const COSE_KID = 4;
+/** Placeholder signature length: the server matches kid to the grant only. */
+const SIGNATURE_PLACEHOLDER_BYTES = 64;
 
 /**
- * Generate a COSE Sign1 message with the given payload.
+ * A COSE_Sign1 with kid in the protected header (grant-based auth). The
+ * server matches kid to the grant signer; the signature is a placeholder.
  * @param {Uint8Array} payload - The payload bytes
- * @returns {Uint8Array} - CBOR-encoded COSE Sign1 message
- */
-export function encodeCoseSign1(payload) {
-  // COSE Sign1 is a CBOR array of 4 elements
-  const arrayHeader = encodeArrayHeader(4);
-
-  // protected: empty bstr
-  const protectedHeaders = new Uint8Array([0x40]);
-
-  // unprotected: empty map
-  const unprotectedHeaders = encodeEmptyMap();
-
-  // payload: bstr containing the message
-  const payloadBstr = encodeBstr(payload);
-
-  // signature: empty bstr (for testing)
-  const signature = new Uint8Array([0x40]);
-
-  return concat(
-    arrayHeader,
-    protectedHeaders,
-    unprotectedHeaders,
-    payloadBstr,
-    signature
-  );
-}
-
-/**
- * Generate a COSE Sign1 message with kid in protected header (for grant-based auth).
- * Server matches kid to grant signer; signature can be placeholder for load testing.
- * @param {Uint8Array} payload - The payload bytes
- * @param {Uint8Array} kid - Key id (signer binding, must match grant's signer)
- * @returns {Uint8Array} - CBOR-encoded COSE Sign1 message
+ * @param {Uint8Array} kid - Key id (must match the grant's signer)
+ * @returns {Uint8Array} - CBOR-encoded COSE_Sign1
  */
 export function encodeCoseSign1WithKid(payload, kid) {
-  const arrayHeader = encodeArrayHeader(4);
-  // protected: bstr containing CBOR map { 4: kid }
-  const protectedMap = encodeCborMapWithBstrValue(COSE_KID, kid);
-  const protectedBstr = encodeBstr(protectedMap);
-  const unprotectedHeaders = encodeEmptyMap();
-  const payloadBstr = encodeBstr(payload);
-  const signature = new Uint8Array(64); // placeholder 64 bytes
-  const signatureBstr = encodeBstr(signature);
-  return concat(
-    arrayHeader,
-    protectedBstr,
-    unprotectedHeaders,
-    payloadBstr,
-    signatureBstr
+  return encodeCoseSign1Statement(
+    payload,
+    kid,
+    new Uint8Array(SIGNATURE_PLACEHOLDER_BYTES),
   );
 }
 
 /**
- * Encode a CBOR map with one entry: key (uint) -> value (bstr).
- * Used for protected header { 4: kid }. Returns map bytes (0xa1 + key + bstr(value)).
- */
-function encodeCborMapWithBstrValue(key, valueBytes) {
-  const mapHeader = new Uint8Array([0xa1]); // map(1)
-  const keyByte = new Uint8Array([key]);
-  const valueBstr = encodeBstr(valueBytes);
-  return concat(mapHeader, keyByte, valueBstr);
-}
-
-/**
- * Generate a COSE Sign1 message with a string payload.
- * @param {string} message - The message string
- * @returns {Uint8Array} - CBOR-encoded COSE Sign1 message
- */
-export function encodeCoseSign1String(message) {
-  return encodeCoseSign1(stringToBytes(message));
-}
-
-/**
- * Build unique payload bytes (for use with encodeCoseSign1 or encodeCoseSign1WithKid).
+ * Unique payload bytes for a statement.
  * @param {number} counter - A counter value for uniqueness
  * @param {number} [size=64] - Target payload size in bytes
  * @returns {Uint8Array} - Raw payload bytes
  */
 export function generateUniquePayloadBytes(counter, size = 64) {
   const timestamp = Date.now();
-  const prefix = `k6-${timestamp}-${counter}-`;
-  const prefixBytes = stringToBytes(prefix);
+  const prefixBytes = utf8Encode(`k6-${timestamp}-${counter}-`);
 
   if (prefixBytes.length >= size) {
     return prefixBytes.slice(0, size);
@@ -122,14 +51,4 @@ export function generateUniquePayloadBytes(counter, size = 64) {
     payload[i] = (counter + i) & 0xff;
   }
   return payload;
-}
-
-/**
- * Generate a COSE Sign1 message with a unique payload (no kid).
- * @param {number} counter - A counter value for uniqueness
- * @param {number} [size=64] - Target payload size in bytes
- * @returns {Uint8Array} - CBOR-encoded COSE Sign1 message
- */
-export function generateUniquePayload(counter, size = 64) {
-  return encodeCoseSign1(generateUniquePayloadBytes(counter, size));
 }

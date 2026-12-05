@@ -1,7 +1,6 @@
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import { encodeCborDeterministic, COSE_ALG_ES256 } from "@forestrie/encoding";
 import type { Grant } from "@forestrie/encoding";
 import { grantCommitmentHashFromGrant } from "../../src/grant-commitment.js";
-import { COSE_ALG_ES256 } from "../../src/cose-key.js";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
   FOREST_GENESIS_LABEL_CHAIN_ID,

@@ -137,7 +137,6 @@ as **`CANOPY_X402_DEV_PRIVATE_KEY`**, or export it for the current shell:
 
 ```bash
 export CANOPY_X402_DEV_PRIVATE_KEY=0x<your-64-hex-char-private-key>
-doppler run --project canopy --config dev -- task scrapi:register-statement:hello
 ```
 
 Do not commit keys. Prefer Doppler over a repo-root `.env` file.
@@ -186,25 +185,11 @@ wallet stays funded without hitting rate limits.
 > `X-Payment`" branches were removed from `taskfiles/scrapi.yml` (they could
 > never trigger). For the paid flow, see the onboard path above.
 
-You can run SCRAPI tasks against the dev API:
-
-```bash
-# Register a single statement and fetch its receipt
-task scrapi:register-statement:hello
-
-# Run a small smoke test (3 statements in parallel)
-task scrapi:smoke:3
-
-# Run all smoke tests
-task scrapi:smoke
-```
-
-These tasks will:
-
-1. POST the signed statement to `/entries` with its grant
-   (`Authorization: Forestrie-Grant …`).
-2. Poll for sequencing completion and (for `register-statement`) fetch the
-   receipt.
+The SCRAPI tasks decode a receipt (`task scrapi:decode-receipt:<file>`) and
+poll a status URL until it is sequenced (`task scrapi:poll-status`). The
+statement and smoke tasks were removed with `scripts/gen-cose-sign1.ts`,
+whose unsigned statement admission refuses. Registering real statements
+under a grant is covered by the system tests (`packages/tests/canopy-api`).
 
 ## References
 

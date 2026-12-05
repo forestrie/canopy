@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import { encodeCborDeterministic, COSE_ALG_KS256 } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 // Deliberately the package ROOT entry, not a deep `../src/*.js` import: this
 // is the assertion that `FOREST_GENESIS_LABEL_*`, `decodeTrustRootFromGenesis`,
@@ -17,7 +17,6 @@ import {
   decodeTrustRootDetailsFromGenesis,
   decodeTrustRootFromGenesis,
 } from "../src/index.js";
-import { COSE_ALG_KS256 } from "../src/cose-key.js";
 import { FOREST_GENESIS_SCHEMA_V2 } from "../src/forest-genesis-labels.js";
 
 const LANE_A_GENESIS_SHA256 =
