@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { e2eReceiptBootstrapRootLogId } from "../src/e2e-env-guards.js";
 import { rootLogIdFromInstanceAddress } from "../src/instance-root-log-id.js";
 
 /**
@@ -44,5 +45,13 @@ describe("rootLogIdFromInstanceAddress", () => {
     expect(() => rootLogIdFromInstanceAddress(input)).toThrow(
       /expected 20-byte address/,
     );
+  });
+});
+
+describe("e2eReceiptBootstrapRootLogId", () => {
+  it("returns the id derived from the claimed contract address", () => {
+    expect(
+      e2eReceiptBootstrapRootLogId("0x27Fec2bf956BECD60a12374317197AEecdF74637"),
+    ).toBe("27fec2bf-956b-ecd6-0a12-374317197aee");
   });
 });
