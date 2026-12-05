@@ -43,16 +43,18 @@ the **first** `publishCheckpoint` (whose grant must carry `grantData ==
 bootstrapConfig()`), then enforces exactly one root per instance
 (ImutableUnivocity `_applyInclusionGrant`: `rootLogId = logId`). It is an
 ordinary 32-byte id chosen by that first checkpoint — the contract has no
-hardcoded root id. Today the ES256/KS256 bootstrap scripts seed it with the
-synthetic `keccak256("authority-log")` rather than a Canopy forest root R UUID,
-so the on-chain `rootLogId` currently equals no forest R.
+hardcoded root id. On an `-01` instance that id is not free: it must be the
+id derived from the instance address (protocol ADR-0078 D1/D2), so the
+on-chain `rootLogId` equals the forest R and the synthetic
+`keccak256("authority-log")` seed is gone. Canopy's genesis check does not yet
+derive the on-chain id from R (FOR-795).
 
 **Chain binding = key binding**: arbor's register-grant root check
 (`verifyGrantChainDepth`) accepts a root grant when `grantData ==
 bootstrapConfig()` against an anchored genesis — i.e. it binds by bootstrap key,
-not by matching the on-chain `rootLogId`. Whether the on-chain root should
-instead be a forest root R UUID (vs the synthetic bootstrap id) is an open
-question — see devdocs ADR follow-up.
+not by matching the on-chain `rootLogId`. On `-01` the contract itself
+enforces that R equals the address-derived id (see **Forest root R**), so the
+two agree for any accepted first checkpoint.
 
 ## Related
 
