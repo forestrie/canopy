@@ -337,7 +337,10 @@ export function readUnprotectedLabel(
  * {@link readUnprotectedLabel} reads one label's value: any key order, a
  * later duplicate label winning, tags dropped, text valid UTF-8, nesting
  * bounded by {@link MAX_NESTING_DEPTH} for each label's value, which reads
- * as `null` when deeper, as there. A key that is an array or a map is
+ * as `null` when deeper, as there. Major type 7 values read as what they
+ * are, not as `null` as the reference does: `false`, `true`, a
+ * `CborSimple` and a `CborFloat` (only CBOR null reads as `null`), as a
+ * key or a value, so float and simple keys no longer share one entry. A key that is an array or a map is
  * skipped with its value, as there and in the reference. For a caller that
  * reads several labels; reading one, {@link readUnprotectedLabel} decodes
  * nothing else.
