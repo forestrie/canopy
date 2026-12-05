@@ -22,7 +22,9 @@ import type { ParsedDelegatedKey } from "./parsed-delegated-key.js";
 
 /**
  * @deprecated Use `intKeyedMap` from `@forestrie/encoding`. Kept exported
- * while callers on other branches still import it.
+ * while callers on other branches still import it. It no longer reads a
+ * cbor-x plain object (string keys) and throws on one: decode with
+ * `decodeCborDeterministic` first.
  *
  * @param raw - A decoded CBOR map
  * @returns Its entries, keys integers (a bigint beyond 2^53 kept exact)
