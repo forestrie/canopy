@@ -439,7 +439,7 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
   // FOR-781: an entry's unprotected header is not committed or read
   // (protocol ADR-0072 D4), so an unprotected -65800 on an ES256 entry
   // changes nothing; only an entry whose own alg is -65800 is refused.
-  it("admits an ES256 entry whose unprotected header holds -65800, endorsed and under grantData (ADR-0072 D4)", async () => {
+  it("admits an endorsed ES256 entry whose unprotected header holds -65800 (ADR-0072 D4)", async () => {
     const envelope = new Map<number, unknown>([
       [WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), new Uint8Array(2)]],
     ]);
@@ -455,13 +455,8 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
         await signEndorsedStatement(session, endorsement, envelope),
       ),
     );
-    // Root-signed, verified under grantData.
-    expectAdmitted(
-      await postStatement(
-        dataLogGrant(rootXy),
-        await signStatement(root, rootXy.slice(0, 32), envelope),
-      ),
-    );
+    // The root-signed grantData site moves to verifyEntrySignature with
+    // canopy#305 (FOR-781); its row lands there.
   });
 
   it("under an endorsement the kid must be the session x — root kid is signer_mismatch, custodian 16-byte kid is not consulted", async () => {

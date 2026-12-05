@@ -301,14 +301,7 @@ export async function registerSignedStatement(
       const statementSigOk = await verifyCoseSign1(
         statementData,
         statementVerifyKey,
-        {
-          logFailures: true,
-          logPrefix: "register-statement-payload",
-          // An entry's unprotected header is not committed (ADR-0072 D4),
-          // but this verifier still strictly decodes it (D6); only the
-          // endorsed path reads protected header and payload alone.
-          ignoreEnvelopeUnderOtherAlg: true,
-        },
+        { logFailures: true, logPrefix: "register-statement-payload" },
       );
       if (!statementSigOk) {
         return ClientErrors.invalidStatement(
