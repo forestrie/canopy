@@ -333,9 +333,10 @@ export function readUnprotectedLabel(
  * An admitted envelope's whole unprotected header, read as
  * {@link readUnprotectedLabel} reads one label's value: any key order, a
  * later duplicate label winning, tags dropped, text valid UTF-8, nesting
- * bounded by {@link MAX_NESTING_DEPTH} (the whole header is decoded, so a
- * label that {@link readUnprotectedLabel} skips may refuse it). For a caller that reads several labels;
- * reading one, {@link readUnprotectedLabel} decodes nothing else.
+ * bounded by {@link MAX_NESTING_DEPTH} for each label's value, which reads
+ * as `null` when deeper, as there. Every key is decoded, so a key nested
+ * deeper than the bound, which {@link readUnprotectedLabel} skips, refuses
+ * the header. For a caller that reads several labels; reading one, {@link readUnprotectedLabel} decodes nothing else.
  *
  * @throws {ReceiptRefusal} `envelope_malformed` when the header cannot be
  *   read
@@ -343,8 +344,26 @@ export function readUnprotectedLabel(
 export function readUnprotectedHeader(
   envelope: StatementEnvelope,
 ): Map<unknown, unknown> {
-  return walkCborItem(envelope.unprotectedItem, 0, 0, UNPROTECTED_VALUE)
-    .value as Map<unknown, unknown>;
+  const data = envelope.unprotectedItem;
+  const map = readCborHead(data, 0, UNPROTECTED_POLICY);
+  const out = new Map<unknown, unknown>();
+  let pos = map.end;
+  for (let i = 0n; i < map.arg!; i++) {
+    let key: { end: number; value: unknown };
+    try {
+      key = walkCborItem(data, pos, 0, UNPROTECTED_VALUE);
+    } catch (err) {
+      if (!(err instanceof TooDeep)) throw err;
+      throw new ReceiptRefusal(
+        "envelope_malformed",
+        `the unprotected header cannot be read: ${err.message}`,
+      );
+    }
+    const value = readBoundedValue(data, key.end);
+    out.set(key.value, value.value);
+    pos = value.end;
+  }
+  return out;
 }
 
 function envelopeMalformed(detail: string): never {

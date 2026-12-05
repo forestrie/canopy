@@ -230,7 +230,35 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
     ).toEqual(row.expect);
   });
 
-  it.each(rows(v.transparent_statements))(
+  it.each([
+    ...rows(v.transparent_statements),
+    // 394 holds a value 16 levels below it: at the bound, so both read it.
+    [
+      "394 at the nesting bound",
+      {
+        transparent_statement_hex: toHex(
+          (() => {
+            const env = readStatementEnvelope(
+              hex(v.transparent_statements[0]!.transparent_statement_hex),
+            );
+            return new Uint8Array([
+              0xd2,
+              0x84,
+              ...env.protectedItem,
+              0xa1,
+              0x19,
+              0x01,
+              0x8a,
+              ...new Uint8Array(16).fill(0x81),
+              0x00,
+              ...env.payloadItem,
+              ...env.signatureItem,
+            ]);
+          })(),
+        ),
+      },
+    ] as const,
+  ])(
     "%s: the whole unprotected header and a one-label read agree",
     (_n, row) => {
       let env: StatementEnvelope;
