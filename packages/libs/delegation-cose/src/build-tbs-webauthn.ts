@@ -6,6 +6,7 @@
  * an unaware verifier rejects rather than attempting a plain verify.
  */
 
+import { encodeCborDeterministic } from "@forestrie/encoding";
 import { DELEGATION_CONTENT_TYPE } from "./delegation-content-type.js";
 import type { DelegationInput } from "./delegation-input.js";
 import type { DelegationToBeSigned } from "./delegation-tbs.js";
@@ -13,7 +14,6 @@ import {
   buildDelegationPayloadBytes,
   buildDelegationToBeSigned,
 } from "./build-delegation-payload.js";
-import { encodeIntKeyCbor } from "./encode-int-map.js";
 import {
   COSE_ALG_ES256_WEBAUTHN,
   COSE_HEADER_ALG,
@@ -39,7 +39,7 @@ export function buildDelegationToBeSignedWebauthn(
   if (rootKid.length !== 16) {
     throw new Error("WebAuthn root kid must be 16 bytes");
   }
-  const protectedBytes = encodeIntKeyCbor(
+  const protectedBytes = encodeCborDeterministic(
     new Map<number, unknown>([
       [COSE_HEADER_ALG, COSE_ALG_ES256_WEBAUTHN],
       [COSE_HEADER_CTY, DELEGATION_CONTENT_TYPE],

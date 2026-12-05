@@ -28,14 +28,6 @@ export function appendCborText(out: number[], s: string): void {
   for (let i = 0; i < bytes.length; i++) out.push(bytes[i]!);
 }
 
-export function leftPadBytes(b: Uint8Array, length: number): Uint8Array {
-  if (b.length === length) return b;
-  if (b.length > length) return b.slice(-length);
-  const out = new Uint8Array(length);
-  out.set(b, length - b.length);
-  return out;
-}
-
 /**
  * Canonical grant v0 payload CBOR (map keys 1-6, no idtimestamp), the bytes
  * arbor rebuilds the `Sig_structure` from. The same encoding as

@@ -5,10 +5,10 @@
  * signs the checkpoint receipt, regardless of root algorithm.
  */
 
+import { encodeCborDeterministic } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
   decodeDelegatedCoseKeyFromBytes,
-  encodeIntKeyCbor,
   normalizeEs256SignatureLowS,
   parseDelegatedCoseKeyFromPayload,
   verifyOnchainDelegationSignatureEs256,
@@ -26,7 +26,7 @@ function testDelegatedCoseKey(seed: number): Uint8Array {
     x[i] = (seed + i) & 0xff;
     y[i] = (seed + 100 + i) & 0xff;
   }
-  return encodeIntKeyCbor(
+  return encodeCborDeterministic(
     new Map<number, unknown>([
       [1, 2],
       [-1, 1],

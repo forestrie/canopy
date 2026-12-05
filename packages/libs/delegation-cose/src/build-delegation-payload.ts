@@ -8,8 +8,11 @@
 import type { DelegationInput } from "./delegation-input.js";
 import type { DelegationToBeSigned } from "./delegation-tbs.js";
 import { decodeDelegatedCoseKeyFromBytes } from "./parse-delegated-cose-key.js";
-import { encodeIntKeyCbor } from "./encode-int-map.js";
-import { encodeSigStructure, UINT64_MAX } from "@forestrie/encoding";
+import {
+  encodeSigStructure,
+  UINT64_MAX,
+  encodeCborDeterministic,
+} from "@forestrie/encoding";
 import {
   PAYLOAD_CONSTRAINTS,
   PAYLOAD_DELEGATION_ID,
@@ -99,7 +102,7 @@ export function buildDelegationPayloadBytes(
   const delegatedKey = decodeDelegatedCoseKeyFromBytes(
     input.delegatedPublicKeyCbor,
   );
-  return encodeIntKeyCbor(
+  return encodeCborDeterministic(
     new Map<number, unknown>([
       [PAYLOAD_LOG_ID, input.logIdHex32],
       [PAYLOAD_MMR_START, input.mmrStart],

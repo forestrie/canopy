@@ -6,6 +6,7 @@
  * {@link extractKs256CertificateDigest}. Keys are generated per run.
  */
 
+import { encodeCborDeterministic } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
@@ -22,7 +23,6 @@ import {
   buildDelegationToBeSigned,
 } from "../src/build-delegation-payload.js";
 import { DELEGATION_CONTENT_TYPE } from "../src/delegation-content-type.js";
-import { encodeIntKeyCbor } from "../src/encode-int-map.js";
 import { decodeCoseSign1Parts } from "../src/parse-delegated-cose-key.js";
 import {
   COSE_CRV,
@@ -52,14 +52,14 @@ function signedCertificate(
   sk: Uint8Array,
   address: Uint8Array,
 ): Uint8Array {
-  const protectedBytes = encodeIntKeyCbor(
+  const protectedBytes = encodeCborDeterministic(
     new Map<number, unknown>([
       [COSE_HEADER_ALG, alg],
       [COSE_HEADER_CTY, DELEGATION_CONTENT_TYPE],
       [COSE_HEADER_KID, address],
     ]),
   );
-  const delegatedPublicKeyCbor = encodeIntKeyCbor(
+  const delegatedPublicKeyCbor = encodeCborDeterministic(
     new Map<number, unknown>([
       [COSE_KTY, COSE_KTY_EC2],
       [COSE_CRV, COSE_CRV_P256],
@@ -90,7 +90,7 @@ function signedCertificate(
 function withWebauthnEnvelope(certificate: Uint8Array): Uint8Array {
   const { protectedBytes, payloadBytes, signature } =
     decodeCoseSign1Parts(certificate);
-  return encodeIntKeyCbor([
+  return encodeCborDeterministic([
     protectedBytes,
     new Map<number, unknown>([
       [COSE_ALG_ES256_WEBAUTHN, [new Uint8Array(37), new Uint8Array(8)]],
@@ -139,7 +139,7 @@ describe("KS256 alg binding", () => {
       const { protectedBytes, payloadBytes, signature } = decodeCoseSign1Parts(
         signedCertificate(COSE_ALG_KS256, sk, address),
       );
-      const cert = encodeIntKeyCbor([
+      const cert = encodeCborDeterministic([
         protectedBytes,
         new Map<string, unknown>([[label, [new Uint8Array(37), payloadBytes]]]),
         payloadBytes,

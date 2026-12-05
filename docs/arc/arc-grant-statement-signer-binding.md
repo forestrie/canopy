@@ -21,9 +21,9 @@ Trace the code paths that ensure the **data statement** COSE **`kid`** matches *
 - Mints via **`POST /api/grants/bootstrap`**; each transparent statement’s **payload** is a Forestrie-Grant **v0** map (keys **1–6**) with **checkpoint public key in `grantData`** (64-byte **x||y** for ES256) and flags matching the auth-bootstrap shape (**`isStatementRegistrationGrant`**).
 - **`signerHexFromGrantPayload`** (`perf/lib/grant-completion.ts`) reads CBOR key **6** (`grantData`), derives the binding bytes (**first 32** when length is **64**), and hex-encodes for **`grant-pool.json`** → **`pool.signer`**. That hex is what k6 uses as **`kid`**. (**`pool.signer`** is **pool metadata**, not a wire field.)
 
-### 1.2 `encodeGrantRequest` (@canopy/encoding)
+### 1.2 `encodeGrantPayload` (@forestrie/encoding)
 
-- Emits **only** keys **1–6** (`encode-grant-request.ts`). There is **no** separate **`signer`** bstr on the grant map; **`grantData`** carries the issuer attestation for who may sign statements.
+- Emits **only** keys **1–6** (`grant-codec.ts`). There is **no** separate **`signer`** bstr on the grant map; **`grantData`** carries the issuer attestation for who may sign statements.
 
 ---
 

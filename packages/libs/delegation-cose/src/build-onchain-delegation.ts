@@ -28,9 +28,9 @@ import {
   base64UrlEncode,
   encodeSigStructure,
   toUint64,
+  encodeCborDeterministic,
 } from "@forestrie/encoding";
 import { bytesEqual, toArrayBuffer } from "./bytes-utils.js";
-import { encodeIntKeyCbor } from "./encode-int-map.js";
 import type { Ks256VerifyHooks } from "./ks256-verify-hooks.js";
 import { recoverKs256Signer } from "./recover-ks256-signer.js";
 import {
@@ -140,7 +140,7 @@ function buildOnchainDelegationToBeSignedWithAlg(
   if (input.delegatedKeyX.length !== 32 || input.delegatedKeyY.length !== 32) {
     throw new Error("delegated key coordinates must be 32 bytes each");
   }
-  const protectedHeader = encodeIntKeyCbor(
+  const protectedHeader = encodeCborDeterministic(
     new Map<number, unknown>([[COSE_HEADER_ALG, alg]]),
   );
   const logId32 = logId32FromHex(input.logIdHex);

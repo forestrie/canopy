@@ -35,15 +35,6 @@ export {
 } from "./decode-protected-header.js";
 export { encodeSigStructure } from "./encode-sig-structure.js";
 export {
-  encodeGrantRequest,
-  GRANT_REQUEST_KEYS,
-  type GrantRequestInput,
-} from "./encode-grant-request.js";
-export {
-  encodeProblemDetailsCbor,
-  type ProblemDetail,
-} from "./problem-details.js";
-export {
   COSE_ALG,
   COSE_CTY,
   COSE_CWT_CLAIMS,
@@ -131,7 +122,6 @@ export {
   appendCborBstr,
   appendCborText,
   encodeGrantPayloadV0Canonical,
-  leftPadBytes,
 } from "./grant-payload-canonical.js";
 /** The one CBOR head writer (shortest form, full uint64 range). */
 export { appendHead, encodeHead } from "./cbor-head.js";

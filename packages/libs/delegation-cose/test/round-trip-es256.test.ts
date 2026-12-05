@@ -8,6 +8,7 @@ import {
   decodeCborDeterministic,
   intKeyedMap,
   verifyCoseSign1,
+  encodeCborDeterministic,
 } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
@@ -24,7 +25,6 @@ import {
   COSE_Y,
   PAYLOAD_DELEGATED_KEY,
 } from "../src/payload-labels.js";
-import { encodeIntKeyCbor } from "../src/encode-int-map.js";
 import { decodeCoseSign1Parts } from "../src/parse-delegated-cose-key.js";
 
 /** Build a valid delegated EC2 P-256 COSE_Key CBOR blob for test inputs. */
@@ -39,7 +39,7 @@ async function generateDelegatedPublicKeyCbor(): Promise<Uint8Array> {
   );
   const x = raw.slice(1, 33);
   const y = raw.slice(33, 65);
-  return encodeIntKeyCbor(
+  return encodeCborDeterministic(
     new Map<number, unknown>([
       [COSE_KTY, COSE_KTY_EC2],
       [COSE_CRV, COSE_CRV_P256],

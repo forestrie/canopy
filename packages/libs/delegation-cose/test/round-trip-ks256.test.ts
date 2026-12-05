@@ -3,12 +3,12 @@
  * when the root address has contract code (delegation-coordinator RPC path).
  */
 
+import { encodeCborDeterministic } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
   buildDelegationCertificateKs256,
   verifyDelegationCertificateKs256,
 } from "../src/index.js";
-import { encodeIntKeyCbor } from "../src/encode-int-map.js";
 import {
   COSE_CRV,
   COSE_CRV_P256,
@@ -30,7 +30,7 @@ async function generateDelegatedPublicKeyCbor(): Promise<Uint8Array> {
   const raw = new Uint8Array(
     await crypto.subtle.exportKey("raw", keyPair.publicKey),
   );
-  return encodeIntKeyCbor(
+  return encodeCborDeterministic(
     new Map<number, unknown>([
       [COSE_KTY, COSE_KTY_EC2],
       [COSE_CRV, COSE_CRV_P256],

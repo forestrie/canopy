@@ -5,6 +5,7 @@
  * [delegationcert ES256](https://github.com/forestrie/arbor/tree/main/services/pkgs/delegationcert).
  */
 
+import { encodeCborDeterministic } from "@forestrie/encoding";
 import { DELEGATION_CONTENT_TYPE } from "./delegation-content-type.js";
 import type { DelegationInput } from "./delegation-input.js";
 import type { DelegationToBeSigned } from "./delegation-tbs.js";
@@ -12,7 +13,6 @@ import {
   buildDelegationPayloadBytes,
   buildDelegationToBeSigned,
 } from "./build-delegation-payload.js";
-import { encodeIntKeyCbor } from "./encode-int-map.js";
 import {
   COSE_ALG_ES256,
   COSE_HEADER_ALG,
@@ -50,7 +50,7 @@ export function buildDelegationToBeSignedEs256(
   if (rootKid.length !== 16) {
     throw new Error("ES256 root kid must be 16 bytes");
   }
-  const protectedBytes = encodeIntKeyCbor(
+  const protectedBytes = encodeCborDeterministic(
     new Map<number, unknown>([
       [COSE_HEADER_ALG, COSE_ALG_ES256],
       [COSE_HEADER_CTY, DELEGATION_CONTENT_TYPE],

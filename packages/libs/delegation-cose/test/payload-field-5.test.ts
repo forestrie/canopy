@@ -5,13 +5,15 @@
  * and plan-0024 BYOK checkpoint seal RCA.
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import {
+  decodeCborDeterministic,
+  encodeCborDeterministic,
+} from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
   assertDelegatedKeyInCertificate,
   parseDelegatedCoseKeyFromPayload,
 } from "../src/index.js";
-import { encodeIntKeyCbor } from "../src/encode-int-map.js";
 import {
   COSE_CRV,
   COSE_CRV_P256,
@@ -23,7 +25,7 @@ import {
 
 describe("delegated COSE_Key payload field 5", () => {
   it("rejects bstr field 5", () => {
-    const keyBytes = encodeIntKeyCbor(
+    const keyBytes = encodeCborDeterministic(
       new Map<number, unknown>([
         [COSE_KTY, COSE_KTY_EC2],
         [COSE_CRV, COSE_CRV_P256],
@@ -79,7 +81,7 @@ describe("delegated COSE_Key payload field 5", () => {
 
 describe("assertDelegatedKeyInCertificate", () => {
   it("throws on malformed certificate array", () => {
-    const bad = encodeIntKeyCbor([1, 2, 3]);
+    const bad = encodeCborDeterministic([1, 2, 3]);
     expect(() => assertDelegatedKeyInCertificate(bad)).toThrow(/COSE_Sign1/);
   });
 });
