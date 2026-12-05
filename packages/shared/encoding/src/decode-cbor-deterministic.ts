@@ -78,8 +78,9 @@ export class CborFloat {
  *
  * - Any item: `shortest_form`, `indefinite_length`, `malformed` (reserved
  *   additional information, a break code, a two-byte simple value below 32,
- *   a protected header that is not a map), `truncated`, `trailing_bytes`,
- *   `key_order`, `duplicate_key`, `invalid_utf8`, `nesting_too_deep`.
+ *   a text string that is not UTF-8, a protected header that is not a map),
+ *   `truncated`, `trailing_bytes`, `key_order`, `duplicate_key`,
+ *   `nesting_too_deep`.
  * - A protected header's labels (ADR-0072 D6.2 and D6.4): `label_type` (a
  *   label neither an integer nor a text string), `key_beyond_int64`,
  *   `crit_invalid` (`crit` not a non-empty array of labels present in the
@@ -95,7 +96,6 @@ export type CborDecodeReason =
   | "trailing_bytes"
   | "key_order"
   | "duplicate_key"
-  | "invalid_utf8"
   | "nesting_too_deep"
   | "label_type"
   | "key_beyond_int64"
@@ -511,7 +511,7 @@ function decodeUtf8(bytes: Uint8Array): string {
     );
   } catch {
     throw new CborDecodeError(
-      "invalid_utf8",
+      "malformed",
       "decodeCbor: text string is not valid UTF-8",
     );
   }
