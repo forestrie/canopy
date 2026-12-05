@@ -21,6 +21,7 @@
  * pins this verifier and the Go builder to the same bytes.
  */
 
+import { bytesEqual } from "./bytes-equal.js";
 import { decodeCborDeterministic } from "./decode-cbor-deterministic.js";
 import { decodeCoseSign1 } from "./decode-cose-sign1.js";
 import {
@@ -69,13 +70,6 @@ export interface VerifyDelegateKeyVoucherOptions
 export type VerifyDelegateKeyVoucherResult =
   | { ok: true; notAfter?: number }
   | { ok: false; reason: string };
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a[i]! ^ b[i]!;
-  return diff === 0;
-}
 
 /** Claim 4 as a safe integer of Unix seconds, or null when malformed. */
 function decodeNotAfter(raw: unknown): number | null {

@@ -5,15 +5,17 @@
  * reject, as arbor's sealer (Go `uint64`) decodes it.
  */
 
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import {
+  encodeCborDeterministic,
+  COSE_CRV_P256,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_KTY,
+  COSE_KTY_EC2,
+} from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
-  COSE_CRV,
-  COSE_CRV_P256,
-  COSE_KTY,
-  COSE_KTY_EC2,
-  COSE_X,
-  COSE_Y,
   buildDelegationCertificateEs256,
   parseDelegationCertificate,
   type DelegationInput,
@@ -36,10 +38,10 @@ async function delegatedKeyCbor(): Promise<Uint8Array> {
   );
   return encodeCborDeterministic(
     new Map<number, unknown>([
-      [COSE_KTY, COSE_KTY_EC2],
-      [COSE_CRV, COSE_CRV_P256],
-      [COSE_X, raw.slice(1, 33)],
-      [COSE_Y, raw.slice(33, 65)],
+      [COSE_KEY_KTY, COSE_KTY_EC2],
+      [COSE_EC2_CRV, COSE_CRV_P256],
+      [COSE_EC2_X, raw.slice(1, 33)],
+      [COSE_EC2_Y, raw.slice(33, 65)],
     ]),
   );
 }

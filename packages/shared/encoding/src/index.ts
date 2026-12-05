@@ -61,6 +61,15 @@ export {
   VDP_CONSISTENCY_PROOF_KEY,
   VDP_INCLUSION_PROOF_KEY,
 } from "./cose-labels.js";
+export {
+  COSE_CRV_P256,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_ALG,
+  COSE_KEY_KTY,
+  COSE_KTY_EC2,
+} from "./cose-key-labels.js";
 export { readProtectedTreeSize2 } from "./cose-protected-tree-size.js";
 export { encodeCoseSign1Statement } from "./encode-cose-sign1-statement.js";
 export { signCoseSign1Statement } from "./sign-cose-sign1-statement.js";
@@ -127,6 +136,8 @@ export {
 export { appendHead, encodeHead } from "./cbor-head.js";
 /** Byte concatenation shared by the writers and receipt-verify. */
 export { concatBytes } from "./concat-bytes.js";
+/** The one byte-array equality for canopy's packages. */
+export { bytesEqual } from "./bytes-equal.js";
 /** Grant maxHeight / minGrowth conversion (shared with receipt-verify). */
 export { grantUintFromCbor, grantUintToCbor } from "./grant-uint.js";
 

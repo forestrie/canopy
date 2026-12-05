@@ -6,14 +6,25 @@
  * {@link extractKs256CertificateDigest}. Keys are generated per run.
  */
 
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import {
+  encodeCborDeterministic,
+  COSE_ALG_ES256,
+  COSE_ALG_ES256_WEBAUTHN,
+  COSE_ALG_KS256,
+  COSE_CRV_P256,
+  COSE_KTY_EC2,
+  COSE_CTY,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_KTY,
+  COSE_KID,
+  COSE_LABEL_ALG,
+} from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import { secp256k1 } from "@noble/curves/secp256k1";
 import { keccak_256 } from "@noble/hashes/sha3";
 import {
-  COSE_ALG_ES256,
-  COSE_ALG_ES256_WEBAUTHN,
-  COSE_ALG_KS256,
   extractKs256CertificateDigest,
   verifyDelegationCertificateKs256,
 } from "../src/index.js";
@@ -24,17 +35,6 @@ import {
 } from "../src/build-delegation-payload.js";
 import { DELEGATION_CONTENT_TYPE } from "../src/delegation-content-type.js";
 import { decodeCoseSign1Parts } from "../src/parse-delegated-cose-key.js";
-import {
-  COSE_CRV,
-  COSE_CRV_P256,
-  COSE_HEADER_ALG,
-  COSE_HEADER_CTY,
-  COSE_HEADER_KID,
-  COSE_KTY,
-  COSE_KTY_EC2,
-  COSE_X,
-  COSE_Y,
-} from "../src/payload-labels.js";
 
 /** A fresh secp256k1 root and its 20-byte address. */
 function newRoot(): { sk: Uint8Array; address: Uint8Array } {
@@ -54,17 +54,17 @@ function signedCertificate(
 ): Uint8Array {
   const protectedBytes = encodeCborDeterministic(
     new Map<number, unknown>([
-      [COSE_HEADER_ALG, alg],
-      [COSE_HEADER_CTY, DELEGATION_CONTENT_TYPE],
-      [COSE_HEADER_KID, address],
+      [COSE_LABEL_ALG, alg],
+      [COSE_CTY, DELEGATION_CONTENT_TYPE],
+      [COSE_KID, address],
     ]),
   );
   const delegatedPublicKeyCbor = encodeCborDeterministic(
     new Map<number, unknown>([
-      [COSE_KTY, COSE_KTY_EC2],
-      [COSE_CRV, COSE_CRV_P256],
-      [COSE_X, new Uint8Array(32).fill(1)],
-      [COSE_Y, new Uint8Array(32).fill(2)],
+      [COSE_KEY_KTY, COSE_KTY_EC2],
+      [COSE_EC2_CRV, COSE_CRV_P256],
+      [COSE_EC2_X, new Uint8Array(32).fill(1)],
+      [COSE_EC2_Y, new Uint8Array(32).fill(2)],
     ]),
   );
   const payloadBytes = buildDelegationPayloadBytes({

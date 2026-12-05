@@ -1,5 +1,6 @@
-import { decodeCborDeterministic, intKeyedMap } from "@forestrie/encoding";
 import {
+  decodeCborDeterministic,
+  intKeyedMap,
   COSE_ALG_ES256,
   COSE_CRV_P256,
   COSE_EC2_CRV,
@@ -8,7 +9,7 @@ import {
   COSE_KEY_ALG,
   COSE_KEY_KTY,
   COSE_KTY_EC2,
-} from "./cose-key.js";
+} from "@forestrie/encoding";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
   FOREST_GENESIS_LABEL_GENESIS_ALG,

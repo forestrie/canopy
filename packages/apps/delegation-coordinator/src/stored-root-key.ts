@@ -7,7 +7,7 @@
  * same root.
  */
 
-import { COSE_ALG_ES256, COSE_ALG_KS256 } from "./types/trust-root-response.js";
+import { COSE_ALG_ES256, COSE_ALG_KS256 } from "@forestrie/encoding";
 
 /**
  * @param alg the stored `alg` column: `"ES256"`, `"-7"` or `"-65799"`.

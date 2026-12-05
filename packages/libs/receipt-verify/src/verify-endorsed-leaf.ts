@@ -30,6 +30,8 @@ import {
   COSE_LABEL_SESSION_KEY_ENDORSEMENT,
   WEBAUTHN_ENVELOPE_LABEL,
   encodeSigStructure,
+  COSE_KID,
+  bytesEqual,
 } from "@forestrie/encoding";
 import { importEs256PublicKeyFromGrantDataXy64 } from "./decode-trust-root-cbor.js";
 import { decodeInclusionReceipt, readTsLeafData } from "./inclusion-receipt.js";
@@ -48,9 +50,6 @@ import {
   unprotectedIntegerLabels,
 } from "./statement-entry-digest.js";
 import { verifyReceiptOfflineWithKeys } from "./verify-grant-receipt-offline.js";
-
-/** COSE header label for key id (kid). */
-const COSE_KID = 4;
 
 export interface VerifyEndorsedLeafInput {
   /**
@@ -233,13 +232,6 @@ export async function verifyEntrySignature(
  */
 function readKid(item: Uint8Array | null): Uint8Array | null {
   return item === null ? null : protectedByteStringContent(item);
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a[i]! ^ b[i]!;
-  return d === 0;
 }
 
 /**

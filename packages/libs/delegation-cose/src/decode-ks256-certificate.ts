@@ -10,17 +10,15 @@ import {
   decodeCborDeterministic,
   encodeSigStructure,
   intKeyedMap,
+  COSE_ALG_ES256_WEBAUTHN,
+  COSE_ALG_KS256,
+  COSE_KID,
+  COSE_LABEL_ALG,
 } from "@forestrie/encoding";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { bytesFromUnknown } from "./bytes-utils.js";
 import type { Ks256CertificateDigest } from "./ks256-certificate-digest.js";
 import { decodeCoseSign1Parts } from "./parse-delegated-cose-key.js";
-import {
-  COSE_ALG_ES256_WEBAUTHN,
-  COSE_ALG_KS256,
-  COSE_HEADER_ALG,
-  COSE_HEADER_KID,
-} from "./payload-labels.js";
 
 /**
  * Extract the root address, digest and signature from a KS256 delegation
@@ -68,7 +66,7 @@ export function decodeKs256Certificate(certificate: Uint8Array): Ks256Decoded {
   const protectedMap = intKeyedMap(decodeCborDeterministic(protectedBytes));
   // The alg must be the CBOR integer itself, as arbor's strict decode
   // requires: no coercion of a text or other-typed value.
-  const alg = protectedMap.get(COSE_HEADER_ALG);
+  const alg = protectedMap.get(COSE_LABEL_ALG);
   if (alg !== COSE_ALG_KS256 && alg !== BigInt(COSE_ALG_KS256)) {
     return {
       ok: false,
@@ -91,7 +89,7 @@ export function decodeKs256Certificate(certificate: Uint8Array): Ks256Decoded {
   );
   return {
     ok: true,
-    kid: protectedMap.get(COSE_HEADER_KID),
+    kid: protectedMap.get(COSE_KID),
     digest,
     signature,
   };

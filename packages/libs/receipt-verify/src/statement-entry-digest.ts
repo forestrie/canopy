@@ -22,12 +22,15 @@
  *
  * Mirrors `statement_envelope` in protocol `scripts/check-vectors.py`.
  */
-import { COSE_ALG_ES256_WEBAUTHN, concatBytes } from "@forestrie/encoding";
+import {
+  COSE_ALG_ES256_WEBAUTHN,
+  concatBytes,
+  COSE_LABEL_ALG,
+} from "@forestrie/encoding";
 import { ReceiptRefusal } from "./receipt-refusal.js";
 
 /** Nesting below a protected-header label's value (ADR-0072 D6). */
 const NESTING_LIMIT = 16;
-const COSE_LABEL_ALG = 1;
 
 /** The four elements of a Signed Statement, each as submitted. */
 export type StatementEnvelope = {
@@ -333,7 +336,10 @@ export function protectedHeaderItem(
   envelope: StatementEnvelope,
   label: number,
 ): Uint8Array | null {
-  return walkProtectedHeader(envelope.protectedHeader).get(`i${label}`) ?? null;
+  return (
+    walkSubmittedProtectedHeader(envelope.protectedHeader).get(`i${label}`) ??
+    null
+  );
 }
 
 /**
@@ -341,7 +347,7 @@ export function protectedHeaderItem(
  * (D4: a tagged alg is left out).
  */
 function submittedProtectedAlg(content: Uint8Array): bigint | null {
-  const item = walkProtectedHeader(content).get(`i${COSE_LABEL_ALG}`);
+  const item = walkSubmittedProtectedHeader(content).get(`i${COSE_LABEL_ALG}`);
   if (item === undefined || item[0]! >> 5 === 6) return null;
   const value = new LenientReader(item).validItem(0);
   return typeof value === "bigint" ? value : null;
@@ -350,11 +356,14 @@ function submittedProtectedAlg(content: Uint8Array): bigint | null {
 /**
  * Walk the protected header as submitted (V33) and return each label's
  * value as its own encoded item, keyed `i<n>` for an integer label and
- * `t<s>` for a text one.
+ * `t<s>` for a text one. Not `@forestrie/encoding`'s `walkProtectedHeader`,
+ * which applies the receipt rule (ADR-0075) to a receipt's header.
  *
  * @throws {ReceiptRefusal} `protected_header_invalid`
  */
-function walkProtectedHeader(content: Uint8Array): Map<string, Uint8Array> {
+function walkSubmittedProtectedHeader(
+  content: Uint8Array,
+): Map<string, Uint8Array> {
   try {
     const r = new LenientReader(content);
     const h = r.head();

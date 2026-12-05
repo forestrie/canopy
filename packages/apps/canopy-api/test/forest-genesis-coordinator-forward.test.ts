@@ -2,11 +2,14 @@
  * Genesis one-shot coordinator forward (plan-0037 / FOR-100).
  */
 
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import {
+  encodeCborDeterministic,
+  COSE_ALG_ES256,
+  COSE_ALG_KS256,
+} from "@forestrie/encoding";
 import { decodeCborAsObject } from "./helpers/cbor-decode-object.js";
 import { env } from "cloudflare:test";
 import { describe, expect, it, vi } from "vitest";
-import { COSE_ALG_ES256, COSE_ALG_KS256 } from "../src/cose/cose-key.js";
 import {
   buildCoordinatorPublicRootBody,
   forwardCoordinatorRegistration,

@@ -504,7 +504,7 @@ not.
 
 | Gap | Impact | Workaround today | Planned |
 | --- | ------ | ---------------- | ------- |
-| No `sign-statement` CLI | Cannot build a valid COSE Sign1 + `kid` from curl alone (`scripts/gen-cose-sign1.ts` is **legacy** — empty protected header, no `kid`, does not satisfy the statement contract) | Use the library encoder `encodeCoseSign1Statement` (`@canopy/encoding`), or organizer pre-signs / Custodian + e2e helpers | `sign-statement` script |
+| No `sign-statement` CLI | Cannot build a valid COSE Sign1 + `kid` from curl alone (the legacy `scripts/gen-cose-sign1.ts`, whose statement had an empty protected header and no `kid`, was removed) | Use the library encoder `encodeCoseSign1Statement` (`@canopy/encoding`), or organizer pre-signs / Custodian + e2e helpers | `sign-statement` script |
 | ~~No `create-receipt` CLI~~ **Shipped** | — | `pnpm --filter @canopy/scripts create-receipt …` — local `.log`/`.sth` → receipt, and `--univocity` chain-anchored check ([Step 9](#step-9--self-create-a-receipt-from-local-content)); library `buildReceiptOffline` / `computeAccumulatorPeak` in `@forestrie/receipt-verify` | Done |
 | No public massif/checkpoint download | Participants cannot fetch log content for Step 9 themselves (`.log`/`.sth` blobs live in internal R2) | Organizers distribute the blobs directly | Public `GET` endpoint for massif + checkpoint blobs |
 | ~~No `verify-receipt` CLI~~ **Shipped** | — | `pnpm --filter @canopy/scripts verify-grant-receipt …` (real offline verify); `pnpm --filter @forestrie/receipt-verify test` (zero-secret); `decode-receipt` for structure | Done (ADR-0045) |

@@ -3,10 +3,14 @@
  * Caller must already enforce {@link curatorAdminBearerOrUnauthorized}.
  */
 
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import {
+  encodeCborDeterministic,
+  COSE_ALG_ES256,
+  COSE_ALG_KS256,
+  bytesEqual,
+} from "@forestrie/encoding";
 import type { Address } from "viem";
 
-import { COSE_ALG_ES256, COSE_ALG_KS256 } from "../cose/cose-key.js";
 import {
   logIdToStorageSegment,
   logIdToWireBytes,
@@ -15,10 +19,7 @@ import {
 import { parseCborBody } from "../cbor-api/cbor-request.js";
 import { requireContentTypeCbor } from "../cbor-api/cbor-response.js";
 import { ClientErrors, ServerErrors } from "../cbor-api/problem-details.js";
-import {
-  decodeBodyAsIntKeyMap,
-  bytesEqual,
-} from "../cbor-api/cbor-map-utils.js";
+import { decodeBodyAsIntKeyMap } from "../cbor-api/cbor-map-utils.js";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
   FOREST_GENESIS_LABEL_BOOTSTRAP_LOG_ID,
@@ -43,6 +44,7 @@ import {
   parseUnivocityAddrRequired,
   type ForestGenesisChainBinding,
 } from "./genesis-wire.js";
+import { parseGenesisAlg } from "./parse-genesis-alg.js";
 import { isSupportedChainIdForEnv } from "../env/supported-chains-for-env.js";
 import type { SupportedChainsEnv } from "../env/supported-chains-for-env.js";
 import { verifyUnivocityDeployment } from "../onboarding/univocity-deployment-gate.js";
@@ -92,15 +94,6 @@ const V2_KEYS = new Set<number | bigint>([
   FOREST_GENESIS_LABEL_UNIVOCITY_VARIANT,
   FOREST_GENESIS_LABEL_UNIVOCITY_DEPLOYER,
 ]);
-
-function parseGenesisAlg(raw: unknown): number | "invalid" {
-  if (typeof raw === "number" && Number.isInteger(raw)) return raw;
-  if (typeof raw === "bigint") {
-    const n = Number(raw);
-    return Number.isSafeInteger(n) ? n : "invalid";
-  }
-  return "invalid";
-}
 
 function validateBootstrapLogId(
   m: ReadonlyMap<number | bigint, unknown>,
@@ -197,7 +190,7 @@ function buildV2GenesisOut(
   },
 ): Map<number, unknown> | Response {
   const genesisAlg = parseGenesisAlg(m.get(FOREST_GENESIS_LABEL_GENESIS_ALG));
-  if (genesisAlg === "invalid") {
+  if (genesisAlg === null) {
     return ClientErrors.badRequest(
       "genesisAlg (-68014) must be ES256 (-7) or KS256 (-65799)",
     );

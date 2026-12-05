@@ -1,6 +1,6 @@
+import { COSE_ALG_ES256 } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
-  COSE_ALG_ES256,
   decodeBootstrapConfigResult,
   decodeRootLogIdResult,
   validBootstrapIdentity,

@@ -11,6 +11,8 @@ import {
   decodeCborDeterministic,
   encodeCborDeterministic,
   encodeSigStructure,
+  COSE_ALG_ES256,
+  COSE_ALG_KS256,
 } from "@forestrie/encoding";
 import { env } from "cloudflare:test";
 import { describe, expect, it, vi, afterEach } from "vitest";
@@ -48,8 +50,6 @@ import {
 } from "../src/onboarding/onboard-attestation.js";
 import { onboardAttestationClaimKey } from "../src/onboarding/onboard-attestation-claim.js";
 import {
-  COSE_ALG_ES256,
-  COSE_ALG_KS256,
   bootstrapConfigCallData,
   rootLogIdCallData,
 } from "../src/onboarding/univocity-identity-probe.js";

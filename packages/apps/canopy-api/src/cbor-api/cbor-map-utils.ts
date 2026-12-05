@@ -21,11 +21,9 @@ export function decodeBodyAsIntKeyMap(
   }
 }
 
-export function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.byteLength !== b.byteLength) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) {
-    diff |= a[i]! ^ b[i]!;
-  }
-  return diff === 0;
-}
+/**
+ * @deprecated Import `bytesEqual` from `@forestrie/encoding`. This
+ * re-export stays only for files that another open branch also edits; it
+ * goes once that branch merges.
+ */
+export { bytesEqual } from "@forestrie/encoding";

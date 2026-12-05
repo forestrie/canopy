@@ -21,18 +21,7 @@ export type {
 } from "./build-delegation-certificate-webauthn.js";
 
 export { DELEGATION_CONTENT_TYPE } from "./delegation-content-type.js";
-export {
-  COSE_ALG_ES256,
-  COSE_ALG_ES256_WEBAUTHN,
-  COSE_ALG_KS256,
-  COSE_CRV,
-  COSE_CRV_P256,
-  COSE_KTY,
-  COSE_KTY_EC2,
-  COSE_X,
-  COSE_Y,
-  PAYLOAD_DELEGATED_KEY,
-} from "./payload-labels.js";
+export { PAYLOAD_DELEGATED_KEY } from "./payload-labels.js";
 
 export type {
   OnchainDelegationInput,

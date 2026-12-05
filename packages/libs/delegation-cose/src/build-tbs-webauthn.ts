@@ -6,7 +6,13 @@
  * an unaware verifier rejects rather than attempting a plain verify.
  */
 
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import {
+  encodeCborDeterministic,
+  COSE_ALG_ES256_WEBAUTHN,
+  COSE_CTY,
+  COSE_KID,
+  COSE_LABEL_ALG,
+} from "@forestrie/encoding";
 import { DELEGATION_CONTENT_TYPE } from "./delegation-content-type.js";
 import type { DelegationInput } from "./delegation-input.js";
 import type { DelegationToBeSigned } from "./delegation-tbs.js";
@@ -14,12 +20,6 @@ import {
   buildDelegationPayloadBytes,
   buildDelegationToBeSigned,
 } from "./build-delegation-payload.js";
-import {
-  COSE_ALG_ES256_WEBAUTHN,
-  COSE_HEADER_ALG,
-  COSE_HEADER_CTY,
-  COSE_HEADER_KID,
-} from "./payload-labels.js";
 
 /**
  * Build the ES256_WEBAUTHN delegation certificate TBS: protected header,
@@ -41,9 +41,9 @@ export function buildDelegationToBeSignedWebauthn(
   }
   const protectedBytes = encodeCborDeterministic(
     new Map<number, unknown>([
-      [COSE_HEADER_ALG, COSE_ALG_ES256_WEBAUTHN],
-      [COSE_HEADER_CTY, DELEGATION_CONTENT_TYPE],
-      [COSE_HEADER_KID, rootKid],
+      [COSE_LABEL_ALG, COSE_ALG_ES256_WEBAUTHN],
+      [COSE_CTY, DELEGATION_CONTENT_TYPE],
+      [COSE_KID, rootKid],
     ]),
   );
   const payloadBytes = buildDelegationPayloadBytes(input);

@@ -6,7 +6,15 @@
  * on delegation certs uses verifyKs256DelegationCert (keccak + ecrecover/ERC-1271).
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import {
+  decodeCborDeterministic,
+  COSE_CRV_P256,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_KTY,
+  COSE_KTY_EC2,
+} from "@forestrie/encoding";
 import {
   COSE_ALG_ES256,
   decodeCoseSign1,
@@ -23,18 +31,6 @@ export type { DelegationVerifyResult, ResolveReceiptResult } from "./types.js";
 
 /** Unprotected header label for delegation certificate (sealer embeds via Custodian per-log delegation). */
 export const DELEGATION_CERT_LABEL = 1000;
-
-/** COSE_Key labels per RFC 9052. */
-const COSE_KEY_KTY = 1;
-const COSE_KEY_CRV = -1;
-const COSE_KEY_X = -2;
-const COSE_KEY_Y = -3;
-
-/** COSE key type EC2. */
-const COSE_KTY_EC2 = 2;
-
-/** COSE curve P-256 (secp256r1). */
-const COSE_CRV_P256 = 1;
 
 /** Delegation payload label for delegated key. */
 const PAYLOAD_DELEGATED_KEY = 5;
@@ -70,11 +66,11 @@ function parseCoseKeyEC2(keyMap: unknown): {
   const kty = getValue(COSE_KEY_KTY);
   if (kty !== COSE_KTY_EC2 && kty !== BigInt(COSE_KTY_EC2)) return null;
 
-  const crv = getValue(COSE_KEY_CRV);
+  const crv = getValue(COSE_EC2_CRV);
   if (crv !== COSE_CRV_P256 && crv !== BigInt(COSE_CRV_P256)) return null;
 
-  const x = getValue(COSE_KEY_X);
-  const y = getValue(COSE_KEY_Y);
+  const x = getValue(COSE_EC2_X);
+  const y = getValue(COSE_EC2_Y);
   if (!(x instanceof Uint8Array) || x.length !== 32) return null;
   if (!(y instanceof Uint8Array) || y.length !== 32) return null;
 

@@ -9,9 +9,13 @@
  * @deprecated Superseded by validate-byok-certificate.ts; kept for import paths.
  */
 
-import { decodeCborDeterministic, intKeyedMap } from "@forestrie/encoding";
 import {
+  decodeCborDeterministic,
+  intKeyedMap,
   COSE_ALG_KS256,
+  bytesEqual,
+} from "@forestrie/encoding";
+import {
   decodeCoseSign1Parts,
   decodeDelegatedCoseKeyFromBytes,
   parseDelegatedCoseKeyFromPayload,
@@ -57,15 +61,6 @@ function toArrayBuffer(bytes: Uint8Array): ArrayBuffer {
     bytes.byteOffset,
     bytes.byteOffset + bytes.byteLength,
   ) as ArrayBuffer;
-}
-
-/** Constant-time byte equality. */
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return false;
-  }
-  return true;
 }
 
 /** Normalize unknown errors into {@link ByokMaterialValidationError}. */

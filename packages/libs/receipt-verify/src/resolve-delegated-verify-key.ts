@@ -41,6 +41,12 @@ import {
   decodeCoseSign1,
   toUint64,
   verifyCoseSign1WithParsedKey,
+  COSE_CRV_P256,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_KTY,
+  COSE_KTY_EC2,
 } from "@forestrie/encoding";
 import { toSafeUint } from "@forestrie/delegation-cose";
 import { isParsedKs256RootKey, type RootVerifyKey } from "./root-verify-key.js";
@@ -51,14 +57,6 @@ import {
 
 /** Unprotected header label carrying the delegation certificate. */
 const DELEGATION_CERT_LABEL = 1000;
-
-/** COSE_Key labels (RFC 9052) and EC2/P-256 constants. */
-const COSE_KEY_KTY = 1;
-const COSE_KEY_CRV = -1;
-const COSE_KEY_X = -2;
-const COSE_KEY_Y = -3;
-const COSE_KTY_EC2 = 2;
-const COSE_CRV_P256 = 1;
 
 /** Delegation-cert payload labels (must match @forestrie/delegation-cose). */
 const PAYLOAD_MMR_START = 3;
@@ -147,11 +145,11 @@ function parseCoseKeyEC2(
 
   const kty = get(COSE_KEY_KTY);
   if (kty !== COSE_KTY_EC2 && kty !== BigInt(COSE_KTY_EC2)) return null;
-  const crv = get(COSE_KEY_CRV);
+  const crv = get(COSE_EC2_CRV);
   if (crv !== COSE_CRV_P256 && crv !== BigInt(COSE_CRV_P256)) return null;
 
-  const x = get(COSE_KEY_X);
-  const y = get(COSE_KEY_Y);
+  const x = get(COSE_EC2_X);
+  const y = get(COSE_EC2_Y);
   if (!(x instanceof Uint8Array) || x.length !== 32) return null;
   if (!(y instanceof Uint8Array) || y.length !== 32) return null;
   return { x, y };

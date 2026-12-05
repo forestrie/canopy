@@ -37,6 +37,7 @@ import {
   verifyCoseSign1WithParsedKey,
   WEBAUTHN_ENVELOPE_LABEL,
   type ParsedVerifyKey,
+  bytesEqual,
 } from "@forestrie/encoding";
 import { importEs256PublicKeyFromGrantDataXy64 } from "./decode-trust-root-cbor.js";
 
@@ -423,11 +424,4 @@ function envelopeFlags(
     return null;
   }
   return authenticatorData[32]!;
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  let d = 0;
-  for (let i = 0; i < a.length; i++) d |= a[i]! ^ b[i]!;
-  return d === 0;
 }

@@ -9,17 +9,15 @@ import {
   decodeCborDeterministic,
   intKeyedMap,
   readCoseSign1,
+  COSE_CRV_P256,
+  COSE_EC2_CRV,
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  COSE_KEY_KTY,
+  COSE_KTY_EC2,
 } from "@forestrie/encoding";
 import { bytesFromUnknown } from "./bytes-utils.js";
-import {
-  COSE_CRV,
-  COSE_CRV_P256,
-  COSE_KTY,
-  COSE_KTY_EC2,
-  COSE_X,
-  COSE_Y,
-  PAYLOAD_DELEGATED_KEY,
-} from "./payload-labels.js";
+import { PAYLOAD_DELEGATED_KEY } from "./payload-labels.js";
 import type { ParsedDelegatedKey } from "./parsed-delegated-key.js";
 
 /**
@@ -52,16 +50,16 @@ export function parseDelegatedCoseKeyFromPayload(
     );
   }
   const m = intKeyedMap(raw);
-  const kty = Number(m.get(COSE_KTY));
+  const kty = Number(m.get(COSE_KEY_KTY));
   if (kty !== COSE_KTY_EC2) {
     throw new Error("delegated public key: expected kty EC2");
   }
-  const crv = Number(m.get(COSE_CRV));
+  const crv = Number(m.get(COSE_EC2_CRV));
   if (crv !== COSE_CRV_P256) {
     throw new Error("delegated public key: unsupported crv");
   }
-  const x = bytesFromUnknown(m.get(COSE_X), "delegated key x");
-  const y = bytesFromUnknown(m.get(COSE_Y), "delegated key y");
+  const x = bytesFromUnknown(m.get(COSE_EC2_X), "delegated key x");
+  const y = bytesFromUnknown(m.get(COSE_EC2_Y), "delegated key y");
   if (x.length !== 32 || y.length !== 32) {
     throw new Error("delegated public key: x and y must be 32 bytes");
   }

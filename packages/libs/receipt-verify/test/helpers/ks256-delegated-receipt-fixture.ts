@@ -12,9 +12,10 @@ import { buildDelegationToBeSignedKs256 } from "@forestrie/delegation-cose";
 import {
   encodeCborDeterministic,
   encodeSigStructure,
+  COSE_ALG_ES256,
+  COSE_ALG_KS256,
 } from "@forestrie/encoding";
 import type { Grant } from "@forestrie/encoding";
-import { COSE_ALG_ES256, COSE_ALG_KS256 } from "../../src/cose-key.js";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
   FOREST_GENESIS_LABEL_CHAIN_ID,

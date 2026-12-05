@@ -9,14 +9,11 @@
  * decision 3). The store validates `expiresAt`.
  */
 
+import { COSE_ALG_ES256, COSE_ALG_KS256 } from "@forestrie/encoding";
 import type { Env } from "../env.js";
 import { checkBearerToken } from "../auth/check-bearer-token.js";
 import { base64ToBytes } from "../encoding.js";
 import type { SubmitPublicRootRequest } from "../types/submit-public-root-request.js";
-import {
-  COSE_ALG_ES256,
-  COSE_ALG_KS256,
-} from "../types/trust-root-response.js";
 import {
   forwardToStore,
   internalError,

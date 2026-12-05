@@ -6,16 +6,17 @@
  * X-Grant-Location path (Plan 0008).
  */
 
-import { decodeCborDeterministic, decodeCoseSign1 } from "@forestrie/encoding";
+import {
+  decodeCborDeterministic,
+  decodeCoseSign1,
+  COSE_KID,
+} from "@forestrie/encoding";
 import { custodianStatementKidFromXyGrantData } from "../grant/custodian-statement-kid.js";
 import { grantDataToBytes } from "../grant/grant-data.js";
 import type { Grant } from "../grant/types.js";
 import { statementSignerBindingBytes } from "../grant/statement-signer-binding.js";
 import { CBOR_CONTENT_TYPES } from "../cbor-api/cbor-content-types.js";
 import { cborResponse } from "../cbor-api/cbor-response.js";
-
-/** COSE header label for key id (kid). */
-const COSE_KID = 4;
 
 /**
  * Extract signer (kid) from COSE Sign1 bytes. Returns Uint8Array of kid if present, else null.
