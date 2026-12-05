@@ -2,11 +2,19 @@
  * Unit tests for delegation certificate extraction (no Workers pool).
  */
 
+import {
+  COSE_ALG_ES256,
+  WEBAUTHN_ENVELOPE_LABEL,
+  encodeCborDeterministic,
+  encodeCoseSign1Raw,
+  encodeSigStructure,
+} from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 
 import {
   DELEGATION_CERT_LABEL,
   extractDelegationCertBytes,
+  verifyDelegationCert,
 } from "../src/grant/delegation-verify.js";
 
 describe("extractDelegationCertBytes", () => {
@@ -33,5 +41,74 @@ describe("extractDelegationCertBytes", () => {
     ],
   ])("returns null for %s", (_name, unprotected) => {
     expect(extractDelegationCertBytes(unprotected)).toBeNull();
+  });
+});
+
+describe("verifyDelegationCert", () => {
+  /** An ES256 certificate from `root`, delegating to a fresh P-256 key. */
+  async function es256Cert(
+    root: CryptoKeyPair,
+    unprotected: Map<number, unknown>,
+  ): Promise<Uint8Array> {
+    const delegated = (await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign", "verify"],
+    )) as CryptoKeyPair;
+    const raw = new Uint8Array(
+      (await crypto.subtle.exportKey(
+        "raw",
+        delegated.publicKey,
+      )) as ArrayBuffer,
+    );
+    const protectedBstr = encodeCborDeterministic(
+      new Map<number, unknown>([[1, COSE_ALG_ES256]]),
+    );
+    const payload = encodeCborDeterministic(
+      new Map<number, unknown>([
+        [
+          5,
+          new Map<number, unknown>([
+            [1, 2],
+            [-1, 1],
+            [-2, raw.slice(1, 33)],
+            [-3, raw.slice(33, 65)],
+          ]),
+        ],
+      ]),
+    );
+    const signature = new Uint8Array(
+      await crypto.subtle.sign(
+        { name: "ECDSA", hash: "SHA-256" },
+        root.privateKey,
+        new Uint8Array(
+          encodeSigStructure(protectedBstr, new Uint8Array(0), payload),
+        ),
+      ),
+    );
+    return encodeCoseSign1Raw(protectedBstr, unprotected, payload, signature);
+  }
+
+  // A certificate refuses an unprotected -65800 under another alg, as
+  // on-chain UnexpectedDelegationAlgData does (devdocs ADR-0063 §5); an
+  // entry ignores it (protocol ADR-0072 D4).
+  it.each<[string, Map<number, unknown>, boolean]>([
+    ["accepts an ES256 certificate", new Map(), true],
+    [
+      "refuses an ES256 certificate carrying a -65800 envelope (ADR-0063 §5)",
+      new Map<number, unknown>([
+        [WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), new Uint8Array(2)]],
+      ]),
+      false,
+    ],
+  ])("%s", async (_name, unprotected, accepted) => {
+    const root = (await crypto.subtle.generateKey(
+      { name: "ECDSA", namedCurve: "P-256" },
+      true,
+      ["sign", "verify"],
+    )) as CryptoKeyPair;
+    const cert = await es256Cert(root, unprotected);
+    const got = await verifyDelegationCert(cert, root.publicKey);
+    expect(got !== null).toBe(accepted);
   });
 });

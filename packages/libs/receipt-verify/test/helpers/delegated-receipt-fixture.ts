@@ -81,6 +81,8 @@ async function buildDelegationCert(opts: {
   webauthn?: boolean;
   /** WebAuthn only: bind the challenge to other bytes (envelope unbound). */
   webauthnUnbound?: boolean;
+  /** ES256 only: also carry a -65800 envelope unprotected (ADR-0063 §5). */
+  strayEnvelope?: boolean;
 }): Promise<Uint8Array> {
   const protectedBytes = cborBytes(
     new Map<number, unknown>([[1, opts.webauthn ? -65800 : -7]]),
@@ -97,12 +99,12 @@ async function buildDelegationCert(opts: {
   );
   if (!opts.webauthn) {
     const sig = await es256Sign(opts.root.privateKey, protectedBytes, payload);
-    return cborBytes([
-      protectedBytes,
-      new Map<number, unknown>(),
-      payload,
-      sig,
-    ]);
+    const unprotected = new Map<number, unknown>(
+      opts.strayEnvelope
+        ? [[WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), new Uint8Array(2)]]]
+        : [],
+    );
+    return cborBytes([protectedBytes, unprotected, payload, sig]);
   }
 
   // A passkey root signs `authenticatorData ‖ sha256(clientDataJSON)`, with
@@ -220,6 +222,8 @@ export async function buildDelegatedGrantReceiptFixture(opts?: {
   webauthnRoot?: boolean;
   /** WebAuthn cert whose challenge binds other bytes (unbound envelope). */
   webauthnUnbound?: boolean;
+  /** ES256 cert that also carries a -65800 envelope (ADR-0063 §5). */
+  strayEnvelope?: boolean;
 }): Promise<{
   genesisCbor: Uint8Array;
   receiptCbor: Uint8Array;
@@ -265,6 +269,7 @@ export async function buildDelegatedGrantReceiptFixture(opts?: {
         expiresAt,
         webauthn: opts?.webauthnRoot || opts?.webauthnUnbound,
         webauthnUnbound: opts?.webauthnUnbound,
+        strayEnvelope: opts?.strayEnvelope,
       });
 
   const receiptCbor = await buildDelegatedPeakReceipt({

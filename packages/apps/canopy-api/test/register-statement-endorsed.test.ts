@@ -436,35 +436,32 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
     );
   });
 
-  it("rejects a -65800 entry on a leaf — the envelope label is never an endorsement", async () => {
-    // Endorsed leaf that ALSO carries a -65800 entry: the plain-ES256 verify
-    // branch fails closed on it (never ignored, never read as an endorsement).
+  // FOR-781: an entry's unprotected header is not committed or read
+  // (protocol ADR-0072 D4), so an unprotected -65800 on an ES256 entry
+  // changes nothing; only an entry whose own alg is -65800 is refused.
+  it("admits an ES256 entry whose unprotected header holds -65800, endorsed and under grantData (ADR-0072 D4)", async () => {
+    const envelope = new Map<number, unknown>([
+      [WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), new Uint8Array(2)]],
+    ]);
     const endorsement = await buildEndorsement(
       root,
       sessionXy,
       windowAround(Date.now()),
     );
-    const smuggled = await signEndorsedStatement(
-      session,
-      endorsement,
-      new Map([
-        [WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), new Uint8Array(2)]],
-      ]),
+    // Endorsed: verified under the session key; -65800 is no endorsement.
+    expectAdmitted(
+      await postStatement(
+        dataLogGrant(rootXy),
+        await signEndorsedStatement(session, endorsement, envelope),
+      ),
     );
-    const r = await postStatement(dataLogGrant(rootXy), smuggled);
-    expect(r.status).toBe(400);
-
-    // And a root-signed leaf with ONLY -65800 stays a 400 under grantData.
-    const plainSmuggled = await signStatement(
-      root,
-      rootXy.slice(0, 32),
-      new Map<number, unknown>([
-        [WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), new Uint8Array(2)]],
-      ]),
+    // Root-signed, verified under grantData.
+    expectAdmitted(
+      await postStatement(
+        dataLogGrant(rootXy),
+        await signStatement(root, rootXy.slice(0, 32), envelope),
+      ),
     );
-    expect(
-      (await postStatement(dataLogGrant(rootXy), plainSmuggled)).status,
-    ).toBe(400);
   });
 
   it("under an endorsement the kid must be the session x — root kid is signer_mismatch, custodian 16-byte kid is not consulted", async () => {

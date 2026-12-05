@@ -157,7 +157,11 @@ export async function verifyDelegationCert(
       signatureVerified = await verifyCoseSign1WithParsedKey(
         delegationCertBytes,
         custodyKey,
-        { logFailures: true, logPrefix: "delegation-cert" },
+        {
+          logFailures: true,
+          logPrefix: "delegation-cert",
+          refuseEnvelopeUnderOtherAlg: true,
+        },
       );
     }
     if (!signatureVerified) {

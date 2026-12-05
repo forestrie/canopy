@@ -28,7 +28,6 @@
 import {
   COSE_LABEL_KCWT,
   COSE_LABEL_SESSION_KEY_ENDORSEMENT,
-  WEBAUTHN_ENVELOPE_LABEL,
   encodeSigStructure,
   COSE_KID,
   bytesEqual,
@@ -181,10 +180,10 @@ export function extractLeafEndorsement(
 /**
  * The entry's ES256 signature under `key`, over the envelope's protected
  * header and payload as submitted. The unprotected header is not decoded
- * at all (spec section 5.5), so an entry D2 admits is not refused for what
- * it holds there. Pure over bytes; `false` for anything the strict
- * envelope refuses, for a detached payload, for an entry that carries a
- * -65800 envelope, and for a signature that does not verify.
+ * or read at all (spec section 5.5, ADR-0072 D4), so an entry D2 admits is
+ * not refused for what it holds there, a -65800 label included. Pure over
+ * bytes; `false` for anything the strict envelope refuses, for a detached
+ * payload, and for a signature that does not verify.
  *
  * A detached (nil, `f6`) payload is refused, fail-closed: the signature
  * covers content the entry does not carry, so nothing here can check it.
@@ -200,9 +199,6 @@ export async function verifyEntrySignature(
 ): Promise<boolean> {
   try {
     const envelope = readStatementEnvelope(statementCbor);
-    if (unprotectedIntegerLabels(envelope).has(WEBAUTHN_ENVELOPE_LABEL)) {
-      return false;
-    }
     const payload = byteStringContent(envelope.payloadItem);
     const signature = byteStringContent(envelope.signatureItem);
     if (payload === null || signature === null || signature.length !== 64) {
@@ -304,8 +300,7 @@ export async function verifyEndorsedLeaf(
     };
   }
 
-  // 3. The leaf: kid == the cnf key's x, signature under the cnf key. The
-  // shared verify branch rejects a -65800 entry on a plain-ES256 leaf.
+  // 3. The leaf: kid == the cnf key's x, signature under the cnf key.
   const sessionX = endorsed.sessionPublicKeyXY.subarray(0, 32);
   if (!extracted.kid || !bytesEqual(extracted.kid, sessionX)) {
     return { ok: false, stage: "leaf", reason: "signer_mismatch" };

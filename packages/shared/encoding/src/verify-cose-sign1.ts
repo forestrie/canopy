@@ -43,11 +43,11 @@ export const WEBAUTHN_ENVELOPE_LABEL = COSE_ALG_ES256_WEBAUTHN;
 /**
  * Unprotected header label carrying a passkey session-key endorsement (a COSE
  * Sign1, embedded as bytes) on every endorsed per-turn leaf (devdocs ADR-0065
- * §2). Reserved for that artifact only — it is NOT the WebAuthn envelope: a
- * -65800 entry on a plain-ES256 leaf stays a fail-closed rejection here, and
- * this label is deliberately ignored by the plain verify path (the endorsed
- * leaf verifies under the SESSION key; only `@forestrie/receipt-verify`
- * `verifyEndorsedLeaf` / canopy admission chain root → endorsement → leaf).
+ * §2). Reserved for that artifact only — it is NOT the WebAuthn envelope, and
+ * the plain verify path ignores both it and a -65800 entry on a plain-ES256
+ * leaf (protocol ADR-0072 D4): the endorsed leaf verifies under the SESSION
+ * key; only `@forestrie/receipt-verify` `verifyEndorsedLeaf` / canopy
+ * admission chain root → endorsement → leaf.
  */
 export const COSE_LABEL_SESSION_KEY_ENDORSEMENT = -65801;
 
@@ -122,6 +122,15 @@ export interface VerifyCoseSign1Options {
    * at publish. User presence (UP) is always required.
    */
   requireUserVerification?: boolean;
+  /**
+   * Delegation certificates (devdocs ADR-0063 §5): refuse an unprotected
+   * -65800 envelope under any other alg, as on-chain
+   * `UnexpectedDelegationAlgData` refuses alg data under a plain alg. Left
+   * unset, the label is ignored under another alg like any unread
+   * unprotected label: an entry's unprotected header is not read
+   * (protocol ADR-0072 D4).
+   */
+  refuseEnvelopeUnderOtherAlg?: boolean;
 }
 
 function hexPreview(bytes: Uint8Array, maxBytes: number): string {
@@ -409,11 +418,10 @@ async function webauthnEnvelopeSignedBytes(
 /**
  * Verify COSE Sign1 with a {@link ParsedVerifyKey} (CryptoKey or raw P-256 coords).
  *
- * Alg handling is fail-closed both directions (ADR-0063 §5): under
- * ES256_WEBAUTHN a missing/malformed envelope fails (never a plain-verify
- * fallback), and under any other alg a present envelope label is rejected —
- * alg-specific material under an alg that defines none is evidence of
- * confusion, never ignorable.
+ * Under ES256_WEBAUTHN a missing or malformed envelope fails, never a
+ * plain-verify fallback (ADR-0063 §5). Under any other alg an envelope label
+ * is ignored, unless `opts.refuseEnvelopeUnderOtherAlg` says the bytes are a
+ * delegation certificate, which ADR-0063 §5 refuses for it.
  *
  * @param coseSign1Bytes - CBOR COSE Sign1 tuple
  * @param verifyKey - Web Crypto key or parsed coordinates
@@ -449,7 +457,11 @@ export async function verifyCoseSign1WithParsedKey(
   // Only the integer label is the envelope: a text "-65800" is a different
   // label (RFC 9052 §3.1).
   const envelope = decoded.unprotected.get(WEBAUTHN_ENVELOPE_LABEL);
-  if (alg !== COSE_ALG_ES256_WEBAUTHN && envelope !== undefined) {
+  if (
+    opts?.refuseEnvelopeUnderOtherAlg &&
+    alg !== COSE_ALG_ES256_WEBAUTHN &&
+    envelope !== undefined
+  ) {
     logVerifyFailure(opts, "unexpected_webauthn_envelope", { alg });
     return false;
   }

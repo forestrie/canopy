@@ -3,9 +3,10 @@
  * ADR-0063, plan-2608-13 1.4). The unprotected header carries
  * `[authenticatorData, clientDataJSON]` at label -65800; the envelope is
  * unsigned, so trust hinges on `clientDataJSON.challenge ==
- * base64url(sha256(Sig_structure))`. Fail-closed both directions: under
- * -65800 a missing/unbound envelope fails (never a plain-verify fallback);
- * under any other alg a present envelope label is rejected.
+ * base64url(sha256(Sig_structure))`. Under -65800 a missing or unbound
+ * envelope fails (never a plain-verify fallback). Under any other alg a
+ * present envelope label is refused for a delegation certificate
+ * (ADR-0063 §5) and ignored otherwise (protocol ADR-0072 D4).
  */
 
 import { describe, expect, it } from "vitest";
@@ -16,6 +17,7 @@ import {
   WEBAUTHN_ENVELOPE_LABEL,
   algToCurve,
   base64UrlEncode,
+  type VerifyCoseSign1Options,
   verifyCoseSign1,
   verifyCoseSign1WithParsedKey,
 } from "./index.js";
@@ -251,43 +253,56 @@ describe("verifyCoseSign1WithParsedKey — ES256_WEBAUTHN envelope (ADR-0063)", 
     );
   });
 
-  it("rejects an envelope label under ES256 — alg-specific material under an alg that defines none", async () => {
-    // A valid plain ES256 statement acquires a stray -65800 unprotected
-    // entry: mirror of on-chain UnexpectedDelegationAlgData, never ignored.
-    const root = await generateKeyPair();
-    const protectedBstr = encodeCborDeterministic(
-      new Map<number, unknown>([[1, COSE_ALG_ES256]]),
-    );
-    const payload = new TextEncoder().encode("plain es256 payload");
-    const sigStructure = encodeSigStructure(
-      protectedBstr,
-      new Uint8Array(0),
-      payload,
-    );
-    const signature = new Uint8Array(
-      await crypto.subtle.sign(
-        { name: "ECDSA", hash: "SHA-256" },
-        root.privateKey,
-        new Uint8Array(sigStructure),
-      ),
-    );
-    const plain = encodeCoseSign1Raw(
-      protectedBstr,
-      new Map(),
-      payload,
-      signature,
-    );
-    expect(await verifyCoseSign1WithParsedKey(plain, root.publicKey)).toBe(
-      true,
-    );
-    const smuggled = mergeUnprotectedIntoCoseSign1(
-      plain,
-      new Map([[WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), payload]]]),
-    );
-    expect(await verifyCoseSign1WithParsedKey(smuggled, root.publicKey)).toBe(
+  // An unprotected -65800 under another alg is read only where the
+  // artifact may carry the envelope: a delegation certificate refuses it,
+  // as on-chain UnexpectedDelegationAlgData does (devdocs ADR-0063 §5). An
+  // entry's unprotected header is not read (protocol ADR-0072 D4), so the
+  // default verify ignores it and the signature decides.
+  it.each<[string, VerifyCoseSign1Options | undefined, boolean]>([
+    ["verifies by default (an entry, ADR-0072 D4)", undefined, true],
+    [
+      "is refused for a certificate (ADR-0063 §5)",
+      { refuseEnvelopeUnderOtherAlg: true },
       false,
-    );
-  });
+    ],
+  ])(
+    "an ES256 Sign1 with an unprotected -65800 envelope %s",
+    async (_name, opts, verdict) => {
+      const root = await generateKeyPair();
+      const protectedBstr = encodeCborDeterministic(
+        new Map<number, unknown>([[1, COSE_ALG_ES256]]),
+      );
+      const payload = new TextEncoder().encode("plain es256 payload");
+      const sigStructure = encodeSigStructure(
+        protectedBstr,
+        new Uint8Array(0),
+        payload,
+      );
+      const signature = new Uint8Array(
+        await crypto.subtle.sign(
+          { name: "ECDSA", hash: "SHA-256" },
+          root.privateKey,
+          new Uint8Array(sigStructure),
+        ),
+      );
+      const plain = encodeCoseSign1Raw(
+        protectedBstr,
+        new Map(),
+        payload,
+        signature,
+      );
+      expect(
+        await verifyCoseSign1WithParsedKey(plain, root.publicKey, opts),
+      ).toBe(true);
+      const withEnvelope = mergeUnprotectedIntoCoseSign1(
+        plain,
+        new Map([[WEBAUTHN_ENVELOPE_LABEL, [new Uint8Array(37), payload]]]),
+      );
+      expect(
+        await verifyCoseSign1WithParsedKey(withEnvelope, root.publicKey, opts),
+      ).toBe(verdict);
+    },
+  );
 });
 
 describe("algToCurve — ES256_WEBAUTHN is never a plain-verify dispatch", () => {

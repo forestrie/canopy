@@ -129,6 +129,22 @@ describe("verifyGrantReceiptOffline — delegated (FOR-297)", () => {
     expect(result.reason).toBe("delegation_invalid");
   });
 
+  // A certificate is where the envelope may ride, so -65800 under ES256 is
+  // refused, as on-chain UnexpectedDelegationAlgData (devdocs ADR-0063 §5).
+  it("rejects an ES256 cert that also carries a -65800 envelope", async () => {
+    const fx = await buildDelegatedGrantReceiptFixture({
+      strayEnvelope: true,
+    });
+    const result = await verifyGrantReceiptOffline({
+      genesisCbor: fx.genesisCbor,
+      receiptCbor: fx.receiptCbor,
+      grant: fx.grant,
+    });
+    expect(result.ok).toBe(false);
+    expect(result.stage).toBe("signature");
+    expect(result.reason).toBe("delegation_invalid");
+  });
+
   it("rejects a WebAuthn cert signed by a non-genesis root", async () => {
     const fx = await buildDelegatedGrantReceiptFixture({
       webauthnRoot: true,
