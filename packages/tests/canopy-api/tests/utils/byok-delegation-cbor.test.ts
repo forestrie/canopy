@@ -5,6 +5,7 @@
 import {
   decodeCborDeterministic as decode,
   encodeCborDeterministic,
+  intKeyedMap,
 } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
@@ -32,36 +33,15 @@ describe("BYOK delegation CBOR contract", () => {
 
     const cert = decode(material.certificate) as unknown[];
     const payloadBytes = cert[2] as Uint8Array;
-    const payloadRaw = decode(payloadBytes) as unknown;
-    const payload =
-      payloadRaw instanceof Map
-        ? payloadRaw
-        : new Map(
-            Object.entries(payloadRaw as Record<string, unknown>).map(
-              ([k, v]) => [Number(k), v] as const,
-            ),
-          );
-    const delegatedRaw = payload.get(5);
-    const keyMap =
-      delegatedRaw instanceof Map
-        ? delegatedRaw
-        : new Map(
-            Object.entries(delegatedRaw as Record<string, unknown>).map(
-              ([k, v]) => [Number(k), v] as const,
-            ),
-          );
+    const payload = intKeyedMap(decode(payloadBytes));
+    const keyMap = intKeyedMap(payload.get(5));
     expect(keyMap.get(1)).toBe(2);
     expect(keyMap.get(-1)).toBe(1);
     expect(keyMap.get(-2)).toBeInstanceOf(Uint8Array);
     expect(keyMap.get(-3)).toBeInstanceOf(Uint8Array);
 
     const reencoded = encodeCborDeterministic(keyMap);
-    const roundTrip = decode(reencoded) as Record<number, unknown>;
-    const kty =
-      roundTrip instanceof Map
-        ? roundTrip.get(1)
-        : (roundTrip[1] ?? roundTrip["1"]);
-    expect(kty).toBe(2);
+    expect(intKeyedMap(decode(reencoded)).get(1)).toBe(2);
   });
 
   it("passes Go-compatible field-5 check for ES256 bootstrap material", async () => {

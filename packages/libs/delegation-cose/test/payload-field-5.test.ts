@@ -5,6 +5,7 @@
  * and plan-0024 BYOK checkpoint seal RCA.
  */
 
+import { decodeCborDeterministic } from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
   assertDelegatedKeyInCertificate,
@@ -35,9 +36,31 @@ describe("delegated COSE_Key payload field 5", () => {
     );
   });
 
-  it("rejects non-integer map keys", () => {
-    expect(() => parseDelegatedCoseKeyFromPayload({ foo: 1, bar: 2 })).toThrow(
+  it.each([
+    [
+      "text keys",
+      new Map<unknown, unknown>([
+        ["foo", 1],
+        ["bar", 2],
+      ]),
+    ],
+    // F4: {1: 2, "1": 1}. A reader that coerces "1" to 1 lets the text key
+    // overwrite kty.
+    [
+      "a text key spelling an integer",
+      decodeCborDeterministic(
+        new Uint8Array([0xa2, 0x01, 0x02, 0x61, 0x31, 0x01]),
+      ),
+    ],
+  ])("rejects %s", (_name, key) => {
+    expect(() => parseDelegatedCoseKeyFromPayload(key)).toThrow(
       /not an integer/,
+    );
+  });
+
+  it("rejects a plain object: CBOR maps decode to Map", () => {
+    expect(() => parseDelegatedCoseKeyFromPayload({ 1: 2 })).toThrow(
+      /not a map/,
     );
   });
 

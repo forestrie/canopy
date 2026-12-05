@@ -101,6 +101,8 @@ export {
 } from "./verify-delegate-key-voucher.js";
 export { coseKeyThumbprintUriP256 } from "./cose-key-thumbprint.js";
 export { coseUnprotectedToMap } from "./cose-unprotected-map.js";
+/** The one integer-keyed map normaliser (V42). */
+export { intKeyedMap } from "./int-keyed-map.js";
 export { encodeCoseSign1Raw } from "./encode-cose-sign1-raw.js";
 export { mergeUnprotectedIntoCoseSign1 } from "./merge-cose-sign1-unprotected.js";
 

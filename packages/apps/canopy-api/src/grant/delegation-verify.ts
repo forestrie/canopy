@@ -9,7 +9,6 @@
 import { decodeCborDeterministic } from "@forestrie/encoding";
 import {
   COSE_ALG_ES256,
-  coseUnprotectedToMap,
   decodeCoseSign1,
   type ParsedEcPublicKey,
   verifyCoseSign1WithParsedKey,
@@ -46,8 +45,8 @@ const PAYLOAD_DELEGATED_KEY = 5;
 export function extractDelegationCertBytes(
   receiptUnprotected: unknown,
 ): Uint8Array | null {
-  const umap = coseUnprotectedToMap(receiptUnprotected);
-  const certRaw = umap.get(DELEGATION_CERT_LABEL);
+  if (!(receiptUnprotected instanceof Map)) return null;
+  const certRaw = receiptUnprotected.get(DELEGATION_CERT_LABEL);
   if (certRaw instanceof Uint8Array && certRaw.length > 0) {
     return certRaw;
   }

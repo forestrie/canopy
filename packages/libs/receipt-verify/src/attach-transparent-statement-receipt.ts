@@ -7,9 +7,9 @@
  */
 import {
   concatBytes,
-  coseUnprotectedToMap,
   decodeCoseSign1,
   encodeCborDeterministic,
+  intKeyedMap,
 } from "@forestrie/encoding";
 import { HEADER_RECEIPTS } from "./forest-genesis-labels.js";
 import { readStatementEnvelope } from "./statement-entry-digest.js";
@@ -34,7 +34,7 @@ export function attachReceiptsToTransparentStatement(
   if (!decoded) {
     throw new Error("attachReceiptsToTransparentStatement: invalid COSE Sign1");
   }
-  const unprotected = coseUnprotectedToMap(decoded.unprotected);
+  const unprotected = intKeyedMap(decoded.unprotected, "skip");
   unprotected.set(HEADER_RECEIPTS, [...receipts]);
   const unprotectedItem = encodeCborDeterministic(unprotected);
   return concatBytes(

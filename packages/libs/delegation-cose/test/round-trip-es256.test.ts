@@ -4,7 +4,11 @@
  * wire profile (inline field 5, int-key maps).
  */
 
-import { decodeCborDeterministic, verifyCoseSign1 } from "@forestrie/encoding";
+import {
+  decodeCborDeterministic,
+  intKeyedMap,
+  verifyCoseSign1,
+} from "@forestrie/encoding";
 import { describe, expect, it } from "vitest";
 import {
   buildDelegationCertificateEs256,
@@ -21,10 +25,7 @@ import {
   PAYLOAD_DELEGATED_KEY,
 } from "../src/payload-labels.js";
 import { encodeIntKeyCbor } from "../src/encode-int-map.js";
-import {
-  decodeCoseSign1Parts,
-  normalizeIntKeyedMap,
-} from "../src/parse-delegated-cose-key.js";
+import { decodeCoseSign1Parts } from "../src/parse-delegated-cose-key.js";
 
 /** Build a valid delegated EC2 P-256 COSE_Key CBOR blob for test inputs. */
 async function generateDelegatedPublicKeyCbor(): Promise<Uint8Array> {
@@ -87,10 +88,10 @@ describe("ES256 delegation certificate", () => {
     expect(info.expiresAt).toBe(expiresAt);
 
     const cert = decodeCborDeterministic(certificate) as unknown[];
-    const payloadMap = normalizeIntKeyedMap(
+    const payloadMap = intKeyedMap(
       decodeCborDeterministic(cert[2] as Uint8Array),
     );
-    const keyMap = normalizeIntKeyedMap(payloadMap.get(PAYLOAD_DELEGATED_KEY));
+    const keyMap = intKeyedMap(payloadMap.get(PAYLOAD_DELEGATED_KEY));
     expect(keyMap.get(COSE_KTY)).toBe(COSE_KTY_EC2);
     expect(keyMap.get(COSE_CRV)).toBe(COSE_CRV_P256);
     expect((keyMap.get(COSE_X) as Uint8Array).length).toBe(32);

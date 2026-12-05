@@ -23,9 +23,15 @@ describe("extractDelegationCertBytes", () => {
     expect(extractDelegationCertBytes(undefined)).toBeNull();
   });
 
-  it("accepts CBOR-decoded plain object form", () => {
-    const cert = new Uint8Array([9]);
-    const unprotected = { [DELEGATION_CERT_LABEL]: cert };
-    expect(extractDelegationCertBytes(unprotected)).toEqual(cert);
+  // CBOR maps decode to Map; a plain object is no unprotected header, and a
+  // text label "1000" is a different label (RFC 9052 §3.1).
+  it.each([
+    ["a plain object", { [DELEGATION_CERT_LABEL]: new Uint8Array([9]) }],
+    [
+      "the text label",
+      new Map([[String(DELEGATION_CERT_LABEL), new Uint8Array([9])]]),
+    ],
+  ])("returns null for %s", (_name, unprotected) => {
+    expect(extractDelegationCertBytes(unprotected)).toBeNull();
   });
 });

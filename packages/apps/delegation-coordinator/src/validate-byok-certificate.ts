@@ -9,10 +9,10 @@
 
 import {
   WEBAUTHN_ENVELOPE_LABEL,
-  coseUnprotectedToMap,
   decodeCborDeterministic,
   decodeCoseSign1,
   extractAlgFromProtected,
+  intKeyedMap,
   verifyCoseSign1WithParsedKey,
 } from "@forestrie/encoding";
 import {
@@ -20,7 +20,6 @@ import {
   COSE_ALG_KS256,
   decodeCoseSign1Parts,
   decodeDelegatedCoseKeyFromBytes,
-  normalizeIntKeyedMap,
   parseDelegatedCoseKeyFromPayload,
   parseDelegationCertificate,
   verifyDelegationCertificateEs256,
@@ -132,7 +131,14 @@ export async function validateByokDelegationCertificate(opts: {
   publicRoot: PublicRootMaterial;
   ks256Hooks?: Ks256VerifyHooks;
 }): Promise<void> {
-  const info = parseDelegationCertificate(opts.certificate);
+  // A payload key that is not an integer is refused (V42), as are a
+  // missing or malformed label: all are validation failures.
+  let info: ReturnType<typeof parseDelegationCertificate>;
+  try {
+    info = parseDelegationCertificate(opts.certificate);
+  } catch (err) {
+    wrapValidationError(err);
+  }
   if (info.logIdHex32 !== opts.logIdHex32) {
     throw new ByokCertificateValidationError("payload log id mismatch");
   }
@@ -160,9 +166,7 @@ export async function validateByokDelegationCertificate(opts: {
   let y: Uint8Array;
   let submitted: { x: Uint8Array; y: Uint8Array };
   try {
-    const payloadMap = normalizeIntKeyedMap(
-      decodeCborDeterministic(payloadBytes),
-    );
+    const payloadMap = intKeyedMap(decodeCborDeterministic(payloadBytes));
     ({ x, y } = parseDelegatedCoseKeyFromPayload(
       payloadMap.get(PAYLOAD_DELEGATED_KEY),
     ));
@@ -196,8 +200,7 @@ export async function validateByokDelegationCertificate(opts: {
     const decoded = decodeCoseSign1(opts.certificate);
     if (
       decoded &&
-      coseUnprotectedToMap(decoded.unprotected).get(WEBAUTHN_ENVELOPE_LABEL) !==
-        undefined
+      decoded.unprotected.get(WEBAUTHN_ENVELOPE_LABEL) !== undefined
     ) {
       throw new ByokCertificateValidationError(
         "unexpected WebAuthn envelope under a non-WebAuthn certificate alg",

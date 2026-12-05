@@ -129,19 +129,25 @@ describe("KS256 alg binding", () => {
     expect(await verifyDelegationCertificateKs256(cert, address)).toBe(false);
   });
 
-  it("refuses, rather than throws on, a text-keyed unprotected header", async () => {
-    const { sk, address } = newRoot();
-    const { protectedBytes, payloadBytes, signature } = decodeCoseSign1Parts(
-      signedCertificate(COSE_ALG_KS256, sk, address),
-    );
-    const cert = encodeIntKeyCbor([
-      protectedBytes,
-      new Map<string, unknown>([["x", 1]]),
-      payloadBytes,
-      signature,
-    ]);
-    expect(await verifyDelegationCertificateKs256(cert, address)).toBe(false);
-  });
+  // V42, as arbor's unprotectedMapFromAny: a text label in the unprotected
+  // header is skipped, not refused. Text "-65800" is not the WebAuthn
+  // envelope label (RFC 9052 §3.1), so it is no alg confusion either.
+  it.each([["x"], [String(COSE_ALG_ES256_WEBAUTHN)]])(
+    "skips the text label %s in the unprotected header",
+    async (label) => {
+      const { sk, address } = newRoot();
+      const { protectedBytes, payloadBytes, signature } = decodeCoseSign1Parts(
+        signedCertificate(COSE_ALG_KS256, sk, address),
+      );
+      const cert = encodeIntKeyCbor([
+        protectedBytes,
+        new Map<string, unknown>([[label, [new Uint8Array(37), payloadBytes]]]),
+        payloadBytes,
+        signature,
+      ]);
+      expect(await verifyDelegationCertificateKs256(cert, address)).toBe(true);
+    },
+  );
 
   it("refuses before consulting ERC-1271 hooks", async () => {
     const { sk, address } = newRoot();

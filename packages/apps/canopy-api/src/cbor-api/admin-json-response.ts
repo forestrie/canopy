@@ -58,12 +58,7 @@ export async function problemResponseToAdminJson(
   try {
     // decodeCborDeterministic returns a Map for CBOR maps; read fields via .get().
     const decoded = decodeCborDeterministic(bytes);
-    const body =
-      decoded instanceof Map
-        ? decoded
-        : new Map<unknown, unknown>(
-            Object.entries(decoded as Record<string, unknown>),
-          );
+    const body = decoded instanceof Map ? decoded : new Map<unknown, unknown>();
     const status = body.get("status");
     const title = body.get("title");
     const detail = body.get("detail");

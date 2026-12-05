@@ -9,14 +9,12 @@
 import {
   decodeCborDeterministic,
   encodeSigStructure,
+  intKeyedMap,
 } from "@forestrie/encoding";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { bytesFromUnknown } from "./bytes-utils.js";
 import type { Ks256CertificateDigest } from "./ks256-certificate-digest.js";
-import {
-  decodeCoseSign1Parts,
-  normalizeIntKeyedMap,
-} from "./parse-delegated-cose-key.js";
+import { decodeCoseSign1Parts } from "./parse-delegated-cose-key.js";
 import {
   COSE_ALG_ES256_WEBAUTHN,
   COSE_ALG_KS256,
@@ -64,16 +62,10 @@ type Ks256Decoded =
  *   ({@link decodeCoseSign1Parts}).
  */
 export function decodeKs256Certificate(certificate: Uint8Array): Ks256Decoded {
-  const {
-    protectedBytes,
-    unprotected: unprotectedRaw,
-    payloadBytes,
-    signature,
-  } = decodeCoseSign1Parts(certificate);
+  const { protectedBytes, unprotected, payloadBytes, signature } =
+    decodeCoseSign1Parts(certificate);
 
-  const protectedMap = normalizeIntKeyedMap(
-    decodeCborDeterministic(protectedBytes),
-  );
+  const protectedMap = intKeyedMap(decodeCborDeterministic(protectedBytes));
   // The alg must be the CBOR integer itself, as arbor's strict decode
   // requires: no coercion of a text or other-typed value.
   const alg = protectedMap.get(COSE_HEADER_ALG);
@@ -83,19 +75,10 @@ export function decodeKs256Certificate(certificate: Uint8Array): Ks256Decoded {
       reason: `delegation cert alg ${String(alg)} is not KS256`,
     };
   }
-  // A malformed unprotected header is a refusal, not a throw, so callers
-  // that map `false` to a 400 keep doing so.
-  let unprotected: Map<number, unknown>;
-  try {
-    unprotected = normalizeIntKeyedMap(unprotectedRaw);
-  } catch {
-    return {
-      ok: false,
-      reason: "unprotected header is not an integer-keyed map",
-    };
-  }
   // KS256 defines no alg-specific material, so a WebAuthn envelope here is
-  // confusion; arbor rejects it before any signature work.
+  // confusion; arbor rejects it before any signature work. Only the integer
+  // label is the envelope: a text label is skipped (V42), as arbor's
+  // unprotectedMapFromAny skips it.
   if (unprotected.has(COSE_ALG_ES256_WEBAUTHN)) {
     return {
       ok: false,

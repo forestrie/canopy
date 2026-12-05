@@ -4,8 +4,8 @@
  */
 
 import { decodeCoseSign1 } from "./decode-cose-sign1.js";
-import { coseUnprotectedToMap } from "./cose-unprotected-map.js";
 import { encodeCoseSign1Raw } from "./encode-cose-sign1-raw.js";
+import { intKeyedMap } from "./int-keyed-map.js";
 
 /**
  * Add unprotected header labels to an existing COSE Sign1 without re-signing.
@@ -25,7 +25,8 @@ export function mergeUnprotectedIntoCoseSign1(
   if (!decoded) {
     throw new Error("mergeUnprotectedIntoCoseSign1: invalid COSE Sign1");
   }
-  const merged = coseUnprotectedToMap(decoded.unprotected);
+  // Integer labels only: a text label is skipped, as ADR-0072 D4 ignores it.
+  const merged = intKeyedMap(decoded.unprotected, "skip");
   for (const [k, v] of additions) {
     merged.set(k, v);
   }

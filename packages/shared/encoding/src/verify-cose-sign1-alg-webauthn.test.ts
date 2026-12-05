@@ -19,6 +19,7 @@ import {
   verifyCoseSign1,
   verifyCoseSign1WithParsedKey,
 } from "./index.js";
+import { decodeCoseSign1 } from "./decode-cose-sign1.js";
 import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
 import { encodeCoseSign1Raw } from "./encode-cose-sign1-raw.js";
 import { encodeSigStructure } from "./encode-sig-structure.js";
@@ -225,6 +226,21 @@ describe("verifyCoseSign1WithParsedKey — ES256_WEBAUTHN envelope (ADR-0063)", 
         false,
       );
     }
+  });
+
+  it('finds no envelope under the text label "-65800" (F4)', async () => {
+    const root = await generateKeyPair();
+    const cert = decodeCoseSign1(await buildWebauthnCert(root))!;
+    const envelope = cert.unprotected.get(WEBAUTHN_ENVELOPE_LABEL);
+    const textLabelled = encodeCborDeterministic([
+      cert.protectedBstr,
+      new Map([[String(WEBAUTHN_ENVELOPE_LABEL), envelope]]),
+      cert.payloadBstr,
+      cert.signature,
+    ]);
+    expect(
+      await verifyCoseSign1WithParsedKey(textLabelled, root.publicKey),
+    ).toBe(false);
   });
 
   it("rejects the malleable high-s twin (canonical wire form)", async () => {

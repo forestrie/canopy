@@ -17,7 +17,7 @@ import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
  */
 export function encodeCoseSign1Raw(
   protectedBstr: Uint8Array,
-  unprotected: Map<number, unknown>,
+  unprotected: ReadonlyMap<number | bigint, unknown>,
   payloadBstr: Uint8Array,
   signature: Uint8Array,
 ): Uint8Array {

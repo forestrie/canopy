@@ -5,13 +5,10 @@
  * {@link verifyDelegationCertificateKs256} first.
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import { decodeCborDeterministic, intKeyedMap } from "@forestrie/encoding";
 import type { CertificateInfo } from "./certificate-info.js";
 import { bytesFromUnknown } from "./bytes-utils.js";
-import {
-  decodeCoseSign1Parts,
-  normalizeIntKeyedMap,
-} from "./parse-delegated-cose-key.js";
+import { decodeCoseSign1Parts } from "./parse-delegated-cose-key.js";
 import {
   PAYLOAD_DELEGATION_ID,
   PAYLOAD_EXPIRES_AT,
@@ -39,9 +36,7 @@ export function parseDelegationCertificate(
   certificate: Uint8Array,
 ): CertificateInfo {
   const { payloadBytes } = decodeCoseSign1Parts(certificate);
-  const payloadMap = normalizeIntKeyedMap(
-    decodeCborDeterministic(payloadBytes),
-  );
+  const payloadMap = intKeyedMap(decodeCborDeterministic(payloadBytes));
   const logIdHex32 = payloadMap.get(PAYLOAD_LOG_ID);
   if (typeof logIdHex32 !== "string") {
     throw new Error("payload missing log id");
@@ -78,7 +73,7 @@ export function parseDelegationCertificate(
  * @throws When the label is missing or not a non-negative safe integer.
  */
 function readSafeUintLabel(
-  payloadMap: ReadonlyMap<number, unknown>,
+  payloadMap: ReadonlyMap<number | bigint, unknown>,
   label: number,
   name: string,
 ): number {

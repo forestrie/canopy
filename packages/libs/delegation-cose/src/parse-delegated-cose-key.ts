@@ -5,7 +5,11 @@
  * — sealer rejects nested-bstr field 5 and non-EC2 keys.
  */
 
-import { decodeCborDeterministic, readCoseSign1 } from "@forestrie/encoding";
+import {
+  decodeCborDeterministic,
+  intKeyedMap,
+  readCoseSign1,
+} from "@forestrie/encoding";
 import { bytesFromUnknown } from "./bytes-utils.js";
 import {
   COSE_CRV,
@@ -19,36 +23,17 @@ import {
 import type { ParsedDelegatedKey } from "./parsed-delegated-key.js";
 
 /**
- * Coerce decoded CBOR into a numeric-key map as required by the Forestrie
- * delegation profile (Go `mapsAsObjects: false` equivalent).
+ * @deprecated Use `intKeyedMap` from `@forestrie/encoding`. Kept exported
+ * while callers on other branches still import it.
  *
- * @param raw - Decoded CBOR map (JS Map or plain object).
- * @throws When keys are not integers or value is not map-like.
+ * @param raw - A decoded CBOR map
+ * @returns Its entries, keys integers (a bigint beyond 2^53 kept exact)
+ * @throws When `raw` is not a map or a key is not an integer
  */
-export function normalizeIntKeyedMap(raw: unknown): Map<number, unknown> {
-  if (raw instanceof Map) {
-    return new Map(
-      [...raw.entries()].map(([key, value]) => {
-        const numericKey = Number(key);
-        if (!Number.isInteger(numericKey)) {
-          throw new Error(`map key ${String(key)} is not an integer`);
-        }
-        return [numericKey, value];
-      }),
-    );
-  }
-  if (raw && typeof raw === "object" && !(raw instanceof Uint8Array)) {
-    const out = new Map<number, unknown>();
-    for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
-      const numericKey = Number(key);
-      if (!Number.isInteger(numericKey)) {
-        throw new Error(`map key ${key} is not an integer`);
-      }
-      out.set(numericKey, value);
-    }
-    return out;
-  }
-  throw new Error("delegated COSE_Key is not a map");
+export function normalizeIntKeyedMap(
+  raw: unknown,
+): Map<number | bigint, unknown> {
+  return intKeyedMap(raw);
 }
 
 /**
@@ -66,7 +51,7 @@ export function parseDelegatedCoseKeyFromPayload(
       "payload field 5 must be inline integer-key COSE_Key map, not bstr",
     );
   }
-  const m = normalizeIntKeyedMap(raw);
+  const m = intKeyedMap(raw);
   const kty = Number(m.get(COSE_KTY));
   if (kty !== COSE_KTY_EC2) {
     throw new Error("delegated public key: expected kty EC2");
@@ -92,9 +77,8 @@ export function parseDelegatedCoseKeyFromPayload(
  */
 export function decodeDelegatedCoseKeyFromBytes(
   bytes: Uint8Array,
-): Map<number, unknown> {
-  const raw = decodeCborDeterministic(bytes);
-  return normalizeIntKeyedMap(raw);
+): Map<number | bigint, unknown> {
+  return intKeyedMap(decodeCborDeterministic(bytes));
 }
 
 /**
@@ -106,9 +90,7 @@ export function decodeDelegatedCoseKeyFromBytes(
  */
 export function assertDelegatedKeyInCertificate(certificate: Uint8Array): void {
   const { payloadBytes } = decodeCoseSign1Parts(certificate);
-  const payloadMap = normalizeIntKeyedMap(
-    decodeCborDeterministic(payloadBytes),
-  );
+  const payloadMap = intKeyedMap(decodeCborDeterministic(payloadBytes));
   parseDelegatedCoseKeyFromPayload(payloadMap.get(PAYLOAD_DELEGATED_KEY));
 }
 

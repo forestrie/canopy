@@ -30,7 +30,6 @@
 import {
   COSE_ALG_ES256_WEBAUTHN,
   COSE_LABEL_TYP,
-  coseUnprotectedToMap,
   decodeCborDeterministic,
   decodeCoseSign1,
   encodeCborDeterministic,
@@ -333,7 +332,7 @@ export function checkEndorsementWindow(
 
 type DecodedToken = {
   protectedHeader: Map<unknown, unknown>;
-  unprotected: unknown;
+  unprotected: Map<unknown, unknown>;
   payload: Uint8Array;
 };
 
@@ -411,10 +410,10 @@ function decodeClaims(payload: Uint8Array): DecodedClaims {
 }
 
 /** Read the assertion's flags byte from the -65800 envelope, if well-shaped. */
-function envelopeFlags(unprotected: unknown): number | null {
-  const envelope = coseUnprotectedToMap(unprotected).get(
-    WEBAUTHN_ENVELOPE_LABEL,
-  );
+function envelopeFlags(
+  unprotected: ReadonlyMap<unknown, unknown>,
+): number | null {
+  const envelope = unprotected.get(WEBAUTHN_ENVELOPE_LABEL);
   if (!Array.isArray(envelope) || envelope.length !== 2) return null;
   const authenticatorData = envelope[0];
   if (

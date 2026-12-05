@@ -17,7 +17,7 @@
  * job (forestrie-cli, mcp-resolve), as for the known accumulator.
  */
 
-import { coseUnprotectedToMap, decodeCoseSign1 } from "@forestrie/encoding";
+import { decodeCoseSign1 } from "@forestrie/encoding";
 import {
   extractKs256CertificateDigest,
   verifyDelegationCertificateKs256,
@@ -105,9 +105,7 @@ export function extractKs256DelegationDigest(
 ): Ks256CertificateDigest | null {
   const decoded = decodeCoseSign1(receiptCbor);
   if (!decoded) throw new Error("receipt is not a COSE_Sign1");
-  const certRaw = coseUnprotectedToMap(decoded.unprotected).get(
-    DELEGATION_CERT_LABEL,
-  );
+  const certRaw = decoded.unprotected.get(DELEGATION_CERT_LABEL);
   if (!(certRaw instanceof Uint8Array) || certRaw.length === 0) return null;
   return extractKs256CertificateDigest(certRaw);
 }

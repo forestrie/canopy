@@ -13,7 +13,6 @@ import {
   COSE_LABEL_TREE_SIZE_2,
   COSE_LABEL_VDS,
 } from "./cose-labels.js";
-import { coseUnprotectedToMap } from "./cose-unprotected-map.js";
 import {
   CborDecodeError,
   decodeCborDeterministic,
@@ -176,11 +175,6 @@ export function extractAlgFromProtected(
     const map = decodeCborDeterministic(protectedBstr) as unknown;
     if (map instanceof Map) {
       const alg = map.get(1);
-      if (typeof alg === "number") return alg;
-      if (typeof alg === "bigint") return Number(alg);
-    } else if (typeof map === "object" && map !== null) {
-      const obj = map as Record<string | number, unknown>;
-      const alg = obj[1] ?? obj["1"];
       if (typeof alg === "number") return alg;
       if (typeof alg === "bigint") return Number(alg);
     }
@@ -452,9 +446,9 @@ export async function verifyCoseSign1WithParsedKey(
   }
 
   const alg = extractAlgFromProtected(protectedBstr);
-  const envelope = coseUnprotectedToMap(decoded.unprotected).get(
-    WEBAUTHN_ENVELOPE_LABEL,
-  );
+  // Only the integer label is the envelope: a text "-65800" is a different
+  // label (RFC 9052 §3.1).
+  const envelope = decoded.unprotected.get(WEBAUTHN_ENVELOPE_LABEL);
   if (alg !== COSE_ALG_ES256_WEBAUTHN && envelope !== undefined) {
     logVerifyFailure(opts, "unexpected_webauthn_envelope", { alg });
     return false;

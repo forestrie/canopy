@@ -1,27 +1,10 @@
-/** Golden-vector tests: {@link mergeUnprotectedIntoCoseSign1} and unprotected map normalization. */
+/** Golden-vector tests: {@link mergeUnprotectedIntoCoseSign1}. */
 import { describe, expect, it } from "vitest";
 import { decodeCborDeterministic } from "./decode-cbor-deterministic.js";
 import { decodeCoseSign1 } from "./decode-cose-sign1.js";
-import { coseUnprotectedToMap } from "./cose-unprotected-map.js";
 import { encodeCoseSign1Raw } from "./encode-cose-sign1-raw.js";
+import { intKeyedMap } from "./int-keyed-map.js";
 import { mergeUnprotectedIntoCoseSign1 } from "./merge-cose-sign1-unprotected.js";
-
-describe("coseUnprotectedToMap", () => {
-  it("maps numeric string keys from plain object", () => {
-    const m = coseUnprotectedToMap({
-      "4": new Uint8Array([1]),
-      "-65537": new Uint8Array(8),
-    });
-    expect(m.get(4)).toEqual(new Uint8Array([1]));
-    expect(m.get(-65537)).toEqual(new Uint8Array(8));
-  });
-
-  it("copies Map entries", () => {
-    const src = new Map<number, unknown>([[396, new Uint8Array([9, 9])]]);
-    const m = coseUnprotectedToMap(src);
-    expect(m.get(396)).toEqual(new Uint8Array([9, 9]));
-  });
-});
 
 describe("encodeCoseSign1Raw + mergeUnprotectedIntoCoseSign1", () => {
   const protectedBstr = new Uint8Array([0xa1, 0x01, 0x38, 0x20]); // minimal fake protected
@@ -38,7 +21,7 @@ describe("encodeCoseSign1Raw + mergeUnprotectedIntoCoseSign1", () => {
     expect(d!.protectedBstr).toEqual(protectedBstr);
     expect(d!.payloadBstr).toEqual(payload);
     expect(d!.signature).toEqual(signature);
-    const u = coseUnprotectedToMap(d!.unprotected);
+    const u = intKeyedMap(d!.unprotected);
     expect(u.get(-65538)).toEqual(new Uint8Array([1, 2, 3]));
   });
 
@@ -62,7 +45,7 @@ describe("encodeCoseSign1Raw + mergeUnprotectedIntoCoseSign1", () => {
     expect(d!.protectedBstr).toEqual(protectedBstr);
     expect(d!.payloadBstr).toEqual(payload);
     expect(d!.signature).toEqual(signature);
-    const u = coseUnprotectedToMap(d!.unprotected);
+    const u = intKeyedMap(d!.unprotected);
     expect(u.get(396)).toEqual(receipt);
     expect(u.get(-65537)).toEqual(idts);
   });
@@ -78,7 +61,7 @@ describe("encodeCoseSign1Raw + mergeUnprotectedIntoCoseSign1", () => {
       base,
       new Map<number, unknown>([[396, new Uint8Array([2, 2])]]),
     );
-    const u = coseUnprotectedToMap(decodeCoseSign1(merged)!.unprotected);
+    const u = intKeyedMap(decodeCoseSign1(merged)!.unprotected);
     expect(u.get(396)).toEqual(new Uint8Array([2, 2]));
   });
 

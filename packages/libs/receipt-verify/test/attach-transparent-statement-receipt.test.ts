@@ -4,9 +4,9 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  coseUnprotectedToMap,
   decodeCoseSign1,
   encodeCoseSign1Raw,
+  intKeyedMap,
 } from "@forestrie/encoding";
 import {
   HEADER_RECEIPTS,
@@ -37,7 +37,7 @@ describe("attachReceiptsToTransparentStatement (ADR-0072 D5)", () => {
     expect(decoded!.protectedBstr).toEqual(protectedBstr);
     expect(decoded!.payloadBstr).toEqual(payload);
     expect(decoded!.signature).toEqual(signature);
-    const unprotected = coseUnprotectedToMap(decoded!.unprotected);
+    const unprotected = intKeyedMap(decoded!.unprotected);
     expect(HEADER_RECEIPTS).toBe(394);
     expect(unprotected.get(394)).toEqual(receipts);
     expect(unprotected.get(-70000)).toBe(1);
@@ -52,9 +52,7 @@ describe("attachReceiptsToTransparentStatement (ADR-0072 D5)", () => {
     const twice = attachReceiptsToTransparentStatement(once, [
       new Uint8Array([2]),
     ]);
-    const unprotected = coseUnprotectedToMap(
-      decodeCoseSign1(twice)!.unprotected,
-    );
+    const unprotected = intKeyedMap(decodeCoseSign1(twice)!.unprotected);
     expect(unprotected.get(394)).toEqual([new Uint8Array([2])]);
   });
 

@@ -64,20 +64,20 @@ const COSE_KEYS = new Set([
   FOREST_GENESIS_LABEL_BOOTSTRAP_LOG_ID,
 ]);
 
-const V0_EXTRA_KEYS = new Set([
+const V0_EXTRA_KEYS = new Set<number | bigint>([
   ...COSE_KEYS,
   FOREST_GENESIS_LABEL_UNIVOCITY_ADDR,
   FOREST_GENESIS_LABEL_UNIVOCITY_CHAIN_IDS,
 ]);
 
-const V1_EXTRA_KEYS = new Set([
+const V1_EXTRA_KEYS = new Set<number | bigint>([
   ...COSE_KEYS,
   FOREST_GENESIS_LABEL_GENESIS_VERSION,
   FOREST_GENESIS_LABEL_UNIVOCITY_ADDR,
   FOREST_GENESIS_LABEL_CHAIN_ID,
 ]);
 
-const V2_EXTRA_KEYS = new Set([
+const V2_EXTRA_KEYS = new Set<number | bigint>([
   FOREST_GENESIS_LABEL_GENESIS_VERSION,
   FOREST_GENESIS_LABEL_GENESIS_ALG,
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
@@ -106,7 +106,7 @@ function parseGenesisAlg(raw: unknown): number | null {
 }
 
 function parseV2Genesis(
-  m: Map<number, unknown>,
+  m: ReadonlyMap<number | bigint, unknown>,
   expectedLogId: Uint8Array,
 ): ParsedForestGenesis | null {
   for (const k of m.keys()) {

@@ -37,7 +37,6 @@
  */
 
 import {
-  coseUnprotectedToMap,
   decodeCborDeterministic,
   decodeCoseSign1,
   toUint64,
@@ -128,19 +127,15 @@ export type DelegatedResolution =
     }
   | { kind: "broken"; reason?: string };
 
-function extractDelegationCertBytes(unprotected: unknown): Uint8Array | null {
-  const umap = coseUnprotectedToMap(unprotected);
-  const certRaw = umap.get(DELEGATION_CERT_LABEL);
+function extractDelegationCertBytes(
+  unprotected: ReadonlyMap<unknown, unknown>,
+): Uint8Array | null {
+  const certRaw = unprotected.get(DELEGATION_CERT_LABEL);
   return certRaw instanceof Uint8Array && certRaw.length > 0 ? certRaw : null;
 }
 
 function labelGetter(map: unknown): ((label: number) => unknown) | null {
   if (map instanceof Map) return (label) => map.get(label);
-  if (typeof map === "object" && map !== null) {
-    // Presence, not truthiness: a label present as null is not absent.
-    const obj = map as Record<string, unknown>;
-    return (label) => (String(label) in obj ? obj[String(label)] : undefined);
-  }
   return null;
 }
 

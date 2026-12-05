@@ -82,7 +82,7 @@ function univocityGenesisClientFromEnv(
   return { serviceUrl, token };
 }
 
-const V2_KEYS = new Set([
+const V2_KEYS = new Set<number | bigint>([
   FOREST_GENESIS_LABEL_GENESIS_VERSION,
   FOREST_GENESIS_LABEL_GENESIS_ALG,
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
@@ -103,7 +103,7 @@ function parseGenesisAlg(raw: unknown): number | "invalid" {
 }
 
 function validateBootstrapLogId(
-  m: Map<number, unknown>,
+  m: ReadonlyMap<number | bigint, unknown>,
   paddedWire: Uint8Array,
 ): Response | null {
   const clientBoot = m.get(FOREST_GENESIS_LABEL_BOOTSTRAP_LOG_ID);
@@ -119,7 +119,7 @@ function validateBootstrapLogId(
 }
 
 function validateChainBinding(
-  m: Map<number, unknown>,
+  m: ReadonlyMap<number | bigint, unknown>,
   logIdRouteSegment: string,
   create3Factory: Address,
 ):
@@ -187,7 +187,7 @@ function validateChainBinding(
 }
 
 function buildV2GenesisOut(
-  m: Map<number, unknown>,
+  m: ReadonlyMap<number | bigint, unknown>,
   paddedWire: Uint8Array,
   binding: {
     addr: Uint8Array;
