@@ -36,7 +36,7 @@ const dir = join(dirname(fileURLToPath(import.meta.url)), "..", "testdata");
 
 const PINNED_SHA256: Record<string, string> = {
   "mmr-profile-01.json":
-    "0fbe938d8c3b87b76b2b0cee1445021b198261b7d4d1f3045dddd88203af61fb",
+    "6c384f5efbbd7b79c50afbb9b62a45afcf22d48581d4c56a531a6ffcdfae82ec",
   "mmr-profile-01-known-answers.json":
     "967d01f7b1c4beff2faffcc9a3c3e8e334d23c786c6efe189efd2eb2b1e10368",
   "leaf_vectors.json":

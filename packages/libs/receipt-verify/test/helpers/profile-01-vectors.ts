@@ -1,6 +1,6 @@
 /**
  * The protocol's draft -01 vectors (`vectors/fixtures/mmr-profile-01.json`
- * at a81bbd4, rules-v3.0.0), vendored once, byte for byte, beside the
+ * at 8c4495e, rules-v3.0.0), vendored once, byte for byte, beside the
  * merklelog tests that also run them. Regenerate in forestrie/protocol,
  * never here; the pin below is the one its `vectors/SHA256SUMS` lists.
  */
@@ -23,7 +23,7 @@ export const PROFILE_01_PATH = join(
 );
 
 export const PROFILE_01_SHA256 =
-  "0fbe938d8c3b87b76b2b0cee1445021b198261b7d4d1f3045dddd88203af61fb";
+  "6c384f5efbbd7b79c50afbb9b62a45afcf22d48581d4c56a531a6ffcdfae82ec";
 
 export type Verdict =
   | ({ result: "accept" } & Record<string, unknown>)
@@ -52,7 +52,11 @@ export type Entry =
 
 export type Profile01 = {
   keys: Record<
-    "sealer" | "statement_signer" | "grant_owner" | "another_service",
+    | "sealer"
+    | "statement_signer"
+    | "grant_owner"
+    | "another_service"
+    | "endorsement_root",
     Key
   >;
   ts_leaf_data: { name: string; ts_leaf_data_hex: string; expect: Verdict }[];

@@ -239,9 +239,12 @@ describe("register-signed-statement: the strict envelope (ADR-0072 D2, D4)", () 
     "refuses %s with its reason",
     async (_, row) => {
       const r = await post(hex(row.statement_hex));
+      const reason = (row.expect as { reason: string }).reason;
+      // The envelope's reasons are 400; the endorsement stage that follows
+      // it (the protected -65801, ADR-0077) is 403.
       expect({ status: r.status, reason: r.body?.reason }).toEqual({
-        status: 400,
-        reason: (row.expect as { reason: string }).reason,
+        status: reason === "endorsement_invalid" ? 403 : 400,
+        reason,
       });
     },
   );
@@ -258,6 +261,9 @@ describe("register-signed-statement: the strict envelope (ADR-0072 D2, D4)", () 
     for (const name of [
       "accept/unprotected-label",
       "accept/unprotected-label-deeply-nested",
+      "accept/unprotected-webauthn-envelope",
+      "accept/unprotected-kcwt",
+      "accept/unprotected-label-65801",
     ]) {
       expectAdmitted(
         await post(

@@ -57,7 +57,13 @@ describe("statements: entry-digest (D2, V33)", () => {
     let got: Verdict;
     try {
       const d = await statementEntryDigest(hex(row.statement_hex));
-      got = { result: "accept", entry_digest_hex: toHex(d) };
+      // The endorsement stage follows the envelope, as admission orders
+      // it (ADR-0077): the retired protected -65801 is refused here.
+      const e = extractLeafEndorsement(hex(row.statement_hex));
+      got =
+        e.kind === "invalid"
+          ? { result: "reject", reason: "endorsement_invalid" }
+          : { result: "accept", entry_digest_hex: toHex(d) };
     } catch (err) {
       if (!(err instanceof ReceiptRefusal)) throw err;
       got = { result: "reject", reason: err.reason };
