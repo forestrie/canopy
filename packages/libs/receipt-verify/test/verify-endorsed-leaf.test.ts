@@ -292,6 +292,42 @@ describe("verifyEndorsedLeaf (ADR-0071 §4)", () => {
     },
   );
 
+  // ADR-0077: an unprotected kcwt is never the endorsement. The session key
+  // signed this entry and its only endorsement is a valid v3 token at
+  // unprotected kcwt (13), so no endorsement is read: verifyEndorsedLeaf
+  // refuses it as endorsement_missing, and under the grant's root (the
+  // grantData path, which admission reports as signer_mismatch) the entry's
+  // signature does not verify.
+  it("refuses a session-signed entry whose only endorsement is a valid token at unprotected kcwt (13) (ADR-0077)", async () => {
+    const f = await buildEndorsedLeafFixture();
+    const statement = await buildLeaf(
+      f.session,
+      f.sessionXy.slice(0, 32),
+      new Map([[COSE_LABEL_KCWT, kcwtValue(f.endorsement)]]),
+    );
+    expect(extractLeafEndorsement(statement)).toEqual({ kind: "missing" });
+    const receipt = await buildReceiptOverStatement({
+      sealer: f.root,
+      statement,
+      idtimestamp: f.idtimestamp,
+    });
+    expect(
+      await verifyEndorsedLeaf({
+        rootPublicKeyXY: f.rootXy,
+        statementCbor: statement,
+        receiptCbor: receipt,
+      }),
+    ).toEqual({
+      ok: false,
+      stage: "endorsement",
+      reason: "endorsement_missing",
+    });
+    expect(await verifyEntrySignature(statement, f.session.publicKey)).toBe(
+      true,
+    );
+    expect(await verifyEntrySignature(statement, f.root.publicKey)).toBe(false);
+  });
+
   // FOR-781 probe: the grantData path's signature check. Nothing in the
   // unprotected header is committed or read (ADR-0072 D4), so each of these
   // has the same entry-digest and the same verdict.

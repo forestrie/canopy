@@ -307,6 +307,29 @@ describe("register-signed-statement: endorsed session-key admission (ADR-0071 §
     },
   );
 
+  // ADR-0077: an unprotected kcwt is never the endorsement. A root-signed
+  // entry with one verifies under the grant's root (the stray-label rows
+  // above); one signed by the session key that token names is bound to
+  // grantData's root, whose x is not its kid.
+  it("refuses a session-signed entry whose only endorsement is a valid token at unprotected kcwt (13) → signer_mismatch (ADR-0077)", async () => {
+    const endorsement = await buildEndorsement(
+      root,
+      sessionXy,
+      windowAround(Date.now()),
+    );
+    expectForbidden(
+      await postStatement(
+        dataLogGrant(rootXy),
+        await signStatement(
+          session,
+          sessionXy.slice(0, 32),
+          new Map<number, unknown>([[COSE_LABEL_KCWT, kcwtValue(endorsement)]]),
+        ),
+      ),
+      "signer_mismatch",
+    );
+  });
+
   it("rejects a v2 token at kcwt → endorsement_invalid (not grandfathered); at unprotected -65801 it is no endorsement → signer_mismatch", async () => {
     const v2 = await buildVariantEndorsement(
       root,
