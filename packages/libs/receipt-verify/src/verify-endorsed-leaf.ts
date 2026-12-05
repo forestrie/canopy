@@ -29,7 +29,6 @@
 
 import {
   COSE_LABEL_KCWT,
-  COSE_LABEL_SESSION_KEY_ENDORSEMENT,
   encodeSigStructure,
   COSE_KID,
   bytesEqual,
@@ -142,8 +141,8 @@ export function endorsementAdmissionReason(
  *   is a byte string.
  * - `missing`: no endorsement in the protected header; the `grantData`
  *   binding applies.
- * - `invalid`: the retired `-65801` in the protected header, or a `kcwt`
- *   that is not a COSE message. Present-but-unusable is never absent.
+ * - `invalid`: a `kcwt` that is not a COSE message. Present-but-unusable
+ *   is never absent.
  *
  * The unprotected header is not read (plan decision V45, ADR-0072 D4): a
  * `kcwt` or `-65801` there is not an endorsement, and refuses nothing.
@@ -152,9 +151,13 @@ export function endorsementAdmissionReason(
  * admission orders it, so that the endorsement is read from the bytes the
  * entry-digest commits.
  *
+ * The envelope reader also refuses the retired `-65801` in the protected
+ * header (ADR-0077), so it never reaches the label lookup here.
+ *
  * @throws {ReceiptRefusal} the envelope's reasons:
  *   `envelope_not_shortest_form`, `envelope_malformed`,
- *   `protected_header_invalid` or `webauthn_entry_unsupported`
+ *   `protected_header_invalid`, `webauthn_entry_unsupported` or
+ *   `endorsement_invalid`
  */
 export function extractLeafEndorsement(
   statementCbor: Uint8Array,
@@ -163,11 +166,6 @@ export function extractLeafEndorsement(
   | { kind: "missing" }
   | { kind: "invalid"; detail: string } {
   const envelope = readStatementEnvelope(statementCbor);
-  if (
-    protectedHeaderItem(envelope, COSE_LABEL_SESSION_KEY_ENDORSEMENT) !== null
-  ) {
-    return { kind: "invalid", detail: "the retired -65801, protected" };
-  }
   const token = protectedHeaderItem(envelope, COSE_LABEL_KCWT);
   const kidItem = protectedHeaderItem(envelope, COSE_KID);
   if (token === null) return { kind: "missing" };
