@@ -25,6 +25,7 @@ import { grantCommitmentHashFromGrant } from "../src/grant/grant-commitment.js";
 import { COSE_ALG_KS256 } from "@forestrie/encoding";
 import {
   ks256StatementTestAddress,
+  randomKs256PrivateKeyHex,
   signKs256ForProtectedBytes,
   signKs256StatementForTest,
 } from "./ks256-statement-sign.js";
@@ -436,7 +437,10 @@ describe("registerGrant derived endorsement", () => {
     return entryBytes(arr, "canonical");
   }
 
-  it.each([["ES256", -35]] as const)(
+  it.each([
+    ["ES256", -35],
+    ["ES256", -65799],
+  ] as const)(
     "refuses a validly signed %s-bootstrapped derived grant whose protected alg is %i",
     async (bootstrap, alg) => {
       expect((await post(await withProtectedAlg(bootstrap, alg))).status).toBe(
@@ -458,4 +462,20 @@ describe("registerGrant derived endorsement", () => {
       );
     },
   );
+
+  it("refuses a KS256-bootstrapped derived grant signed by another key", async () => {
+    testState.bootstrapAlg = COSE_ALG_KS256;
+    testState.bootstrapKey = new Uint8Array(ks256StatementTestAddress());
+    const signed = decodeCborDeterministic(
+      signKs256StatementForTest(
+        await grantCommitmentHashFromGrant(endorsementGrant()),
+        randomKs256PrivateKeyHex(),
+      ),
+    ) as Parts;
+    const arr = await es256Parts();
+    arr[0] = signed[0];
+    arr[2] = signed[2];
+    arr[3] = signed[3];
+    expect((await post(entryBytes(arr, "canonical"))).status).toBe(403);
+  });
 });
