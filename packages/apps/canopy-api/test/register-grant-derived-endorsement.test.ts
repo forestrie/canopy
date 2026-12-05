@@ -25,6 +25,7 @@ import { grantCommitmentHashFromGrant } from "../src/grant/grant-commitment.js";
 import { COSE_ALG_KS256 } from "@forestrie/encoding";
 import {
   ks256StatementTestAddress,
+  signKs256ForProtectedBytes,
   signKs256StatementForTest,
 } from "./ks256-statement-sign.js";
 
@@ -396,4 +397,65 @@ describe("registerGrant derived endorsement", () => {
     arr[3][0] ^= 0xff;
     expect((await post(entryBytes(arr, "canonical"))).status).toBe(403);
   });
+
+  // The protected alg is part of the authority check: an ES256 bootstrap
+  // admits only -7 (or none), and -65800 is refused for any bootstrap
+  // (ADR-0072 D4). Each entry is validly signed, so only the alg refuses it.
+  async function withProtectedAlg(
+    bootstrap: "ES256" | "KS256",
+    alg: number,
+  ): Promise<Uint8Array> {
+    const arr = await es256Parts();
+    const payload = arr[2];
+    if (bootstrap === "ES256") {
+      arr[0] = encodeCborDeterministic(
+        new Map<number, unknown>([
+          [1, alg],
+          [3, "application/forestrie.custodian-statement+cbor"],
+          [4, TEST_KID],
+        ]),
+      );
+      arr[3] = new Uint8Array(
+        await crypto.subtle.sign(
+          { name: "ECDSA", hash: "SHA-256" },
+          subjectPriv,
+          encodeSigStructure(arr[0], new Uint8Array(0), payload),
+        ),
+      );
+    } else {
+      testState.bootstrapAlg = COSE_ALG_KS256;
+      testState.bootstrapKey = new Uint8Array(ks256StatementTestAddress());
+      arr[0] = encodeCborDeterministic(
+        new Map<number, unknown>([
+          [1, alg],
+          [4, testState.bootstrapKey],
+        ]),
+      );
+      arr[3] = signKs256ForProtectedBytes(arr[0], payload);
+    }
+    return entryBytes(arr, "canonical");
+  }
+
+  it.each([["ES256", -35]] as const)(
+    "refuses a validly signed %s-bootstrapped derived grant whose protected alg is %i",
+    async (bootstrap, alg) => {
+      expect((await post(await withProtectedAlg(bootstrap, alg))).status).toBe(
+        403,
+      );
+    },
+  );
+
+  // Admission reads the envelope before any signature, so -65800 is a 400
+  // with the envelope's reason, never a 403 from the signer check.
+  it.each(["ES256", "KS256"] as const)(
+    "refuses a validly signed %s-bootstrapped derived grant whose protected alg is -65800",
+    async (bootstrap) => {
+      const res = await post(await withProtectedAlg(bootstrap, -65800));
+      expect(res.status).toBe(400);
+      const body = decodeCborAsObject(new Uint8Array(await res.arrayBuffer()));
+      expect((body as { reason?: string }).reason).toBe(
+        "webauthn_entry_unsupported",
+      );
+    },
+  );
 });
