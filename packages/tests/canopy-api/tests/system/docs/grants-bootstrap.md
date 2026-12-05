@@ -20,7 +20,7 @@ test claims its own pool contract, so each root is fresh.
 
 | Field             | Value                                                        |
 | ----------------- | ------------------------------------------------------------ |
-| Bootstrap log `R` | `logId === ownerLogId === R` (address-derived)                 |
+| Bootstrap log `R` | `logId === ownerLogId === R` (address-derived)               |
 | Trust             | `grantData` matches on-chain `bootstrapConfig()` for variant |
 | Chain binding     | Ephemeral Imutable contract from `task test:e2e:preflight`   |
 | Signer            | Contract bootstrap key (not per-log Custodian custody key)   |

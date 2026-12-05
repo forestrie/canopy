@@ -51,7 +51,9 @@ describe("rootLogIdFromInstanceAddress", () => {
 describe("e2eReceiptBootstrapRootLogId", () => {
   it("returns the id derived from the claimed contract address", () => {
     expect(
-      e2eReceiptBootstrapRootLogId("0x27Fec2bf956BECD60a12374317197AEecdF74637"),
+      e2eReceiptBootstrapRootLogId(
+        "0x27Fec2bf956BECD60a12374317197AEecdF74637",
+      ),
     ).toBe("27fec2bf-956b-ecd6-0a12-374317197aee");
   });
 });
