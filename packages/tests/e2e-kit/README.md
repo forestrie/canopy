@@ -103,7 +103,12 @@ Cross-repo lane specs (forest genesis, Mode B/C registration, BYOK) run in
 
 - Picks up `@forestrie/grant-builder` 0.6.0: a grant's payload is the inner
   hash of its fields (protocol ADR-0072 D3), and -65537 is gone (D5);
-  `HEADER_RECEIPTS` (394) replaces `HEADER_RECEIPT` and `HEADER_IDTIMESTAMP`
+  `HEADER_RECEIPTS` (394) replaces `HEADER_RECEIPT` and `HEADER_IDTIMESTAMP`;
+  a grant whose log id (key 1 or 2) has non-zero leading bytes is refused
+  with `grant_payload_mismatch`
+- Picks up `@forestrie/receipt-verify` 4.1.0: the re-exported
+  `extractLeafEndorsement` ignores an entry's unprotected header, so a
+  `kcwt` or `-65801` there is no endorsement and refuses nothing
 - `buildCompletedGrantBase64(grantBase64, receiptBytes)` attaches the one
   receipt in the array at 394; the entry id argument is gone
 - The Custodian grant client sends `{ payloadHash }`, the inner hash, and
