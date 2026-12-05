@@ -19,11 +19,13 @@
  *    contain canopy's clock. The binding then becomes the `cnf` key's x and
  *    the statement is verified under the `cnf` key.
  *
- * An endorsement anywhere else — `kcwt` unprotected, or the retired
- * `-65801` in either header — is `endorsement_invalid`. A present-but-invalid
- * endorsement is a 403 with a distinct reason and admission NEVER falls back
- * to the `grantData` binding; the custodian 16-byte branch is not consulted
- * when an endorsement is present. The window check is a pure function of the
+ * The retired `-65801` in the protected header is `endorsement_invalid`.
+ * The unprotected header is ignored uniformly (plan decision V45, ADR-0072
+ * D4): no label there, `kcwt` and `-65801` included, is an endorsement or a
+ * reason to refuse the statement. A present-but-invalid endorsement is a
+ * 403 with a distinct reason and admission NEVER falls back to the
+ * `grantData` binding; the custodian 16-byte branch is not consulted when
+ * an endorsement is present. The window check is a pure function of the
  * token and the clock, run on every request — structurally outside any
  * cache.
  *

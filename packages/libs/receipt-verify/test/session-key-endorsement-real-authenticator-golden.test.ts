@@ -11,8 +11,10 @@
  * carrying the endorsement at unprotected -65801. Provenance:
  * session-key-endorsement-v2-real-authenticator.provenance.md.
  *
- * Version 3 refuses both: the v2 token by its type, the leaf by the
- * endorsement's placement. What a real device emits is still pinned where
+ * Version 3 refuses the v2 token by its type, and finds no endorsement in
+ * the leaf: an entry's unprotected header is ignored (plan decision V45),
+ * so the leaf is only an entry the session key signed. What a real device
+ * emits is still pinned where
  * v3 reuses it unchanged: the WebAuthn envelope (BE|BS flags, Safari's
  * clientDataJSON) verifies under the root through the shared -65800
  * branch. A v3 golden is recaptured from a real authenticator by thinker.
@@ -148,8 +150,8 @@ describe("real-authenticator v2 session-key endorsement golden", () => {
     ).toEqual({ ok: false, reason: "wrong_typ" });
   });
 
-  it("the leaf's endorsement at -65801 is refused, and the leaf is still signed by the session key", async () => {
-    expect(extractLeafEndorsement(leaf)).toMatchObject({ kind: "invalid" });
+  it("the leaf's endorsement at unprotected -65801 is ignored (V45): no endorsement, and the leaf is signed by the session key, not the root", async () => {
+    expect(extractLeafEndorsement(leaf)).toEqual({ kind: "missing" });
     expect(await verifyCoseSign1WithParsedKey(leaf, sessionKey)).toBe(true);
     expect(await verifyCoseSign1WithParsedKey(leaf, rootKey)).toBe(false);
   });

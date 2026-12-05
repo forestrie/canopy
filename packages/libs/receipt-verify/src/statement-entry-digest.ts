@@ -184,40 +184,6 @@ export function readUnprotectedHeader(
 }
 
 /**
- * The integer labels of the unprotected header, and nothing else read: each
- * value is stepped over, never decoded, so nesting depth and text validity
- * below a label cannot fail it (spec 5.5; V33). A tag on a key is
- * stripped, as {@link readUnprotectedHeader} strips it.
- *
- * @throws {ReceiptRefusal} `envelope_malformed` or
- *   `envelope_not_shortest_form` for a head the strict envelope refuses
- */
-export function unprotectedIntegerLabels(
-  envelope: StatementEnvelope,
-): Set<number | bigint> {
-  const data = envelope.unprotectedItem;
-  const map = envelopeHead(data, 0);
-  const labels = new Set<number | bigint>();
-  let off = map.end;
-  for (let i = 0n; i < map.arg; i++) {
-    let k = envelopeHead(data, off);
-    while (k.major === 6) k = envelopeHead(data, k.end);
-    if (k.major === 0 || k.major === 1) {
-      const n = k.major === 0 ? k.arg : -1n - k.arg;
-      labels.add(
-        n >= BigInt(Number.MIN_SAFE_INTEGER) &&
-          n <= BigInt(Number.MAX_SAFE_INTEGER)
-          ? Number(n)
-          : n,
-      );
-    }
-    off = envelopeSkip(data, off);
-    off = envelopeSkip(data, off);
-  }
-  return labels;
-}
-
-/**
  * One item with definite, shortest heads (the envelope has checked them).
  * Integers are numbers when safe, else bigints.
  */

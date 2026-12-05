@@ -15,9 +15,11 @@
  *
  * There is exactly one route and no fallback: an entry without an
  * endorsement is not verified under the root here (that is the plain
- * `verifyReceiptOffline*` path for root-signed logs). An endorsement
- * anywhere but protected `kcwt` — `kcwt` unprotected, or the retired
- * `-65801` in either header — is `endorsement_invalid`.
+ * `verifyReceiptOffline*` path for root-signed logs). The retired
+ * `-65801` in the protected header is `endorsement_invalid`. The
+ * unprotected header is ignored uniformly (plan decision V45, ADR-0072
+ * D4): no label there, `kcwt` and `-65801` included, is an endorsement or
+ * a reason to refuse the entry.
  *
  * Tampering closes both ways: editing the endorsement changes the entry's
  * protected header, so its entry-digest and inclusion fail; substituting a
@@ -46,7 +48,6 @@ import {
   protectedByteStringContent,
   protectedHeaderItem,
   readStatementEnvelope,
-  unprotectedIntegerLabels,
 } from "./statement-entry-digest.js";
 import { verifyReceiptOfflineWithKeys } from "./verify-grant-receipt-offline.js";
 
@@ -139,10 +140,13 @@ export function endorsementAdmissionReason(
  *
  * - `ok`: the token as its own encoded item, and the entry's kid when that
  *   is a byte string.
- * - `missing`: no endorsement anywhere; the `grantData` binding applies.
- * - `invalid`: an endorsement where none may be (`kcwt` unprotected, or
- *   `-65801` in either header), or a `kcwt` that is not a COSE message.
- *   Present-but-unusable is never absent.
+ * - `missing`: no endorsement in the protected header; the `grantData`
+ *   binding applies.
+ * - `invalid`: the retired `-65801` in the protected header, or a `kcwt`
+ *   that is not a COSE message. Present-but-unusable is never absent.
+ *
+ * The unprotected header is not read (plan decision V45, ADR-0072 D4): a
+ * `kcwt` or `-65801` there is not an endorsement, and refuses nothing.
  *
  * The entry is read under the strict envelope first (ADR-0072 D2, D4), as
  * admission orders it, so that the endorsement is read from the bytes the
@@ -159,13 +163,10 @@ export function extractLeafEndorsement(
   | { kind: "missing" }
   | { kind: "invalid"; detail: string } {
   const envelope = readStatementEnvelope(statementCbor);
-  const unprotected = unprotectedIntegerLabels(envelope);
   if (
-    unprotected.has(COSE_LABEL_KCWT) ||
-    unprotected.has(COSE_LABEL_SESSION_KEY_ENDORSEMENT) ||
     protectedHeaderItem(envelope, COSE_LABEL_SESSION_KEY_ENDORSEMENT) !== null
   ) {
-    return { kind: "invalid", detail: "an endorsement outside protected kcwt" };
+    return { kind: "invalid", detail: "the retired -65801, protected" };
   }
   const token = protectedHeaderItem(envelope, COSE_LABEL_KCWT);
   const kidItem = protectedHeaderItem(envelope, COSE_KID);
