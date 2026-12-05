@@ -82,17 +82,17 @@ CANOPY_PERF_RATE=50 task perf:write:rate
 
 **k6 tuning** uses a `CANOPY_PERF_` prefix (not `K6_`) so k6’s built-in env handling does not override scenario config.
 
-| Variable                 | Required | Default       | Description                            |
-| ------------------------ | -------- | ------------- | -------------------------------------- |
-| CANOPY_BASE_URL          | Yes      | -             | Base URL of canopy-api                 |
-| SCRAPI_API_KEY           | Yes      | -             | Bearer token (bootstrap, poll, receipt GET, x402 handshake) |
-| CANOPY_PERF_LOG_IDS      | Yes      | -             | Comma-separated log IDs (for k6 + grant-pool script) |
-| CANOPY_PERF_LOG_ID       | No       | -             | Single log ID (taskfile convenience; use LOG_IDS for multi-log) |
-| CANOPY_PERF_RATE         | No       | 10            | Requests per second                    |
-| CANOPY_PERF_DURATION     | No       | 3m            | Sustained phase duration               |
-| CANOPY_PERF_WARMUP       | No       | 30s           | Warmup ramp duration                   |
-| CANOPY_PERF_MSG_BYTES    | No       | 64            | Payload size in bytes                  |
-| CANOPY_PERF_SAMPLE_RATE  | No       | 0.01          | Fraction of requests to sample for e2e |
+| Variable                | Required | Default | Description                                                     |
+| ----------------------- | -------- | ------- | --------------------------------------------------------------- |
+| CANOPY_BASE_URL         | Yes      | -       | Base URL of canopy-api                                          |
+| SCRAPI_API_KEY          | Yes      | -       | Bearer token (bootstrap, poll, receipt GET, x402 handshake)     |
+| CANOPY_PERF_LOG_IDS     | Yes      | -       | Comma-separated log IDs (for k6 + grant-pool script)            |
+| CANOPY_PERF_LOG_ID      | No       | -       | Single log ID (taskfile convenience; use LOG_IDS for multi-log) |
+| CANOPY_PERF_RATE        | No       | 10      | Requests per second                                             |
+| CANOPY_PERF_DURATION    | No       | 3m      | Sustained phase duration                                        |
+| CANOPY_PERF_WARMUP      | No       | 30s     | Warmup ramp duration                                            |
+| CANOPY_PERF_MSG_BYTES   | No       | 64      | Payload size in bytes                                           |
+| CANOPY_PERF_SAMPLE_RATE | No       | 0.01    | Fraction of requests to sample for e2e                          |
 
 ### Shard-balanced log IDs (CI and local)
 
@@ -100,7 +100,7 @@ GitHub **Performance Tests** do **not** store log UUIDs in variables. Each run g
 
 ```bash
 node perf/scripts/generate-shard-balanced-ids.js --logs-per-shard 1 --format csv
-# or (use -s so pnpm does not print to stdout): 
+# or (use -s so pnpm does not print to stdout):
 pnpm --filter @canopy/perf -s run generate-shard-balanced-ids -- --logs-per-shard 2 --format csv
 ```
 
@@ -229,6 +229,7 @@ k6 runs on its own JavaScript runtime, without Node.js APIs or
 esbuild bundles into the scenario (`pnpm perf:k6:bundle-canopy-api`, target
 es2020 for BigInt). `lib/text-encoder.js` installs a `TextEncoder` first.
 The statement carries the grant signer as kid in the protected header; the
-signature is a 64-byte placeholder, since the server matches kid to the
-grant. `lib/cose.test.ts` runs the bundled encoder in a context without
+signature is a zeroed 64-byte placeholder, which admission's signature
+check refuses (400, "Statement COSE signature verification failed"). The
+scenario needs signed statements before it registers any. `lib/cose.test.ts` runs the bundled encoder in a context without
 `TextEncoder` and checks its bytes against the package.

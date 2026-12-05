@@ -189,8 +189,7 @@ The SCRAPI tasks decode a receipt (`task scrapi:decode-receipt:<file>`) and
 poll a status URL until it is sequenced (`task scrapi:poll-status`). The
 statement and smoke tasks were removed with `scripts/gen-cose-sign1.ts`,
 whose unsigned statement admission refuses. Registering real statements
-under a grant is covered by the system tests (`packages/tests/canopy-api`)
-and the k6 scenarios (`perf/`).
+under a grant is covered by the system tests (`packages/tests/canopy-api`).
 
 ## References
 
