@@ -18,7 +18,7 @@ import { ReceiptRefusal } from "./receipt-refusal.js";
 import {
   byteStringContent,
   readStatementEnvelope,
-  readUnprotectedHeader,
+  readUnprotectedLabel,
 } from "./statement-entry-digest.js";
 
 /**
@@ -32,8 +32,7 @@ export async function decodeForestrieGrantCose(bytes: Uint8Array): Promise<{
   receipts: Uint8Array[];
 }> {
   const envelope = readStatementEnvelope(bytes);
-  const unprotected = readUnprotectedHeader(envelope);
-  const container = unprotected.get(HEADER_FORESTRIE_GRANT_V0);
+  const container = readUnprotectedLabel(envelope, HEADER_FORESTRIE_GRANT_V0);
   const digest = await grantFieldsInnerHash(container);
   const payload = byteStringContent(envelope.payloadItem);
   if (
@@ -46,7 +45,7 @@ export async function decodeForestrieGrantCose(bytes: Uint8Array): Promise<{
       "the -65538 fields do not hash to the signed payload",
     );
   }
-  const receipts = unprotected.get(HEADER_RECEIPTS);
+  const receipts = readUnprotectedLabel(envelope, HEADER_RECEIPTS);
   return {
     grant: decodeGrantPayload(container as Uint8Array),
     receipts: Array.isArray(receipts)

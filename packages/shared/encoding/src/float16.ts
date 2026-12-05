@@ -1,8 +1,8 @@
 /**
  * The value of an IEEE 754 binary16 (half-precision) float, as CBOR
- * carries it after `f9` (RFC 8949 §3.3, Appendix D). Shared by the strict
- * reader ({@link ./decode-cbor-deterministic.ts}), which also refuses a NaN
- * other than `7e00`, and the step-over ({@link ./step-over-cbor.ts}).
+ * carries it after `f9` (RFC 8949 §3.3, Appendix D), for the one item
+ * walker ({@link ./walk-cbor-item.ts}); its D6 policy also refuses a NaN
+ * other than `7e00`.
  *
  * @param half - The two bytes as a big-endian 16-bit integer
  * @returns The value; every NaN payload gives `NaN`

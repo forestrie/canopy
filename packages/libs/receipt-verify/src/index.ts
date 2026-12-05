@@ -35,6 +35,7 @@ export {
   protectedHeaderItem,
   readStatementEnvelope,
   readUnprotectedHeader,
+  readUnprotectedLabel,
   statementEntryDigest,
 } from "./statement-entry-digest.js";
 export type { StatementEnvelope } from "./statement-entry-digest.js";

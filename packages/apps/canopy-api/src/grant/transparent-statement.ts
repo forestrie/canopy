@@ -15,7 +15,7 @@ import {
   byteStringContent,
   decodeForestrieGrantCose,
   readStatementEnvelope,
-  readUnprotectedHeader,
+  readUnprotectedLabel,
   HEADER_FORESTRIE_GRANT_V0,
   HEADER_RECEIPTS,
 } from "@forestrie/receipt-verify";
@@ -37,7 +37,8 @@ export async function decodeTransparentStatement(
   const { grant, receipts } = await decodeForestrieGrantCose(bytes);
   // decodeForestrieGrantCose drops 394 elements that are not byte strings,
   // so read 394 as written: present means an array of exactly one byte string.
-  const at394 = readUnprotectedHeader(readStatementEnvelope(bytes)).get(
+  const at394 = readUnprotectedLabel(
+    readStatementEnvelope(bytes),
     HEADER_RECEIPTS,
   );
   if (

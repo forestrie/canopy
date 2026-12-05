@@ -11,10 +11,8 @@
  * ([check-vectors.py](https://github.com/forestrie/protocol/blob/main/scripts/check-vectors.py)).
  */
 
-import {
-  CborTag,
-  decodeCborDeterministic,
-} from "./decode-cbor-deterministic.js";
+import { CborTag } from "./cbor-tag.js";
+import { decodeCborDeterministic } from "./decode-cbor-deterministic.js";
 import type { DecodedCoseSign1 } from "./decoded-cose-sign1.js";
 
 /** CBOR tag for COSE_Sign1 (RFC 9052 §2). */

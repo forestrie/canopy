@@ -17,9 +17,14 @@ import {
 import {
   extractLeafEndorsement,
   grantCommitmentHashFromGrant,
+  HEADER_FORESTRIE_GRANT_V0,
+  HEADER_RECEIPTS,
   readStatementEnvelope,
+  readUnprotectedHeader,
+  readUnprotectedLabel,
   statementEntryDigest,
   ReceiptRefusal,
+  type StatementEnvelope,
   verifyInclusionReceipt,
   verifyPeakReceipt,
   verifyTransparentStatement,
@@ -207,6 +212,69 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
   it.each(rows(v.transparent_statements))("%s", async (_n, row) => {
     const r = await verifyTransparentStatement({
       transparentStatement: hex(row.transparent_statement_hex),
+      kind: row.kind,
+      minted: row.minted ?? false,
+      trustKeys: [sealer],
+      grantOwnerKeys: [grantOwner],
+    });
+    expect(
+      verdict(r, {
+        receipt_index: r.receiptIndex,
+        entry_digest_hex: r.entryDigest && toHex(r.entryDigest),
+      }),
+    ).toEqual(row.expect);
+  });
+
+  it.each(rows(v.transparent_statements))(
+    "%s: the whole unprotected header and a one-label read agree",
+    (_n, row) => {
+      let env: StatementEnvelope;
+      try {
+        env = readStatementEnvelope(hex(row.transparent_statement_hex));
+      } catch (err) {
+        if (!(err instanceof ReceiptRefusal)) throw err;
+        return;
+      }
+      const read = (f: () => unknown) => {
+        try {
+          return f();
+        } catch (err) {
+          if (!(err instanceof ReceiptRefusal)) throw err;
+          return err.reason;
+        }
+      };
+      for (const label of [HEADER_RECEIPTS, HEADER_FORESTRIE_GRANT_V0]) {
+        expect(read(() => readUnprotectedLabel(env, label))).toEqual(
+          read(() => readUnprotectedHeader(env).get(label)),
+        );
+      }
+    },
+  );
+
+  // D4: the unprotected header is not committed, so a label beside 394,
+  // however deep (2000 arrays, as the statements row
+  // accept/unprotected-label-deeply-nested), changes nothing. Only 394 is
+  // decoded; the rest is skipped without recursion.
+  it("accept/statement-one-receipt: a deeply nested label beside 394 changes nothing", async () => {
+    const row = v.transparent_statements.find(
+      (r) => r.name === "accept/statement-one-receipt",
+    )!;
+    const env = readStatementEnvelope(hex(row.transparent_statement_hex));
+    expect(env.unprotectedItem[0]).toBe(0xa1);
+    const statement = new Uint8Array([
+      0xd2,
+      0x84,
+      ...env.protectedItem,
+      0xa2,
+      ...env.unprotectedItem.subarray(1),
+      ...[0x3a, 0x00, 0x01, 0x11, 0x6f], // -70000
+      ...new Uint8Array(2000).fill(0x81),
+      0x00,
+      ...env.payloadItem,
+      ...env.signatureItem,
+    ]);
+    const r = await verifyTransparentStatement({
+      transparentStatement: statement,
       kind: row.kind,
       minted: row.minted ?? false,
       trustKeys: [sealer],

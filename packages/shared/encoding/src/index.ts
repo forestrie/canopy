@@ -12,14 +12,22 @@
 export { compareCanonicalKeys } from "./canonical-key-order.js";
 export { encodeCborBstr } from "./encode-cbor-bstr.js";
 export { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
+export { CborDecodeError, type CborDecodeReason } from "./cbor-decode-error.js";
+export { CborFloat } from "./cbor-float.js";
+export { CborSimple } from "./cbor-simple.js";
+export { CborTag } from "./cbor-tag.js";
+export { decodeCborDeterministic } from "./decode-cbor-deterministic.js";
+/**
+ * The one CBOR head reader and item walker, and the policy type they read
+ * under: every reader of CBOR in canopy walks items with these.
+ */
 export {
-  CborDecodeError,
-  type CborDecodeReason,
-  CborFloat,
-  CborSimple,
-  CborTag,
-  decodeCborDeterministic,
-} from "./decode-cbor-deterministic.js";
+  type CborFault,
+  type CborReaderPolicy,
+  MAX_NESTING_DEPTH,
+} from "./cbor-reader-policy.js";
+export { type CborHead, readCborHead } from "./read-cbor-head.js";
+export { type CborItem, walkCborItem } from "./walk-cbor-item.js";
 /** The one strict COSE_Sign1 reader. */
 export {
   type DecodeCoseSign1Options,

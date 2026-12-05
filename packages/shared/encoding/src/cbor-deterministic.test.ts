@@ -7,10 +7,8 @@
 import cbor from "cbor";
 import { describe, expect, it } from "vitest";
 import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
-import {
-  CborTag,
-  decodeCborDeterministic,
-} from "./decode-cbor-deterministic.js";
+import { CborTag } from "./cbor-tag.js";
+import { decodeCborDeterministic } from "./decode-cbor-deterministic.js";
 
 const hex = (u8: Uint8Array) => Buffer.from(u8).toString("hex");
 
