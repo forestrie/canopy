@@ -9,10 +9,7 @@
  * unprotected -65800 and decodes the unprotected map deterministically.
  */
 
-import {
-  COSE_ALG_ES256,
-  COSE_ALG_KS256,
-} from "@forestrie/encoding";
+import { COSE_ALG_ES256, COSE_ALG_KS256 } from "@forestrie/encoding";
 import {
   protectedHeaderAlg,
   readStatementEnvelope,
