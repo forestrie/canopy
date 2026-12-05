@@ -28,13 +28,20 @@ const WIDTHS: [number, number][] = [
 /**
  * @param grantPayloadBytes - the grant's canonical payload form, keys 1 to 6
  * @throws an Error whose message begins `grant_payload_mismatch` (the
- *   verifier's reason) when the bytes are not the six grant fields at their
- *   widths, or a log id's leading 16 bytes are not zero
+ *   verifier's reason) when the bytes are not deterministic CBOR, are not
+ *   the six grant fields at their widths, or a log id's leading 16 bytes are not zero
  */
 export function grantPayloadInnerHash(
   grantPayloadBytes: Uint8Array,
 ): Uint8Array {
-  const fields = decodeCborDeterministic(grantPayloadBytes);
+  let fields: unknown;
+  try {
+    fields = decodeCborDeterministic(grantPayloadBytes);
+  } catch (err) {
+    mismatch(
+      `not deterministic CBOR: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
   if (
     !(fields instanceof Map) ||
     fields.size !== 6 ||

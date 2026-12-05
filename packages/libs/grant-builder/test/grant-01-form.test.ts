@@ -77,6 +77,12 @@ describe("grantPayloadInnerHash (ADR-0072 D3)", () => {
       /keys 1 to 6/,
     );
   });
+
+  it("refuses bytes that are not deterministic CBOR as grant_payload_mismatch", () => {
+    expect(() => grantPayloadInnerHash(new Uint8Array([0xa1]))).toThrow(
+      /^grant_payload_mismatch/,
+    );
+  });
 });
 
 // CBOR review finding F5 (plan decision V43): a log id is a 16-byte UUID
