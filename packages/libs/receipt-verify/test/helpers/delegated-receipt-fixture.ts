@@ -232,6 +232,8 @@ export async function buildDelegatedGrantReceiptFixture(opts?: {
   strayEnvelope?: boolean;
   /** Cert payload or COSE_Key carries a text key (V42 refuses it). */
   textKeyIn?: "payload" | "cose_key";
+  /** Wrap the cert in tag 18, which a certificate may not carry. */
+  taggedCert?: boolean;
 }): Promise<{
   genesisCbor: Uint8Array;
   receiptCbor: Uint8Array;
@@ -266,7 +268,7 @@ export async function buildDelegatedGrantReceiptFixture(opts?: {
   const mmrEnd = opts?.nonCovering ? 0 : 65535;
   const issuedAt = opts?.leafBeforeIssued ? leafTime + 10 : leafTime - 3600;
   const expiresAt = opts?.expiredAtIssuance ? leafTime - 10 : leafTime + 3600;
-  const delegationCert = opts?.omitCert
+  const cert = opts?.omitCert
     ? null
     : await buildDelegationCert({
         root: certRoot,
@@ -280,6 +282,8 @@ export async function buildDelegatedGrantReceiptFixture(opts?: {
         strayEnvelope: opts?.strayEnvelope,
         textKeyIn: opts?.textKeyIn,
       });
+  const delegationCert =
+    cert && opts?.taggedCert ? Uint8Array.from([0xd2, ...cert]) : cert;
 
   const receiptCbor = await buildDelegatedPeakReceipt({
     signer: delegatedKeyPair,

@@ -325,7 +325,9 @@ export async function resolveDelegatedVerifyKey(
   }
   if (!verified) return { kind: "broken", reason: ks256Reason };
 
-  const certDecoded = decodeCoseSign1(certBytes);
+  // A certificate is an untagged COSE_Sign1, as delegation-cose and arbor
+  // read it: tag 18 is refused, not unwrapped.
+  const certDecoded = decodeCoseSign1(certBytes, { tag: "forbidden" });
   if (!certDecoded) return { kind: "broken" };
 
   const payloadMap = decodeCertPayloadMap(certDecoded.payloadBstr);

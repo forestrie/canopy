@@ -12,7 +12,8 @@
  * - Unprotected header carries the grant's payload form (-65538) and nothing
  *   else: -65537 is retired (D5); a sequenced grant's receipt rides at 394.
  *
- * **Canonical CBOR by hand** — see `grant-payload-canonical.ts`.
+ * The Sig_structure and the Sign1 are written by `@forestrie/encoding`'s
+ * deterministic writers.
  *
  * **Node-only module.** Uses `node:crypto` (which imports SEC1 or PKCS#8 EC
  * PEMs and emits `ieee-p1363` raw signatures) rather than WebCrypto
@@ -21,14 +22,13 @@
  */
 
 import { createPrivateKey, sign as nodeSign } from "node:crypto";
-import { appendCborBstr, appendCborText } from "@forestrie/encoding";
+import { encodeCoseSign1Raw, encodeSigStructure } from "@forestrie/encoding";
 import { grantPayloadInnerHash } from "./grant-inner-hash.js";
+import { HEADER_FORESTRIE_GRANT_V0 } from "./transparent-statement.js";
 
 /** COSE protected header `{1: -7}` (ES256), canonical wire bytes. */
 const ES256_PROTECTED_HEADER = new Uint8Array([0xa1, 0x01, 0x26]);
 const ES256_RAW_SIG_BYTES = 64;
-// CBOR negative-int key (major type 1): -65538.
-const CBOR_KEY_FORESTRIE_GRANT_V0 = [0x3a, 0x00, 0x01, 0x00, 0x01];
 
 /**
  * Sign a grant v0 payload with an ES256 EC private key PEM, returning the
@@ -43,12 +43,11 @@ export function signGrantPayloadWithEs256Pem(
 ): Uint8Array {
   const payload = grantPayloadInnerHash(grantPayloadBytes);
 
-  const sig: number[] = [0x84]; // array(4)
-  appendCborText(sig, "Signature1");
-  appendCborBstr(sig, ES256_PROTECTED_HEADER);
-  appendCborBstr(sig, new Uint8Array(0));
-  appendCborBstr(sig, payload);
-  const sigStructure = new Uint8Array(sig);
+  const sigStructure = encodeSigStructure(
+    ES256_PROTECTED_HEADER,
+    new Uint8Array(0),
+    payload,
+  );
 
   const key = createPrivateKey({ key: es256PrivateKeyPem, format: "pem" });
   const signature = new Uint8Array(
@@ -63,14 +62,12 @@ export function signGrantPayloadWithEs256Pem(
     );
   }
 
-  const out: number[] = [0x84]; // Sign1 array(4)
-  appendCborBstr(out, ES256_PROTECTED_HEADER);
-  out.push(0xa1); // unprotected map(1)
-  out.push(...CBOR_KEY_FORESTRIE_GRANT_V0);
-  appendCborBstr(out, grantPayloadBytes);
-  appendCborBstr(out, payload);
-  appendCborBstr(out, signature);
-  return new Uint8Array(out);
+  return encodeCoseSign1Raw(
+    ES256_PROTECTED_HEADER,
+    new Map([[HEADER_FORESTRIE_GRANT_V0, grantPayloadBytes]]),
+    payload,
+    signature,
+  );
 }
 
 /** ES256 P-256 public key (uncompressed `x‖y`, 64 bytes) from an EC private key PEM. */

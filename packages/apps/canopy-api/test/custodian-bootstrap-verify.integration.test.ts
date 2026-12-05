@@ -6,13 +6,13 @@
 import {
   decodeCborDeterministic,
   encodeCborDeterministic,
+  encodeGrantPayload,
+  uuidToBytes,
 } from "@forestrie/encoding";
 import { env as cloudflareTestEnv } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
-import { encodeGrantPayload } from "@forestrie/encoding";
 import { verifyEntrySignature } from "@forestrie/receipt-verify";
 import type { Grant } from "../src/grant/grant.js";
-import { uuidToBytes } from "../src/grant/uuid-bytes.js";
 import {
   fetchCustodianPublicKey,
   postCustodianSignGrantPayload,

@@ -39,11 +39,7 @@ export async function verifyDerivedEndorsementEnvelope(
       genesis.bootstrapAlg === COSE_ALG_KS256 &&
       genesis.bootstrapKey.length === 20
     ) {
-      return verifyKs256Statement(bytes, {
-        kind: "KS256",
-        alg: COSE_ALG_KS256,
-        address: genesis.bootstrapKey,
-      });
+      return verifyKs256Entry(bytes, genesis.bootstrapKey);
     }
     return false;
   }
@@ -59,23 +55,47 @@ export async function verifyDerivedEndorsementEnvelope(
 }
 
 /**
- * ES256 over the entry as submitted. The protected alg must be ES256 or
- * absent, as before; any other, -65800 included (D4, refused by the
- * envelope reader), is not verified.
+ * ES256 over the entry as submitted, when its protected alg admits ES256.
  */
 async function verifyEs256Entry(
   bytes: Uint8Array,
   xy: Uint8Array,
 ): Promise<boolean> {
-  try {
-    const alg = protectedHeaderAlg(readStatementEnvelope(bytes));
-    if (alg !== null && alg !== BigInt(COSE_ALG_ES256)) return false;
-  } catch (err) {
-    if (err instanceof ReceiptRefusal) return false;
-    throw err;
-  }
+  if (!protectedAlgIsOrAbsent(bytes, COSE_ALG_ES256)) return false;
   return verifyEntrySignature(
     bytes,
     await importEs256PublicKeyFromGrantDataXy64(xy),
   );
+}
+
+/**
+ * KS256 over the entry as submitted, when its protected alg admits KS256.
+ * Without the alg check, a grant labelled ES256 but carrying the bootstrap
+ * key's secp256k1 signature was admitted (review finding 6.4).
+ */
+async function verifyKs256Entry(
+  bytes: Uint8Array,
+  address: Uint8Array,
+): Promise<boolean> {
+  if (!protectedAlgIsOrAbsent(bytes, COSE_ALG_KS256)) return false;
+  return verifyKs256Statement(bytes, {
+    kind: "KS256",
+    alg: COSE_ALG_KS256,
+    address,
+  });
+}
+
+/**
+ * The entry's protected alg is the bootstrap's, or absent, as before. Any
+ * other, -65800 included (D4, refused by the envelope reader), is not
+ * verified.
+ */
+function protectedAlgIsOrAbsent(bytes: Uint8Array, alg: number): boolean {
+  try {
+    const got = protectedHeaderAlg(readStatementEnvelope(bytes));
+    return got === null || got === BigInt(alg);
+  } catch (err) {
+    if (err instanceof ReceiptRefusal) return false;
+    throw err;
+  }
 }

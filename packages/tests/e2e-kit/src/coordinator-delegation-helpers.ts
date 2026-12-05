@@ -26,14 +26,9 @@ import {
   verifyDelegationCertificateEs256,
   verifyDelegationCertificateKs256,
 } from "@forestrie/delegation-cose";
-import { cborIntKeyBytes } from "./cbor-int-key.js";
 import { custodianApiV1BaseUrl } from "./custodian-api-env.js";
 import { custodianDecodeCbor } from "./custodian-api-cbor.js";
 import { normalizeForestrieHexId32 } from "./forestrie-hex-id.js";
-
-function cborBytes(value: unknown): Uint8Array {
-  return cborIntKeyBytes(value);
-}
 
 /**
  * Normalize a decoded CBOR value to a string-keyed record. The deterministic
@@ -79,7 +74,7 @@ export async function generateEphemeralDelegatedPublicKeyCbor(): Promise<Uint8Ar
     [-2, x],
     [-3, y],
   ]);
-  return cborBytes(coseMap);
+  return encodeCborDeterministic(coseMap);
 }
 
 export function bytesToBase64(bytes: Uint8Array): string {

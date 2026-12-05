@@ -6,11 +6,12 @@
  * X-Grant-Location path (Plan 0008).
  */
 
+import { COSE_KID } from "@forestrie/encoding";
 import {
-  decodeCborDeterministic,
-  decodeCoseSign1,
-  COSE_KID,
-} from "@forestrie/encoding";
+  protectedByteStringContent,
+  protectedHeaderItem,
+  type StatementEnvelope,
+} from "@forestrie/receipt-verify";
 import { custodianStatementKidFromXyGrantData } from "../grant/custodian-statement-kid.js";
 import { grantDataToBytes } from "../grant/grant-data.js";
 import type { Grant } from "../grant/types.js";
@@ -19,24 +20,14 @@ import { CBOR_CONTENT_TYPES } from "../cbor-api/cbor-content-types.js";
 import { cborResponse } from "../cbor-api/cbor-response.js";
 
 /**
- * Extract signer (kid) from COSE Sign1 bytes. Returns Uint8Array of kid if present, else null.
+ * The statement's `kid` (protected label 4) as byte-string content, read
+ * from the envelope admission already walked, or null when it is absent or
+ * not a byte string: the binding compares raw bytes, so a text kid never
+ * matches.
  */
-export function getSignerFromCoseSign1(
-  coseSign1Bytes: Uint8Array,
-): Uint8Array | null {
-  const sign1 = decodeCoseSign1(coseSign1Bytes);
-  if (sign1 === null) return null;
-  let protectedMap: unknown;
-  try {
-    protectedMap = decodeCborDeterministic(sign1.protectedBstr);
-  } catch {
-    return null;
-  }
-  if (!(protectedMap instanceof Map)) return null;
-  const kid = protectedMap.get(COSE_KID);
-  // Binding requires raw bytes (bstr). String kid would be UTF-8 encoded and not match grantData-derived binding.
-  if (kid instanceof Uint8Array) return kid;
-  return null;
+export function statementKid(envelope: StatementEnvelope): Uint8Array | null {
+  const item = protectedHeaderItem(envelope, COSE_KID);
+  return item === null ? null : protectedByteStringContent(item);
 }
 
 /**

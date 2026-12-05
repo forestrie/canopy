@@ -13,10 +13,8 @@ import {
   COSE_LABEL_TREE_SIZE_2,
   COSE_LABEL_VDS,
 } from "./cose-labels.js";
-import {
-  CborDecodeError,
-  decodeCborDeterministic,
-} from "./decode-cbor-deterministic.js";
+import { CborDecodeError } from "./cbor-decode-error.js";
+import { decodeCborDeterministic } from "./decode-cbor-deterministic.js";
 import { decodeCoseSign1 } from "./decode-cose-sign1.js";
 import {
   decodeProtectedHeader,

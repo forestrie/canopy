@@ -33,12 +33,12 @@ The statement's **entry-digest** (`statementEntryDigest`: SHA-256 over `d2 84 �
 
 | Location                                                           | Purpose                                                                                                                                                                               | When added                                                                             |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
-| `packages/apps/canopy-api/src/scrapi/grant-auth.ts`                | **getSignerFromCoseSign1**: decode COSE Sign1, read protected header, return kid (label 4) as `Uint8Array`. **signerMatchesGrant**: byte-equal compare statement kid vs binding bytes (from **`statementSignerBindingBytes`** in register-statement path). | **Register-grant**                                                                     |
-| `packages/apps/canopy-api/src/scrapi/register-signed-statement.ts` | **validateCoseSign1Structure**: minimal structural check (array of 4, first byte 0x84/0x98). Calls **getSignerFromCoseSign1** and **signerMatchesGrant** before enqueue.              | **Register-grant** (statement handling was refactored to require grant; see Plan 0001) |
+| `packages/apps/canopy-api/src/scrapi/grant-auth.ts`                | **statementKid**: over the envelope `readStatementEnvelope` (receipt-verify) admitted, return the protected kid (label 4) as `Uint8Array`. **signerMatchesGrant**: byte-equal compare statement kid vs binding bytes (from **`statementSignerBindingBytes`** in register-statement path). | **Register-grant**                                                                     |
+| `packages/apps/canopy-api/src/scrapi/register-signed-statement.ts` | **validateCoseSign1Structure**: minimal structural check (array of 4, first byte 0x84/0x98). Calls **statementKid** and **signerMatchesGrant** before enqueue.              | **Register-grant** (statement handling was refactored to require grant; see Plan 0001) |
 
 So for “decode statement and verify signer binding” the **single source of truth** is:
 
-- **Decode COSE / read kid**: `grant-auth.ts` → `getSignerFromCoseSign1`
+- **Decode COSE / read kid**: receipt-verify `readStatementEnvelope`, then `grant-auth.ts` → `statementKid`
 - **Verify signer vs grant**: `grant-auth.ts` → `signerMatchesGrant`
 - **Use in request path**: `register-signed-statement.ts` only
 
@@ -135,10 +135,10 @@ These are not statement COSE encoders but define the **signer** that must match 
 ### 6.1 Decode and signer verification (API)
 
 - **Single source of truth**: `packages/apps/canopy-api/src/scrapi/grant-auth.ts`
-  - `getSignerFromCoseSign1(coseSign1Bytes)`
+  - `statementKid(envelope)`, over `readStatementEnvelope(coseSign1Bytes)`
   - `signerMatchesGrant(statementSigner, grantSigner)`
 - **Coverage**:
-  - `grant-auth-cose.test.ts`: roundtrip, signer match, null/invalid COSE, empty protected, cbor-x-built COSE.
+  - `grant-auth-cose.test.ts`: roundtrip, signer match, refused non-Sign1 bytes, no kid, canonical-encoder-built COSE.
   - `grant-pool-signer-chain.test.ts`: grant request CBOR → kid → COSE → decode → signer match; pool hex path.
   - `scrapi-flow.test.ts`: E2E with grant in R2 and COSE with kid.
   - Playwright `api.spec.ts`: “registers a COSE statement (grant flow)” with cbor-encoded COSE.
@@ -162,7 +162,7 @@ These are not statement COSE encoders but define the **signer** that must match 
 | File                                                 | Encode statement            | Decode statement | Signer / grant check                              | Pre / Post register-grant        |
 | ---------------------------------------------------- | --------------------------- | ---------------- | ------------------------------------------------- | -------------------------------- |
 | `canopy-api/src/scrapi/grant-auth.ts`                | No                          | Yes (kid only)   | Yes (signerMatchesGrant)                          | Register-grant                   |
-| `canopy-api/src/scrapi/register-signed-statement.ts` | No                          | Uses grant-auth  | ES256 verifyCoseSign1 or KS256 verifyKs256CoseSign1 | Register-grant                   |
+| `canopy-api/src/scrapi/register-signed-statement.ts` | No                          | Uses grant-auth  | ES256 verifyCoseSign1 or KS256 verifyKs256Statement | Register-grant                   |
 | `perf/k6/canopy-api/lib/cose.js`                     | Yes (with/without kid)      | No               | No                                                | Both (kid path = register-grant) |
 | `canopy-api/test/cose-sign1-k6-encoder.ts`           | Re-exports @canopy/encoding | No               | No                                                | Register-grant                   |
 | `packages/shared/encoding`                           | Yes (canonical)             | verifyCoseSign1  | signCoseSign1Statement                            | Register-grant                   |
@@ -178,7 +178,7 @@ When `grantData` is **20 bytes** (KS256 root address), register-statement:
 
 1. Binds the statement COSE **`kid`** to the full **`grantData`** address via
    `statementSignerBindingBytes` (same helper as ES256; no special case).
-2. Verifies the signature with **`verifyKs256CoseSign1`** (Keccak Sig_structure,
+2. Verifies the signature with **`verifyKs256Statement`** (Keccak Sig_structure,
    65-byte eth sig, ecrecover or ERC-1271 when chain-scoped RPC is configured for
    the forest genesis `chainBinding.chainId`; see ADR-0010).
 3. Does **not** read `alg` from the statement protected header; dispatch is

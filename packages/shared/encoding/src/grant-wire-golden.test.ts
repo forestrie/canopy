@@ -6,8 +6,9 @@
  * The representative grant, the padding and length-head cases, and the uint
  * rows below 2^32 were captured from the hand-rolled writers before that
  * change. The uint rows from 2^32 up are written by hand from RFC 8949 §3.1:
- * the old exported `appendCborUint` (behind `encodeGrantPayloadV0Canonical`)
- * had no 8-byte branch and truncated them to their low 4 bytes.
+ * the old exported `appendCborUint` (behind the retired
+ * `encodeGrantPayloadV0Canonical`) had no 8-byte branch and truncated them
+ * to their low 4 bytes.
  *
  * `maxHeight` and `minGrowth` are JS numbers. Any integer number denotes one
  * exact value, so every non-negative integer below 2^64 encodes exactly;
@@ -22,7 +23,6 @@ import {
   encodeGrantForResponse,
   encodeGrantPayload,
 } from "./index.js";
-import { encodeGrantPayloadV0Canonical } from "./grant-payload-canonical.js";
 import type { Grant } from "./grant.js";
 
 const hex = (b: Uint8Array): string => Buffer.from(b).toString("hex");
@@ -87,11 +87,6 @@ const UINT_VECTORS: [number, string][] = [
 ];
 
 const ENCODERS: [string, (g: Grant) => Uint8Array, string][] = [
-  [
-    "encodeGrantPayloadV0Canonical",
-    encodeGrantPayloadV0Canonical,
-    PAYLOAD_PREFIX,
-  ],
   ["encodeGrantPayload", encodeGrantPayload, PAYLOAD_PREFIX],
   [
     "encodeGrantForResponse",
@@ -178,13 +173,21 @@ describe("grant wire padding and lengths", () => {
   const tail = (gdHead: string, gd: Uint8Array): string =>
     "0e" + "05" + "19012c" + "06" + gdHead + hex(gd);
 
-  it("pads a 32-byte logId to its low 16 bytes in encodeGrantPayload (toPaddedWire32)", () => {
+  // ADR-0076: a 32-byte log id is taken only with a zero high half. It
+  // used to be truncated to its low 16 bytes, rewriting the id.
+  it("refuses a 32-byte logId whose high half is not zero (toPaddedWire32)", () => {
     const logId32 = Uint8Array.from([
       ...new Uint8Array(16).fill(0xaa),
       ...base.logId,
     ]);
-    const g = { ...base, logId: logId32 };
-    const pay = hex(encodePayload(g));
+    expect(() => encodePayload({ ...base, logId: logId32 })).toThrow(
+      /high 16 bytes are not zero/,
+    );
+  });
+
+  it("writes a 32-byte logId with a zero high half as given", () => {
+    const logId32 = Uint8Array.from([...new Uint8Array(16), ...base.logId]);
+    const pay = hex(encodePayload({ ...base, logId: logId32 }));
     expect(pay.slice(0, 2 + 2 + 4 + 64)).toBe(
       "a6" +
         "01" +
@@ -221,9 +224,7 @@ describe("grant wire padding and lengths", () => {
   ])("emits grantData of length %s with head %s", (n, head) => {
     const gd = Uint8Array.from({ length: n }, (_, i) => i & 0xff);
     const g = { ...base, grantData: gd };
-    for (const encode of [encodePayload, encodeGrantPayloadV0Canonical]) {
-      expect(hex(encode(g))).toBe(PAYLOAD_PREFIX + tail(head, gd));
-    }
+    expect(hex(encodePayload(g))).toBe(PAYLOAD_PREFIX + tail(head, gd));
   });
 
   it("encodeGrantPayload normalises a structured grantData to its bytes", () => {

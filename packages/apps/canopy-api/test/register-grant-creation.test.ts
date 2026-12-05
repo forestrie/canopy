@@ -11,7 +11,7 @@
 
 import { env as poolEnv } from "cloudflare:test";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import { encodeCborDeterministic, uuidToBytes } from "@forestrie/encoding";
 import type { SettlementJob } from "@canopy/x402-settlement-types";
 import type { LogAuthority } from "../src/env/log-authority.js";
 import type { LogAuthorityReader } from "../src/env/log-authority-reader.js";
@@ -20,7 +20,6 @@ import {
   readerAnswering,
 } from "./helpers/log-authority-stub.js";
 import type { Grant } from "../src/grant/types.js";
-import { uuidToBytes } from "../src/grant/uuid-bytes.js";
 import { withChildPaymentRequired } from "../src/grant/grant-flags.js";
 import {
   registerGrant,

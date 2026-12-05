@@ -47,9 +47,6 @@ export {
   encodeGrantPayload,
 } from "@forestrie/encoding";
 
-/** Canonical (tag-free) grant v0 payload CBOR (re-exported from @forestrie/encoding). */
-export { encodeGrantPayloadV0Canonical } from "@forestrie/encoding";
-
 /** Log id (UUID) wire helpers (re-exported from @forestrie/encoding). */
 export {
   LOG_ID_BYTES,

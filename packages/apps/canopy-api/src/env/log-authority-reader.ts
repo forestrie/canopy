@@ -14,8 +14,7 @@
  * pending answer is never cached: it changes when the owner next publishes.
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
-import { bytesToUuid } from "../grant/uuid-bytes.js";
+import { decodeCborDeterministic, bytesToUuid } from "@forestrie/encoding";
 import {
   AUTHORITY_STATE_ANCHORED,
   AUTHORITY_STATE_CONFLICTED,

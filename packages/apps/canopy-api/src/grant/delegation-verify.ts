@@ -133,7 +133,9 @@ export async function verifyDelegationCert(
   custodyKey?: RootVerifyKey,
   opts?: { rpcUrls?: string[] },
 ): Promise<DelegationVerifyResult | null> {
-  const decoded = decodeCoseSign1(delegationCertBytes);
+  // A certificate is an untagged COSE_Sign1, as delegation-cose and arbor
+  // read it: tag 18 is refused, not unwrapped.
+  const decoded = decodeCoseSign1(delegationCertBytes, { tag: "forbidden" });
   if (!decoded) {
     console.warn("delegation-verify: failed to decode delegation cert");
     return null;

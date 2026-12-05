@@ -3,10 +3,14 @@
  */
 
 export {
+  bytesToUuid,
   decodeGrantPayload,
   decodeGrantResponse,
   encodeGrantForResponse,
   encodeGrantPayload,
+  LOG_ID_BYTES,
+  logIdBytesToCustodianLowerHex,
+  uuidToBytes,
 } from "@forestrie/encoding";
 export {
   grantCommitmentHashFromGrant,
@@ -33,12 +37,6 @@ export {
   HEADER_FORESTRIE_GRANT_V0,
   HEADER_RECEIPTS,
 } from "./transparent-statement.js";
-export {
-  bytesToUuid,
-  LOG_ID_BYTES,
-  logIdBytesToCustodianLowerHex,
-  uuidToBytes,
-} from "./uuid-bytes.js";
 export {
   verifyGrantReceipt,
   type GrantReceiptVerifyOutcome,

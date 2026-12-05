@@ -4,7 +4,7 @@
  * what the walk returns, and `crit` with a reader's own labels.
  */
 import { describe, expect, it } from "vitest";
-import { CborTag } from "./decode-cbor-deterministic.js";
+import { CborTag } from "./cbor-tag.js";
 import { decodeProtectedHeader } from "./decode-protected-header.js";
 import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
 

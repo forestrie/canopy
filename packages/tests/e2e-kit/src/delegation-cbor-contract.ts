@@ -4,7 +4,6 @@
 
 export {
   assertDelegatedKeyInCertificate as assertGoCompatibleDelegatedKeyInCertificate,
-  normalizeIntKeyedMap,
   parseDelegatedCoseKeyFromPayload,
   PAYLOAD_DELEGATED_KEY,
 } from "@forestrie/delegation-cose";

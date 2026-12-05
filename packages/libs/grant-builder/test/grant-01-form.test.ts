@@ -23,7 +23,7 @@ import {
   assertRootGrantTransparentStatement,
   authLogBootstrapShapedFlags,
   bytesToForestrieGrantBase64,
-  encodeGrantPayloadV0Canonical,
+  encodeGrantPayload,
   es256GrantData64FromPrivateKeyPem,
   grantPayloadInnerHash,
   ks256AddressFromPrivateKeyHex,
@@ -185,7 +185,7 @@ describe("signed grants carry the inner hash and only -65538", () => {
   it("ES256", () => {
     const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
     const pem = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
-    const fields = encodeGrantPayloadV0Canonical(
+    const fields = encodeGrantPayload(
       grantFor(es256GrantData64FromPrivateKeyPem(pem)),
     );
     const [, unprotected, payload] = sign1Of(
@@ -198,7 +198,7 @@ describe("signed grants carry the inner hash and only -65538", () => {
 
   it("KS256", () => {
     const key = randomKs256PrivateKeyHex();
-    const fields = encodeGrantPayloadV0Canonical(
+    const fields = encodeGrantPayload(
       grantFor(ks256AddressFromPrivateKeyHex(key)),
     );
     const [, unprotected, payload] = sign1Of(
@@ -217,7 +217,7 @@ describe("transparent statement assertions hold the -01 form", () => {
   function es256Grant(): { fields: Uint8Array; sign1: unknown[] } {
     const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
     const pem = privateKey.export({ type: "pkcs8", format: "pem" }) as string;
-    const fields = encodeGrantPayloadV0Canonical(
+    const fields = encodeGrantPayload(
       grantFor(es256GrantData64FromPrivateKeyPem(pem)),
     );
     return {

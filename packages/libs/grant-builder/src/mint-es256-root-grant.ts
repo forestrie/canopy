@@ -10,10 +10,13 @@
  * shape.
  */
 
-import type { Grant } from "@forestrie/encoding";
-import { uuidToBytes } from "@forestrie/encoding";
+import {
+  bytesEqual,
+  encodeGrantPayload,
+  uuidToBytes,
+  type Grant,
+} from "@forestrie/encoding";
 import { authLogBootstrapShapedFlags } from "./grant-flags.js";
-import { encodeGrantPayloadV0Canonical } from "@forestrie/encoding";
 import {
   es256GrantData64FromPrivateKeyPem,
   signGrantPayloadWithEs256Pem,
@@ -21,12 +24,6 @@ import {
 import { bytesToForestrieGrantBase64 } from "./grant-base64.js";
 
 const ES256_GRANT_DATA_BYTES = 64;
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
-}
 
 /**
  * Build + sign the ES256 root creation grant for `rootLogId` with the on-chain
@@ -65,7 +62,7 @@ export function mintEs256RootGrantWithBootstrapPem(opts: {
     grantData: opts.bootstrapKey64,
   };
 
-  const payloadBytes = encodeGrantPayloadV0Canonical(grant);
+  const payloadBytes = encodeGrantPayload(grant);
   const sign1 = signGrantPayloadWithEs256Pem(
     payloadBytes,
     opts.es256PrivateKeyPem,

@@ -1,6 +1,8 @@
 /**
- * UUID (logId) as 16-byte representation. Grant/genesis CBOR and on-chain
- * commitments use 32-byte right-padded wire form at those boundaries only.
+ * UUID (logId) as 16-byte representation. Grant and genesis CBOR and the
+ * grant's inner hash use the 32-byte wire form at those boundaries only: the
+ * UUID in the low 16 bytes, the high 16 zero (protocol
+ * [ADR-0076](https://github.com/forestrie/protocol/blob/main/adr/adr-0076-sec-grant-log-ids-have-a-zero-high-half.md)).
  */
 
 export const LOG_ID_BYTES = 16;
@@ -74,35 +76,50 @@ export function logIdToStorageSegment(logId: Uint8Array): string {
   return bytesToUuid(logId);
 }
 
-/** Right-pad a 16-byte UUID into 32-byte grant/genesis CBOR wire form. */
+/**
+ * A log id in its 32-byte wire form, for grant and genesis CBOR: the UUID
+ * in the low 16 bytes, the high 16 zero (ADR-0076). A 32-byte id is taken
+ * only in that form, never truncated into it.
+ *
+ * @param logId - the 16-byte UUID, or the 32-byte wire form
+ * @throws When `logId` is neither, or a 32-byte id's high half is not zero
+ */
 export function toPaddedWire32(logId: Uint8Array): Uint8Array {
-  const u =
-    logId.length === WIRE_LOG_ID_BYTES ? logId.slice(-LOG_ID_BYTES) : logId;
-  if (u.length !== LOG_ID_BYTES) {
-    throw new Error(`logId must be ${LOG_ID_BYTES} bytes`);
+  const uuid =
+    logId.length === WIRE_LOG_ID_BYTES ? fromPaddedWire32(logId) : logId;
+  if (uuid.length !== LOG_ID_BYTES) {
+    throw new Error(
+      `log id must be ${LOG_ID_BYTES} or ${WIRE_LOG_ID_BYTES} bytes, got ${logId.length}`,
+    );
   }
   const out = new Uint8Array(WIRE_LOG_ID_BYTES);
-  out.set(u, WIRE_LOG_ID_BYTES - LOG_ID_BYTES);
+  out.set(uuid, WIRE_LOG_ID_BYTES - LOG_ID_BYTES);
   return out;
 }
 
-/** Normalize grant/genesis CBOR wire bstr to 16-byte UUID. */
+/**
+ * The 16-byte UUID of a 32-byte wire log id (grant keys 1 and 2, genesis).
+ *
+ * @throws When `wire` is not 32 bytes, or its high 16 bytes are not zero
+ *   (ADR-0076): a grant verifier refuses such a grant
+ */
 export function fromPaddedWire32(wire: Uint8Array): Uint8Array {
-  if (wire.length === LOG_ID_BYTES) return wire;
-  if (wire.length === WIRE_LOG_ID_BYTES) return wire.slice(-LOG_ID_BYTES);
-  if (wire.length > 0 && wire.length <= WIRE_LOG_ID_BYTES) {
-    const out = new Uint8Array(WIRE_LOG_ID_BYTES);
-    out.set(wire, WIRE_LOG_ID_BYTES - wire.length);
-    return out.slice(-LOG_ID_BYTES);
+  if (wire.length !== WIRE_LOG_ID_BYTES) {
+    throw new Error(
+      `wire log id must be ${WIRE_LOG_ID_BYTES} bytes, got ${wire.length}`,
+    );
   }
-  throw new Error(`invalid logId wire length ${wire.length}`);
+  if (wire.subarray(0, WIRE_LOG_ID_BYTES - LOG_ID_BYTES).some((b) => b !== 0)) {
+    throw new Error("wire log id's high 16 bytes are not zero (ADR-0076)");
+  }
+  return wire.slice(WIRE_LOG_ID_BYTES - LOG_ID_BYTES);
 }
 
 /**
  * 32-char lowercase hex for Custodian `GET …/curator/log-key?logId=` (no hyphens).
  */
 export function logIdBytesToCustodianLowerHex(bytes: Uint8Array): string {
-  const u = fromPaddedWire32(bytes);
+  const u = bytes.length === LOG_ID_BYTES ? bytes : fromPaddedWire32(bytes);
   return Array.from(u)
     .map((b) => b.toString(16).padStart(2, "0"))
     .join("");

@@ -18,12 +18,10 @@ import {
   COSE_LABEL_TREE_SIZE_2,
   COSE_LABEL_VDS,
 } from "./cose-labels.js";
-import {
-  CborDecodeError,
-  CborFloat,
-  CborSimple,
-  CborTag,
-} from "./decode-cbor-deterministic.js";
+import { CborDecodeError } from "./cbor-decode-error.js";
+import { CborFloat } from "./cbor-float.js";
+import { CborSimple } from "./cbor-simple.js";
+import { CborTag } from "./cbor-tag.js";
 import { decodeProtectedHeader } from "./decode-protected-header.js";
 
 /** The labels a receipt of consistency's verifier implements. */

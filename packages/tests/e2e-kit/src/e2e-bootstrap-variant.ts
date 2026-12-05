@@ -9,7 +9,7 @@
 
 import type { APIRequestContext } from "@playwright/test";
 import { createPrivateKey } from "node:crypto";
-import { signCoseSign1Statement } from "@forestrie/encoding";
+import { bytesEqual, signCoseSign1Statement } from "@forestrie/encoding";
 import { test } from "@playwright/test";
 import type { Grant } from "@forestrie/grant-builder";
 import {
@@ -22,7 +22,7 @@ import {
 } from "./mint-es256-root-grant-e2e.js";
 import {
   signGrantPayloadWithEs256Pem,
-  encodeGrantPayloadV0Canonical,
+  encodeGrantPayload,
   es256GrantData64FromPrivateKeyPem,
 } from "@forestrie/grant-builder";
 import {
@@ -161,7 +161,7 @@ function buildEs256Variant(binding: VariantBinding): E2eBootstrapVariant {
         es256PrivateKeyPem: pem(),
       }),
     signOwnerGrant: (grant) => {
-      const payloadBytes = encodeGrantPayloadV0Canonical(grant);
+      const payloadBytes = encodeGrantPayload(grant);
       const sign1 = signGrantPayloadWithEs256Pem(payloadBytes, pem());
       return bytesToForestrieGrantBase64(sign1);
     },
@@ -325,10 +325,6 @@ function contractAddrBytes(addr: string): Uint8Array {
     throw new Error(`univocity contract address must be 20 bytes: ${addr}`);
   }
   return Uint8Array.from(Buffer.from(hex, "hex"));
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  return a.length === b.length && a.every((v, i) => v === b[i]);
 }
 
 export function getBootstrapVariant(

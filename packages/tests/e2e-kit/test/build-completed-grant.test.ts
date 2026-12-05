@@ -5,9 +5,9 @@
  */
 import { describe, expect, it } from "vitest";
 import {
-  coseUnprotectedToMap,
   decodeCoseSign1,
   encodeCoseSign1Raw,
+  intKeyedMap,
 } from "@forestrie/encoding";
 import {
   base64ToBytes,
@@ -34,7 +34,7 @@ describe("buildCompletedGrantBase64", () => {
     expect(decoded.protectedBstr).toEqual(protectedBstr);
     expect(decoded.payloadBstr).toEqual(payload);
     expect(decoded.signature).toEqual(signature);
-    const unprotected = coseUnprotectedToMap(decoded.unprotected);
+    const unprotected = intKeyedMap(decoded.unprotected, "skip");
     expect([...unprotected.keys()]).toEqual([394]);
     expect(unprotected.get(394)).toEqual([receipt]);
   });

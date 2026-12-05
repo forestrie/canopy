@@ -13,7 +13,7 @@
 
 import { env } from "cloudflare:test";
 import { beforeAll, describe, expect, it } from "vitest";
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import { encodeCborDeterministic, uuidToBytes } from "@forestrie/encoding";
 import {
   checkInclusionReceipt,
   decodeInclusionReceipt,
@@ -25,7 +25,6 @@ import type { Env } from "../src/index";
 import type { Grant } from "../src/grant/grant.js";
 import { grantCommitmentHashFromGrant } from "../src/grant/grant-commitment.js";
 import { decodeTransparentStatement } from "../src/grant/transparent-statement.js";
-import { uuidToBytes } from "../src/grant/uuid-bytes.js";
 import { grantAuthorize } from "../src/scrapi/auth-grant.js";
 import { encodeEntryId } from "../src/scrapi/entry-id";
 import { buildReceiptForEntry } from "../src/scrapi/resolve-receipt.js";

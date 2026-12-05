@@ -7,13 +7,20 @@
  * recovery, with its low-s bound, is delegation-cose's
  * {@link recoverKs256Signer}, which canopy's other KS256 verifiers share
  * except grant-builder's, which applies the same bound inline.
+ *
+ * A Signed Statement is read as admission reads it
+ * ({@link verifyKs256Statement}); a delegation certificate as offline
+ * verification reads it ({@link verifyKs256DelegationCert}).
  */
 
 import { keccak_256 } from "@noble/hashes/sha3";
-import { recoverKs256Signer } from "@forestrie/delegation-cose";
 import {
+  recoverKs256Signer,
+  verifyDelegationCertificateKs256,
+} from "@forestrie/delegation-cose";
+import {
+  bytesEqual,
   COSE_ALG_KS256,
-  decodeCoseSign1,
   encodeSigStructure,
 } from "@forestrie/encoding";
 import {
@@ -40,39 +47,6 @@ export interface Ks256VerifyOptions {
    * logged fail-closed `false`.
    */
   throwOnUnavailable?: boolean;
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) {
-    if (a[i] !== b[i]) return false;
-  }
-  return true;
-}
-
-/**
- * Verify a COSE Sign1 with KS256 (Keccak Sig_structure + 65-byte eth sig).
- * An EOA root's signature must be low-s. With `opts.rpcUrls` set, a root that
- * holds code has its signature checked by ERC-1271 unchanged; without RPC
- * every root goes to recovery, where a contract root's signature fails.
- */
-export async function verifyKs256CoseSign1(
-  coseSign1Bytes: Uint8Array,
-  root: ParsedKs256RootKey,
-  opts?: Ks256VerifyOptions,
-): Promise<boolean> {
-  const decoded = decodeCoseSign1(coseSign1Bytes);
-  if (!decoded) {
-    logKs256Failure(opts, { reason: "decode_failed" });
-    return false;
-  }
-  return verifyKs256Signature(
-    decoded.protectedBstr,
-    decoded.payloadBstr,
-    decoded.signature,
-    root,
-    opts,
-  );
 }
 
 /**
@@ -178,16 +152,45 @@ async function verifyKs256Signature(
   return ok;
 }
 
-/** Verify a delegation certificate COSE Sign1 signed by a KS256 root address. */
+/**
+ * Verify a delegation certificate signed by a KS256 root, as offline
+ * verification does (delegation-cose's
+ * {@link verifyDelegationCertificateKs256}): an untagged COSE_Sign1 whose
+ * protected alg is KS256 and whose unprotected header carries no -65800
+ * WebAuthn envelope, then ERC-1271 for a root that holds code (when
+ * `opts.rpcUrls` is set) or low-s recovery.
+ */
 export async function verifyKs256DelegationCert(
   delegationCertBytes: Uint8Array,
   root: ParsedKs256RootKey,
   opts?: Ks256VerifyOptions,
 ): Promise<boolean> {
-  return verifyKs256CoseSign1(delegationCertBytes, root, {
+  const logOpts = {
     ...opts,
     logPrefix: opts?.logPrefix ?? "delegation-cert-ks256",
-  });
+  };
+  const rpcUrls = opts?.rpcUrls?.filter((u) => u.trim().length > 0) ?? [];
+  const hooks =
+    rpcUrls.length > 0 ? createErc1271VerifyHooks(rpcUrls) : undefined;
+  try {
+    const ok = await verifyDelegationCertificateKs256(
+      delegationCertBytes,
+      root.address,
+      hooks,
+    );
+    if (!ok) logKs256Failure(logOpts, { reason: "certificate_refused" });
+    return ok;
+  } catch (e) {
+    // A certificate that is not an untagged COSE_Sign1, or an RPC failure.
+    logKs256Failure(logOpts, {
+      reason: "certificate_check_failed",
+      error: e instanceof Error ? e.message : String(e),
+    });
+    if (opts?.throwOnUnavailable && e instanceof Erc1271UnavailableError) {
+      throw e;
+    }
+    return false;
+  }
 }
 
 export { COSE_ALG_KS256 };
