@@ -25,7 +25,7 @@ All decoding and signer-checking for **incoming statements** at register-stateme
 
 ### 2.0 The admission envelope and the entry-digest
 
-Register-statement reads a statement with `@forestrie/receipt-verify`'s `readStatementEnvelope`, the MMR profile draft -01 envelope (protocol ADR-0072 D2), and nothing else: tag 18 or none, shortest-form heads, the protected header held to valid CBOR in the signer's own encoding (not re-encoded, not required to be deterministic), and the unprotected header never decoded. An entry whose own `alg` is `-65800` is refused (D4). The ES256 and KS256 signature checks run on the envelope's protected header, payload and signature, so the COSE_Sign1 inside the tag is what is verified.
+Register-statement reads a statement with `@forestrie/receipt-verify`'s `readStatementEnvelope`, the MMR profile draft -01 envelope (protocol ADR-0072 D2), and nothing else: tag 18 or none, shortest-form heads, the protected header held to valid CBOR in the signer's own encoding (not re-encoded, not required to be deterministic), and the unprotected header never decoded. An entry whose own `alg` is `-65800` is refused (D4), and a protected `-65801` is refused as `endorsement_invalid` (ADR-0077). The ES256 and KS256 signature checks run on the envelope's protected header, payload and signature, so the COSE_Sign1 inside the tag is what is verified.
 
 The statement's **entry-digest** (`statementEntryDigest`: SHA-256 over `d2 84 ‖ protected ‖ a0 ‖ payload ‖ signature`) is the content hash enqueued and the status id in `Location`. One statement is one entry in a log, whatever its wrapping; the sequencing queue holds one row per (log, entry-digest) and canopy answers a resubmission with the existing `Location`.
 
