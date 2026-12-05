@@ -78,20 +78,4 @@ describe("COSE_LABEL_SESSION_KEY_ENDORSEMENT (ADR-0065)", () => {
       false,
     );
   });
-
-  it("ignores a -65800 entry on a plain-ES256 leaf (ADR-0072 D4) — never read as an endorsement", async () => {
-    const session = await generateKeyPair();
-    const root = await generateKeyPair();
-    const leaf = await buildEs256Leaf(
-      session,
-      new Map([[WEBAUTHN_ENVELOPE_LABEL, new Uint8Array(64).fill(0xee)]]),
-    );
-    const entry = { ignoreEnvelopeUnderOtherAlg: true };
-    expect(
-      await verifyCoseSign1WithParsedKey(leaf, session.publicKey, entry),
-    ).toBe(true);
-    expect(
-      await verifyCoseSign1WithParsedKey(leaf, root.publicKey, entry),
-    ).toBe(false);
-  });
 });

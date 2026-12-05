@@ -44,9 +44,7 @@ export const WEBAUTHN_ENVELOPE_LABEL = COSE_ALG_ES256_WEBAUTHN;
  * Unprotected header label carrying a passkey session-key endorsement (a COSE
  * Sign1, embedded as bytes) on every endorsed per-turn leaf (devdocs ADR-0065
  * §2). Reserved for that artifact only — it is NOT the WebAuthn envelope, and
- * the plain verify path ignores it, and ignores a -65800 entry on a
- * plain-ES256 leaf only for an entry (protocol ADR-0072 D4,
- * `ignoreEnvelopeUnderOtherAlg`): the endorsed leaf verifies under the
+ * the plain verify path ignores it: the endorsed leaf verifies under the
  * SESSION key; only `@forestrie/receipt-verify` `verifyEndorsedLeaf` / canopy
  * admission chain root → endorsement → leaf.
  */
@@ -123,20 +121,6 @@ export interface VerifyCoseSign1Options {
    * at publish. User presence (UP) is always required.
    */
   requireUserVerification?: boolean;
-  /**
-   * Entries only (protocol ADR-0072 D4): ignore an unprotected -65800
-   * envelope under any other alg, as an entry's unprotected header is not
-   * committed. This verifier still strictly decodes the whole entry
-   * (D6), unprotected header included, so an entry whose unprotected
-   * map is out of order, has a duplicate key or is nested past 16 is
-   * refused here though leaf admission spec 5.5 admits it; only
-   * `verifyEntrySignature` reads protected header and payload alone
-   * (gap recorded for FOR-783 and FOR-781). Left unset, the label is refused under another alg (devdocs
-   * ADR-0063 §5), as on-chain `UnexpectedDelegationAlgData` refuses alg
-   * data under a plain alg: delegation certificates, endorsements,
-   * checkpoints, vouchers and custodian grants all keep that default.
-   */
-  ignoreEnvelopeUnderOtherAlg?: boolean;
 }
 
 function hexPreview(bytes: Uint8Array, maxBytes: number): string {
@@ -426,10 +410,9 @@ async function webauthnEnvelopeSignedBytes(
  *
  * Under ES256_WEBAUTHN a missing or malformed envelope fails, never a
  * plain-verify fallback (ADR-0063 §5). Under any other alg an envelope label
- * is refused (ADR-0063 §5), unless `opts.ignoreEnvelopeUnderOtherAlg` says
- * the bytes are an entry, whose unprotected header is not committed
- * (ADR-0072 D4). The whole COSE_Sign1 is still strictly decoded (D6), so
- * this is not the entry reader: see `verifyEntrySignature`.
+ * is refused (ADR-0063 §5). An entry's unprotected header is not committed
+ * (protocol ADR-0072 D4), so this is not the entry reader: see
+ * `verifyEntrySignature`.
  *
  * @param coseSign1Bytes - CBOR COSE Sign1 tuple
  * @param verifyKey - Web Crypto key or parsed coordinates
@@ -465,11 +448,7 @@ export async function verifyCoseSign1WithParsedKey(
   // Only the integer label is the envelope: a text "-65800" is a different
   // label (RFC 9052 §3.1).
   const envelope = decoded.unprotected.get(WEBAUTHN_ENVELOPE_LABEL);
-  if (
-    !opts?.ignoreEnvelopeUnderOtherAlg &&
-    alg !== COSE_ALG_ES256_WEBAUTHN &&
-    envelope !== undefined
-  ) {
+  if (alg !== COSE_ALG_ES256_WEBAUTHN && envelope !== undefined) {
     logVerifyFailure(opts, "unexpected_webauthn_envelope", { alg });
     return false;
   }
