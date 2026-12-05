@@ -4,8 +4,10 @@
  * producer's refusal of incomplete sizes (D10.6).
  *
  * The three files under `test/testdata/` are copied byte for byte from
- * forestrie/protocol at a81bbd4; the SHA-256 pins below are the ones its
- * `vectors/SHA256SUMS` lists. Regenerate them there, never here.
+ * forestrie/protocol: `mmr-profile-01.json` at 8c4495e, the other two
+ * unchanged since a81bbd4 (their pins still match 8c4495e). The SHA-256
+ * pins below are the ones its `vectors/SHA256SUMS` lists. Regenerate
+ * them there, never here.
  */
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
