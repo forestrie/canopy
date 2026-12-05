@@ -10,10 +10,6 @@ import {
   decodeCborDeterministic,
   encodeCborDeterministic,
 } from "@forestrie/encoding";
-import {
-  type VerifyCoseSign1Options,
-  verifyCoseSign1,
-} from "@forestrie/encoding";
 import { grantFieldsInnerHash } from "@forestrie/receipt-verify";
 import { HEADER_FORESTRIE_GRANT_V0 } from "../grant/transparent-statement.js";
 
@@ -252,18 +248,6 @@ function isSecp256k1FromDer(der: Uint8Array): boolean {
 }
 
 /**
- * Verify RFC 8152 COSE Sign1 (ES256) using bootstrap/public key PEM from Custodian.
- */
-export async function verifyCustodianEs256GrantSign1(
-  coseSign1Bytes: Uint8Array,
-  publicKeyPem: string,
-  verifyOpts?: VerifyCoseSign1Options,
-): Promise<boolean> {
-  const key = await importSpkiPemEs256VerifyKey(publicKeyPem);
-  return verifyCoseSign1(coseSign1Bytes, key, verifyOpts);
-}
-
-/**
  * Import P-256 verify key from ES256 **`grantData`**: uncompressed **x‖y** (64 bytes).
  */
 export async function importEs256PublicKeyFromGrantDataXy64(
@@ -284,19 +268,6 @@ export async function importEs256PublicKeyFromGrantDataXy64(
     false,
     ["verify"],
   );
-}
-
-/**
- * Child auth first grant: verify COSE Sign1 using the **subject** key in **`grantData`** (x‖y).
- * @deprecated Use verifyGrantCoseSign1WithGrantDataXy for multi-curve support.
- */
-export async function verifyCustodianEs256GrantSign1WithGrantDataXy(
-  coseSign1Bytes: Uint8Array,
-  grantDataXy64: Uint8Array,
-  verifyOpts?: VerifyCoseSign1Options,
-): Promise<boolean> {
-  const key = await importEs256PublicKeyFromGrantDataXy64(grantDataXy64);
-  return verifyCoseSign1(coseSign1Bytes, key, verifyOpts);
 }
 
 /**

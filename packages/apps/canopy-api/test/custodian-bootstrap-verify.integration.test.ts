@@ -10,13 +10,14 @@ import {
 import { env as cloudflareTestEnv } from "cloudflare:test";
 import { describe, expect, it } from "vitest";
 import { encodeGrantPayload } from "@forestrie/encoding";
+import { verifyEntrySignature } from "@forestrie/receipt-verify";
 import type { Grant } from "../src/grant/grant.js";
 import { uuidToBytes } from "../src/grant/uuid-bytes.js";
 import {
   fetchCustodianPublicKey,
   postCustodianSignGrantPayload,
   publicKeyPemToUncompressed65,
-  verifyCustodianEs256GrantSign1WithGrantDataXy,
+  importEs256PublicKeyFromGrantDataXy64,
 } from "../src/scrapi/custodian-grant.js";
 
 function publicKeyToGrantData64(keyBytes: Uint8Array): Uint8Array {
@@ -153,9 +154,9 @@ describe.skipIf(!integration)(
         payloadBytes,
       );
 
-      const ok = await verifyCustodianEs256GrantSign1WithGrantDataXy(
+      const ok = await verifyEntrySignature(
         sign1Raw,
-        grantData,
+        await importEs256PublicKeyFromGrantDataXy64(grantData),
       );
       expect(ok).toBe(true);
     });
