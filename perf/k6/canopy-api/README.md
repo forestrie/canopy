@@ -141,23 +141,28 @@ SCRAPI_API_KEY="your-token" \
 CANOPY_PERF_LOG_ID="your-log-id" \
 CANOPY_PERF_RATE=100 \
 CANOPY_PERF_DURATION=5m \
-k6 run perf/k6/canopy-api/scenarios/write-constant-arrival.js
+pnpm perf:k6:bundle-canopy-api
+k6 run perf/k6/canopy-api/dist/write-constant-arrival.bundle.js
 ```
 
 k6 options can be overridden via CLI:
 
 ```bash
-k6 run --duration 10m --vus 50 perf/k6/canopy-api/scenarios/write-constant-arrival.js
+k6 run --duration 10m --vus 50 perf/k6/canopy-api/dist/write-constant-arrival.bundle.js
 ```
+
+k6 cannot resolve `@forestrie/encoding` itself, so run the bundle, not the
+scenario source.
 
 ## Test Structure
 
 ```
 perf/k6/canopy-api/
 ├── lib/
-│   ├── cbor.js          # Minimal CBOR encoder (TypedArrays)
-│   ├── cose.js          # COSE Sign1 encoder
-│   └── http.js          # HTTP helpers, metrics
+│   ├── cose.js          # COSE Sign1 statements via @forestrie/encoding
+│   ├── cose.test.ts     # The bundled encoder, run without TextEncoder
+│   ├── http.js          # HTTP helpers, metrics
+│   └── text-encoder.js  # UTF-8 and a TextEncoder for k6
 ├── scenarios/
 │   └── write-constant-arrival.js  # Main scenario
 └── README.md
@@ -218,24 +223,12 @@ Overall: PASSED
 
 ## CBOR/COSE Implementation Notes
 
-k6 runs on a custom JavaScript runtime (goja) without Node.js APIs. The lib/
-directory contains pure-JavaScript implementations of:
-
-- **CBOR encoding**: Major types 0 (uint), 2 (bstr), 4 (array), 5 (map)
-- **COSE Sign1**: With optional kid in protected header for grant-based auth;
-  server matches kid to grant signer (signature can be placeholder for load testing)
-
-These use `Uint8Array` and `ArrayBuffer` instead of Node.js `Buffer`.
-
-## Comparison with Smoke Tests
-
-| Aspect           | Smoke Tests (scrapi.yml)       | k6 Load Tests                |
-| ---------------- | ------------------------------ | ---------------------------- |
-| Load pattern     | Burst (all at once)            | Sustained (constant rate)    |
-| Duration         | Seconds                        | Minutes                      |
-| Concurrency      | Fixed parallel jobs            | Adaptive VUs                 |
-| Metrics          | Throughput, simple timing      | Detailed latency percentiles |
-| Use case         | Quick validation               | Capacity planning            |
-
-Use smoke tests for quick CI validation. Use k6 for sustained load testing
-and capacity analysis.
+k6 runs on its own JavaScript runtime, without Node.js APIs or
+`TextEncoder`. The statements come from `@forestrie/encoding`'s
+`encodeCoseSign1Statement`, the encoder canopy-api's tests use, which
+esbuild bundles into the scenario (`pnpm perf:k6:bundle-canopy-api`, target
+es2020 for BigInt). `lib/text-encoder.js` installs a `TextEncoder` first.
+The statement carries the grant signer as kid in the protected header; the
+signature is a 64-byte placeholder, since the server matches kid to the
+grant. `lib/cose.test.ts` runs the bundled encoder in a context without
+`TextEncoder` and checks its bytes against the package.
