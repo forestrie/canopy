@@ -24,6 +24,7 @@
  */
 import {
   COSE_ALG_ES256_WEBAUTHN,
+  concatByteList,
   concatBytes,
   COSE_LABEL_ALG,
 } from "@forestrie/encoding";
@@ -515,7 +516,7 @@ class LenientReader {
       chunks.push(this.take(c.arg));
     }
     this.pos += 1;
-    return concatBytes(...chunks);
+    return concatByteList(chunks);
   }
 
   private take(n: bigint): Uint8Array {

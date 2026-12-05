@@ -135,7 +135,7 @@ export {
 /** The one CBOR head writer (shortest form, full uint64 range). */
 export { appendHead, encodeHead } from "./cbor-head.js";
 /** Byte concatenation shared by the writers and receipt-verify. */
-export { concatBytes } from "./concat-bytes.js";
+export { concatByteList, concatBytes } from "./concat-bytes.js";
 /** The one byte-array equality for canopy's packages. */
 export { bytesEqual } from "./bytes-equal.js";
 /** Grant maxHeight / minGrowth conversion (shared with receipt-verify). */

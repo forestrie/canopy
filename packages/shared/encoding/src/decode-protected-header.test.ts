@@ -60,6 +60,20 @@ describe("decodeProtectedHeader (ADR-0072 D6, ADR-0075)", () => {
     expect(header.get(7)).toBeInstanceOf(Map);
   });
 
+  it("steps over an indefinite string of 200k chunks, past a spread's limit", () => {
+    // {1: -7, 7: h'5f 40 x200000 ff', 395: 3}
+    const chunks = 200_000;
+    const head = fromHex("a3" + "0126" + "075f");
+    const tail = fromHex("ff" + "19018b03");
+    const bytes = new Uint8Array(head.length + chunks + tail.length);
+    bytes.set(head);
+    bytes.fill(0x40, head.length, head.length + chunks);
+    bytes.set(tail, head.length + chunks);
+    const header = decodeProtectedHeader(bytes, [1, 395]);
+    expect(header.get(395)).toBe(3);
+    expect(header.get(7)).toEqual(new Uint8Array(0));
+  });
+
   it("checks that a crit label is present before that it is implemented", () => {
     // {1: -7, 2: [7], 395: 3, -65933: 8}: label 7 is absent from the header
     // and not one the reader implements; spec 1.3 gives crit_invalid.

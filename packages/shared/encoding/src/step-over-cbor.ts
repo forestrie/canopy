@@ -21,7 +21,7 @@
  * an item, so the break of an empty indefinite container at depth 16 is
  * accepted.
  */
-import { concatBytes } from "./concat-bytes.js";
+import { concatByteList } from "./concat-bytes.js";
 import { decodeFloat16 } from "./float16.js";
 import {
   CborDecodeError,
@@ -159,7 +159,7 @@ export class CborStepper extends CborReader {
         this.bytes(this.length(this.looseArgument(ib & 0x1f, major), 1)),
       );
     }
-    const all = concatBytes(...parts);
+    const all = concatByteList(parts);
     return major === 2 ? all : decodeText(all);
   }
 

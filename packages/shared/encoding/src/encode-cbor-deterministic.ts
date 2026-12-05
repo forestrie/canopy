@@ -42,7 +42,7 @@ import {
   MAJOR_TSTR,
   MAJOR_UINT,
 } from "./cbor-head.js";
-import { concatBytes } from "./concat-bytes.js";
+import { concatByteList, concatBytes } from "./concat-bytes.js";
 import { MAX_NESTING_DEPTH } from "./decode-cbor-deterministic.js";
 
 /**
@@ -102,7 +102,7 @@ function encodeValue(value: unknown, depth: number): Uint8Array {
   }
   if (Array.isArray(value)) {
     const items = value.map((v) => encodeValue(v, depth + 1));
-    return concatBytes(encodeHead(MAJOR_ARRAY, value.length), ...items);
+    return concatByteList([encodeHead(MAJOR_ARRAY, value.length), ...items]);
   }
   if (value instanceof Map) {
     return encodeMap(value.entries(), depth);
@@ -155,5 +155,5 @@ function encodeMap(
   }
   const chunks: Uint8Array[] = [encodeHead(MAJOR_MAP, encoded.length)];
   for (const e of encoded) chunks.push(e.keyBytes, e.valueBytes);
-  return concatBytes(...chunks);
+  return concatByteList(chunks);
 }
