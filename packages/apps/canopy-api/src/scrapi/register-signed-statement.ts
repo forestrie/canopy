@@ -304,7 +304,9 @@ export async function registerSignedStatement(
         {
           logFailures: true,
           logPrefix: "register-statement-payload",
-          // An entry's unprotected header is not read (ADR-0072 D4).
+          // An entry's unprotected header is not committed (ADR-0072 D4),
+          // but this verifier still strictly decodes it (D6); only the
+          // endorsed path reads protected header and payload alone.
           ignoreEnvelopeUnderOtherAlg: true,
         },
       );
