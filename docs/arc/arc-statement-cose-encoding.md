@@ -162,7 +162,7 @@ These are not statement COSE encoders but define the **signer** that must match 
 | File                                                 | Encode statement            | Decode statement | Signer / grant check                              | Pre / Post register-grant        |
 | ---------------------------------------------------- | --------------------------- | ---------------- | ------------------------------------------------- | -------------------------------- |
 | `canopy-api/src/scrapi/grant-auth.ts`                | No                          | Yes (kid only)   | Yes (signerMatchesGrant)                          | Register-grant                   |
-| `canopy-api/src/scrapi/register-signed-statement.ts` | No                          | Uses grant-auth  | ES256 verifyCoseSign1 or KS256 verifyKs256CoseSign1 | Register-grant                   |
+| `canopy-api/src/scrapi/register-signed-statement.ts` | No                          | Uses grant-auth  | ES256 verifyCoseSign1 or KS256 verifyKs256Statement | Register-grant                   |
 | `perf/k6/canopy-api/lib/cose.js`                     | Yes (with/without kid)      | No               | No                                                | Both (kid path = register-grant) |
 | `canopy-api/test/cose-sign1-k6-encoder.ts`           | Re-exports @canopy/encoding | No               | No                                                | Register-grant                   |
 | `packages/shared/encoding`                           | Yes (canonical)             | verifyCoseSign1  | signCoseSign1Statement                            | Register-grant                   |
@@ -178,7 +178,7 @@ When `grantData` is **20 bytes** (KS256 root address), register-statement:
 
 1. Binds the statement COSE **`kid`** to the full **`grantData`** address via
    `statementSignerBindingBytes` (same helper as ES256; no special case).
-2. Verifies the signature with **`verifyKs256CoseSign1`** (Keccak Sig_structure,
+2. Verifies the signature with **`verifyKs256Statement`** (Keccak Sig_structure,
    65-byte eth sig, ecrecover or ERC-1271 when chain-scoped RPC is configured for
    the forest genesis `chainBinding.chainId`; see ADR-0010).
 3. Does **not** read `alg` from the statement protected header; dispatch is

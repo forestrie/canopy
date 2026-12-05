@@ -5,7 +5,8 @@
  * inner hash of the grant's fields, which ride at unprotected -65538; protocol
  * ADR-0072 D3) with protected `alg` -65799 and a 65-byte
  * Ethereum signature over `keccak256(Sig_structure)`, the digest canopy's
- * `verifyKs256CoseSign1`, arbor's sealer and univocity all use. Keys are
+ * KS256 verifiers (`grant/ks256-verify.ts`), arbor's sealer and univocity
+ * all use. Keys are
  * generated per test; nothing here is a captured fixture.
  */
 

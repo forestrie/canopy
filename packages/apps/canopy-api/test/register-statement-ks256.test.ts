@@ -1,5 +1,5 @@
 /**
- * KS256 register-statement: kid binding + verifyKs256CoseSign1 dispatch.
+ * KS256 register-statement: kid binding + verifyKs256Statement dispatch.
  */
 
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -9,7 +9,7 @@ import { authLogBootstrapShapedFlags } from "../src/grant/grant-flags.js";
 import type { Grant } from "../src/grant/types.js";
 import { statementSignerBindingBytes } from "../src/grant/statement-signer-binding.js";
 import {
-  verifyKs256CoseSign1,
+  verifyKs256Statement,
   COSE_ALG_KS256,
 } from "../src/grant/ks256-verify.js";
 import {
@@ -65,7 +65,7 @@ describe("register-statement KS256", () => {
     expect(signerMatchesGrant(kid, grantAddress)).toBe(true);
     expect(signerMatchesStatementRegistrationGrant(kid, grant)).toBe(true);
 
-    const ok = await verifyKs256CoseSign1(sign1, {
+    const ok = await verifyKs256Statement(sign1, {
       kind: "KS256",
       alg: COSE_ALG_KS256,
       address: grantAddress,
@@ -81,10 +81,10 @@ describe("register-statement KS256", () => {
     expect(signerMatchesStatementRegistrationGrant(kid, grant)).toBe(false);
   });
 
-  it("tampered signature fails verifyKs256CoseSign1", async () => {
+  it("tampered signature fails verifyKs256Statement", async () => {
     const sign1 = signKs256StatementForTest(statementPayload);
     sign1[sign1.length - 1] ^= 0xff;
-    const ok = await verifyKs256CoseSign1(sign1, {
+    const ok = await verifyKs256Statement(sign1, {
       kind: "KS256",
       alg: COSE_ALG_KS256,
       address: grantAddress,
@@ -107,7 +107,7 @@ describe("register-statement KS256", () => {
     it("default: RPC outage collapses to fail-closed false", async () => {
       stubRpcDown();
       const sign1 = signKs256StatementForTest(statementPayload);
-      const ok = await verifyKs256CoseSign1(
+      const ok = await verifyKs256Statement(
         sign1,
         { kind: "KS256", alg: COSE_ALG_KS256, address: grantAddress },
         { rpcUrls: ["https://rpc.down"] },
@@ -119,7 +119,7 @@ describe("register-statement KS256", () => {
       stubRpcDown();
       const sign1 = signKs256StatementForTest(statementPayload);
       await expect(
-        verifyKs256CoseSign1(
+        verifyKs256Statement(
           sign1,
           { kind: "KS256", alg: COSE_ALG_KS256, address: grantAddress },
           { rpcUrls: ["https://rpc.down"], throwOnUnavailable: true },
@@ -136,7 +136,7 @@ describe("register-statement KS256", () => {
     expect(sign1[0]).toBe(0x84);
     expect(sign1.length).toBeGreaterThan(100);
 
-    const ok = await verifyKs256CoseSign1(sign1, {
+    const ok = await verifyKs256Statement(sign1, {
       kind: "KS256",
       alg: COSE_ALG_KS256,
       address: grantAddress,
