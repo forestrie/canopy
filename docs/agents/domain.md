@@ -47,7 +47,8 @@ hardcoded root id. On an `-01` instance that id is not free: it must be the
 id derived from the instance address (protocol ADR-0078 D1/D2), so the
 on-chain `rootLogId` equals the forest R and the synthetic
 `keccak256("authority-log")` seed is gone. Canopy's genesis check does not yet
-derive the on-chain id from R (FOR-795).
+derive the on-chain id from R; until it does, the contract's first-checkpoint
+check is the only enforcement.
 
 **Chain binding = key binding**: arbor's register-grant root check
 (`verifyGrantChainDepth`) accepts a root grant when `grantData ==
