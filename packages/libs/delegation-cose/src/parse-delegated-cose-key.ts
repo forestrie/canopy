@@ -21,22 +21,6 @@ import { PAYLOAD_DELEGATED_KEY } from "./payload-labels.js";
 import type { ParsedDelegatedKey } from "./parsed-delegated-key.js";
 
 /**
- * @deprecated Use `intKeyedMap` from `@forestrie/encoding`. Kept exported
- * while callers on other branches still import it. It no longer reads a
- * cbor-x plain object (string keys) and throws on one: decode with
- * `decodeCborDeterministic` first.
- *
- * @param raw - A decoded CBOR map
- * @returns Its entries, keys integers (a bigint beyond 2^53 kept exact)
- * @throws When `raw` is not a map or a key is not an integer
- */
-export function normalizeIntKeyedMap(
-  raw: unknown,
-): Map<number | bigint, unknown> {
-  return intKeyedMap(raw);
-}
-
-/**
  * Parse payload label 5: inline integer-key COSE_Key for the delegated EC2
  * P-256 checkpoint signing key.
  *

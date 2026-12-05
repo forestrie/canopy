@@ -5,10 +5,13 @@
  * `bootstrapConfig()`.
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import {
+  COSE_EC2_X,
+  COSE_EC2_Y,
+  decodeCborDeterministic,
+  intKeyedMap,
+} from "@forestrie/encoding";
 import type { APIRequestContext } from "@playwright/test";
-import { decodeBodyAsIntKeyMap } from "./wire/cbor-api/cbor-map-utils.js";
-import { COSE_EC2_X, COSE_EC2_Y } from "./wire/cose/cose-key.js";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
   FOREST_GENESIS_LABEL_BOOTSTRAP_LOG_ID,
@@ -332,8 +335,14 @@ export async function getForestGenesisParsed(
     );
   }
   const body = new Uint8Array(await res.body());
-  const m = decodeBodyAsIntKeyMap(decodeCborDeterministic(body));
-  if (!m) throw new Error("genesis response is not a CBOR map");
+  let m: Map<number | bigint, unknown>;
+  try {
+    m = intKeyedMap(decodeCborDeterministic(body));
+  } catch (err) {
+    throw new Error(
+      `genesis response is not an integer-keyed CBOR map: ${(err as Error).message}`,
+    );
+  }
 
   const chainId = m.get(FOREST_GENESIS_LABEL_CHAIN_ID);
   const univocityAddr = asBytes(m.get(FOREST_GENESIS_LABEL_UNIVOCITY_ADDR));

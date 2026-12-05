@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expectAPI as expect, test } from "@e2e-fixtures/auth";
-import { bytesEqual } from "@e2e-canopy-api-src/cbor-api/cbor-map-utils.js";
+import { bytesEqual } from "@forestrie/encoding";
 import {
   logIdToWireBytes,
   toPaddedWire32,

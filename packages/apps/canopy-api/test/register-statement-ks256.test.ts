@@ -13,10 +13,11 @@ import {
   COSE_ALG_KS256,
 } from "../src/grant/ks256-verify.js";
 import {
-  getSignerFromCoseSign1,
   signerMatchesGrant,
+  statementKid,
   signerMatchesStatementRegistrationGrant,
 } from "../src/scrapi/grant-auth.js";
+import { readStatementEnvelope } from "@forestrie/receipt-verify";
 import {
   ks256StatementTestAddress,
   randomKs256PrivateKeyHex,
@@ -40,6 +41,11 @@ function ks256BootstrapGrant(address: Uint8Array): Grant {
   };
 }
 
+/** The statement's kid as register-statement reads it. */
+function kidOf(sign1: Uint8Array): Uint8Array | null {
+  return statementKid(readStatementEnvelope(sign1));
+}
+
 describe("register-statement KS256", () => {
   const statementPayload = new Uint8Array([
     0xa1, 0x64, 0x6b, 0x69, 0x6e, 0x64, 0x65,
@@ -54,7 +60,7 @@ describe("register-statement KS256", () => {
 
   it("valid KS256 statement: kid matches grantData and verify succeeds", async () => {
     const sign1 = signKs256StatementForTest(statementPayload);
-    const kid = getSignerFromCoseSign1(sign1);
+    const kid = kidOf(sign1);
     expect(kid).not.toBeNull();
     expect(signerMatchesGrant(kid, grantAddress)).toBe(true);
     expect(signerMatchesStatementRegistrationGrant(kid, grant)).toBe(true);
@@ -70,7 +76,7 @@ describe("register-statement KS256", () => {
   it("wrong address kid fails signerMatchesStatementRegistrationGrant", () => {
     const foreignKey = randomKs256PrivateKeyHex();
     const sign1 = signKs256StatementForTest(statementPayload, foreignKey);
-    const kid = getSignerFromCoseSign1(sign1);
+    const kid = kidOf(sign1);
     expect(kid).not.toBeNull();
     expect(signerMatchesStatementRegistrationGrant(kid, grant)).toBe(false);
   });

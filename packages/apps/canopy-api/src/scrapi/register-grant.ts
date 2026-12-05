@@ -44,8 +44,7 @@ import {
 } from "../grant/grant-flags.js";
 import type { Grant, GrantResult } from "../grant/types.js";
 import { grantDataToBytes } from "../grant/grant-data.js";
-import { bytesToUuid } from "@forestrie/encoding";
-import { bytesEqual } from "../cbor-api/cbor-map-utils.js";
+import { bytesToUuid, bytesEqual } from "@forestrie/encoding";
 import {
   childRootForwardFromGrantData,
   forwardChainBindingFromGenesis,

@@ -100,7 +100,6 @@ export {
   type VerifyDelegateKeyVoucherResult,
 } from "./verify-delegate-key-voucher.js";
 export { coseKeyThumbprintUriP256 } from "./cose-key-thumbprint.js";
-export { coseUnprotectedToMap } from "./cose-unprotected-map.js";
 /** The one integer-keyed map normaliser (V42). */
 export { intKeyedMap } from "./int-keyed-map.js";
 export { encodeCoseSign1Raw } from "./encode-cose-sign1-raw.js";
@@ -133,12 +132,8 @@ export {
 export { grantInnerHashPreimage } from "./grant-inner-hash-preimage.js";
 export { GrantPayloadMismatchError } from "./grant-payload-mismatch-error.js";
 
-/** Canonical (tag-free) grant v0 payload CBOR + raw CBOR emit helpers. */
-export {
-  appendCborBstr,
-  appendCborText,
-  encodeGrantPayloadV0Canonical,
-} from "./grant-payload-canonical.js";
+/** Canonical (tag-free) byte and text string emit helpers. */
+export { appendCborBstr, appendCborText } from "./append-cbor-string.js";
 /** The one CBOR head writer (shortest form, full uint64 range). */
 export { appendHead, encodeHead } from "./cbor-head.js";
 /** Byte concatenation shared by the writers and receipt-verify. */

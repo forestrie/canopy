@@ -6,8 +6,9 @@
  * The representative grant, the padding and length-head cases, and the uint
  * rows below 2^32 were captured from the hand-rolled writers before that
  * change. The uint rows from 2^32 up are written by hand from RFC 8949 §3.1:
- * the old exported `appendCborUint` (behind `encodeGrantPayloadV0Canonical`)
- * had no 8-byte branch and truncated them to their low 4 bytes.
+ * the old exported `appendCborUint` (behind the retired
+ * `encodeGrantPayloadV0Canonical`) had no 8-byte branch and truncated them
+ * to their low 4 bytes.
  *
  * `maxHeight` and `minGrowth` are JS numbers. Any integer number denotes one
  * exact value, so every non-negative integer below 2^64 encodes exactly;
@@ -22,7 +23,6 @@ import {
   encodeGrantForResponse,
   encodeGrantPayload,
 } from "./index.js";
-import { encodeGrantPayloadV0Canonical } from "./grant-payload-canonical.js";
 import type { Grant } from "./grant.js";
 
 const hex = (b: Uint8Array): string => Buffer.from(b).toString("hex");
@@ -87,11 +87,6 @@ const UINT_VECTORS: [number, string][] = [
 ];
 
 const ENCODERS: [string, (g: Grant) => Uint8Array, string][] = [
-  [
-    "encodeGrantPayloadV0Canonical",
-    encodeGrantPayloadV0Canonical,
-    PAYLOAD_PREFIX,
-  ],
   ["encodeGrantPayload", encodeGrantPayload, PAYLOAD_PREFIX],
   [
     "encodeGrantForResponse",
@@ -229,9 +224,7 @@ describe("grant wire padding and lengths", () => {
   ])("emits grantData of length %s with head %s", (n, head) => {
     const gd = Uint8Array.from({ length: n }, (_, i) => i & 0xff);
     const g = { ...base, grantData: gd };
-    for (const encode of [encodePayload, encodeGrantPayloadV0Canonical]) {
-      expect(hex(encode(g))).toBe(PAYLOAD_PREFIX + tail(head, gd));
-    }
+    expect(hex(encodePayload(g))).toBe(PAYLOAD_PREFIX + tail(head, gd));
   });
 
   it("encodeGrantPayload normalises a structured grantData to its bytes", () => {

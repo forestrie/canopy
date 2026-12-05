@@ -43,7 +43,7 @@ Trace the code paths that ensure the **data statement** COSE **`kid`** matches *
 
 - Reject if **`!isStatementRegistrationGrant(grant)`** (403). (Deprecated alias: **`isPublishCheckpointStatementAuthGrant`**.)
 - Reject if **`grantData`** empty (403).
-- **`binding = statementSignerBindingBytes(grant)`**; **`statementSigner = getSignerFromCoseSign1(statement)`**; **`signerMatchesGrant(statementSigner, binding)`**.
+- **`binding = statementSignerBindingBytes(grant)`**; **`statementSigner = statementKid(readStatementEnvelope(statement))`**; **`signerMatchesGrant(statementSigner, binding)`**.
 
 ### 3.3 Mismatch meaning
 
@@ -118,9 +118,8 @@ Review of every touchpoint for inconsistent or incorrect handling of the 32-byte
 
 | Location | What happens | Risk / note |
 |----------|----------------|--------------|
-| `grant-auth.ts` `getSignerFromCoseSign1` | Decode COSE array; decode arr[0] (protected bstr) to map; kid = map[4]. | If decoded protected is wrong type, we return null. |
+| `grant-auth.ts` `statementKid` | Over the envelope `readStatementEnvelope` admitted (receipt-verify): the protected header's label 4, as byte-string content. | A statement the envelope refuses never reaches it; an absent or non-bstr kid reads as null. |
 | kid type | **Only Uint8Array is returned.** String kid is not accepted (avoids UTF-8 ambiguity vs raw binding bytes). | Binding is raw bytes from **`grantData`** (or first 32 of **x||y**). |
-| cbor-x decode | In Workers, decodeCbor(protectedBstr) for a bstr value in the map returns Uint8Array. | Correct. |
 
 **Verdict:** kid extraction is consistent with grant binding (bstr only).
 
@@ -136,7 +135,7 @@ Review of every touchpoint for inconsistent or incorrect handling of the 32-byte
 ### 6.7 Summary of findings
 
 - **No bug found** that would swap or corrupt the 32-byte value along the intended path.
-- **Hardening applied:** `getSignerFromCoseSign1` returns only Uint8Array (bstr) for kid.
+- **Hardening applied:** `statementKid` returns only Uint8Array (bstr) for kid.
 - **Defensive:** k6 log IDs trimmed to match script; signer mismatch logging added for debugging.
 - If signer_mismatch still occurs in production, the new logs (statementKidHex, grantSignerHex, len) will show whether lengths differ or bytes differ and in which position.
 

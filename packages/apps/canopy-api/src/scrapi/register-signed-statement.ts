@@ -58,12 +58,11 @@ import {
   GrantAuthErrors,
   signerMatchesGrant,
   signerMatchesStatementRegistrationGrant,
+  statementKid,
 } from "./grant-auth";
 import {
   ReceiptRefusal,
   dataHashInput,
-  protectedByteStringContent,
-  protectedHeaderItem,
   readStatementEnvelope,
   verifyEntrySignature,
   type StatementEnvelope,
@@ -247,9 +246,7 @@ export async function registerSignedStatement(
     let statementSigner: Uint8Array | null;
     try {
       envelope = readStatementEnvelope(statementData);
-      const kidItem = protectedHeaderItem(envelope, 4);
-      statementSigner =
-        kidItem === null ? null : protectedByteStringContent(kidItem);
+      statementSigner = statementKid(envelope);
     } catch (err) {
       if (!(err instanceof ReceiptRefusal)) throw err;
       return GrantAuthErrors.statementRefused(err.reason, err.message);

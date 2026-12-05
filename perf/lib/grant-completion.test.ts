@@ -7,6 +7,7 @@ import { encodeCborDeterministic } from "@forestrie/encoding";
 import { decodeCborDeterministic } from "@forestrie/encoding";
 import {
   buildCompletedGrant,
+  grantFieldsFromGrant,
   HEADER_FORESTRIE_GRANT_V0,
   HEADER_RECEIPTS,
   signerHexFromGrantPayload,
@@ -72,5 +73,28 @@ describe("buildCompletedGrant", () => {
   it("throws for invalid grant (not 4-element COSE)", () => {
     const bad = btoa("x");
     expect(() => buildCompletedGrant(bad, new Uint8Array(0))).toThrow();
+  });
+});
+
+describe("grantFieldsFromGrant", () => {
+  const fields = new Uint8Array(encodeCborDeterministic(new Map([[6, new Uint8Array(20).fill(9)]])));
+  const sign1 = (unprotected: Map<number, unknown>) =>
+    new Uint8Array(
+      encodeCborDeterministic([
+        new Uint8Array([0xa1, 0x01, 0x26]),
+        unprotected,
+        new Uint8Array(32).fill(3),
+        new Uint8Array(64),
+      ]),
+    );
+
+  it("reads the fields at -65538, not the payload (their inner hash)", () => {
+    const grant = sign1(new Map([[HEADER_FORESTRIE_GRANT_V0, fields]]));
+    expect(grantFieldsFromGrant(grant)).toEqual(fields);
+    expect(signerHexFromGrantPayload(grantFieldsFromGrant(grant))).toBe("09".repeat(20));
+  });
+
+  it("throws when the grant carries no fields", () => {
+    expect(() => grantFieldsFromGrant(sign1(new Map()))).toThrow("-65538");
   });
 });

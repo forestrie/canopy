@@ -1,6 +1,6 @@
 /**
  * Application-private CBOR map labels for `/api/forest/{log-id}/genesis` documents.
- * Standard COSE_Key map keys live in `cose/cose-key.ts`; Forestrie Sign1 uses -65538 elsewhere.
+ * Standard COSE_Key map keys come from `@forestrie/encoding`; Forestrie Sign1 uses -65538 elsewhere.
  */
 
 /** `genesis-version`: uint; v2 is the only supported write schema today. */

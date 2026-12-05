@@ -38,7 +38,7 @@
  */
 
 import { cborResponse } from "../cbor-api/cbor-response.js";
-import { bytesEqual } from "../cbor-api/cbor-map-utils.js";
+import { bytesEqual, bytesToUuid } from "@forestrie/encoding";
 import { ClientErrors, ServerErrors } from "../cbor-api/problem-details.js";
 import type { LogAuthorityReader } from "../env/log-authority-reader.js";
 import { getGrantFromRequest } from "../scrapi/auth-grant.js";
@@ -46,7 +46,6 @@ import { authorityConflictResponse } from "../scrapi/log-admission.js";
 import { reserveChildGrantWithUnivocity } from "../scrapi/univocity-grant-client.js";
 import { hasCreateAndExtend } from "../grant/grant-flags.js";
 import { grantDataToBytes } from "../grant/grant-data.js";
-import { bytesToUuid } from "@forestrie/encoding";
 import { logIdToWireBytes } from "../grant/log-id-wire.js";
 import { childRootForwardFromGrantData } from "./child-root-forward.js";
 import {

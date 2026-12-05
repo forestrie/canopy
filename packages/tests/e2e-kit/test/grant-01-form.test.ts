@@ -12,7 +12,7 @@ import {
 import { grantFieldsInnerHash } from "@forestrie/receipt-verify";
 import {
   authLogBootstrapShapedFlags,
-  encodeGrantPayloadV0Canonical,
+  encodeGrantPayload,
   grantPayloadInnerHash,
   uuidToBytes,
 } from "@forestrie/grant-builder";
@@ -28,7 +28,7 @@ function hex(s: string): Uint8Array {
 }
 
 const id16 = uuidToBytes("0198c1a2-3b4c-7d5e-8f60-718293a4b5c6");
-const fields = encodeGrantPayloadV0Canonical({
+const fields = encodeGrantPayload({
   logId: id16,
   ownerLogId: id16,
   grant: authLogBootstrapShapedFlags(),

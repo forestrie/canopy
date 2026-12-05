@@ -7,7 +7,6 @@ import {
   decodeGrantResponse,
   encodeGrantForResponse,
   encodeGrantPayload,
-  encodeGrantPayloadV0Canonical,
   fromPaddedWire32,
   toPaddedWire32,
   uuidToBytes,
@@ -54,13 +53,6 @@ describe("grant payload codec (keys 1-6)", () => {
     expect(decoded.maxHeight).toBe(14);
     expect(decoded.minGrowth).toBe(2);
     expect(decoded.grantData).toEqual(new Uint8Array(64).fill(7));
-  });
-
-  it("canonical payload decodes identically to cbor-x payload", () => {
-    const grant = testGrant();
-    const canonical = decodeGrantPayload(encodeGrantPayloadV0Canonical(grant));
-    const tagged = decodeGrantPayload(encodeGrantPayload(grant));
-    expect(canonical).toEqual(tagged);
   });
 
   it("rejects obsolete wire keys 7 (signer) and 8 (kind)", () => {

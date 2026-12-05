@@ -1,4 +1,4 @@
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import { COSE_ALG_ES256, encodeCborDeterministic } from "@forestrie/encoding";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
   FOREST_GENESIS_LABEL_CHAIN_ID,
@@ -7,7 +7,6 @@ import {
   FOREST_GENESIS_LABEL_UNIVOCITY_ADDR,
   FOREST_GENESIS_SCHEMA_V2,
 } from "./wire/forest/forest-genesis-labels.js";
-import { COSE_ALG_ES256 } from "./wire/cose/cose-key.js";
 
 export function genesisBodyEs256(
   bootstrapKey: Uint8Array,

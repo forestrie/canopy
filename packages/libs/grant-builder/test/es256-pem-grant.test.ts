@@ -1,11 +1,16 @@
 import { describe, expect, it } from "vitest";
-import { generateKeyPairSync } from "node:crypto";
+import {
+  createPublicKey,
+  generateKeyPairSync,
+  verify as nodeVerify,
+} from "node:crypto";
 import {
   assertRootGrantTransparentStatement,
   base64ToBytes,
   bytesToForestrieGrantBase64,
-  encodeGrantPayloadV0Canonical,
+  encodeGrantPayload,
   es256GrantData64FromPrivateKeyPem,
+  grantPayloadInnerHash,
   mintEs256RootGrantWithBootstrapPem,
   signGrantPayloadWithEs256Pem,
   uuidToBytes,
@@ -62,12 +67,55 @@ describe("ES256 PEM grant assembly", () => {
       minGrowth: 0,
       grantData: es256GrantData64FromPrivateKeyPem(pem),
     };
-    const sign1 = signGrantPayloadWithEs256Pem(
-      encodeGrantPayloadV0Canonical(grant),
-      pem,
-    );
+    const sign1 = signGrantPayloadWithEs256Pem(encodeGrantPayload(grant), pem);
     const b64 = bytesToForestrieGrantBase64(sign1);
     expect(base64ToBytes(b64)).toEqual(sign1);
     expect(() => assertRootGrantTransparentStatement(b64)).not.toThrow();
+  });
+});
+
+// The bytes, pinned around the one random part, the signature: the Sign1
+// layout, and a Sig_structure written out in full that the signature
+// verifies over. A writer change shows here.
+describe("ES256 grant Sign1 and Sig_structure bytes", () => {
+  it("are the Custodian profile's, byte for byte", () => {
+    const pem = newEs256Pem();
+    const id16 = uuidToBytes(ROOT_LOG_ID);
+    const fields = encodeGrantPayload({
+      logId: id16,
+      ownerLogId: id16,
+      grant: authLogBootstrapShapedFlags(),
+      maxHeight: 0,
+      minGrowth: 0,
+      grantData: es256GrantData64FromPrivateKeyPem(pem),
+    });
+    const hex = (b: Uint8Array) => Buffer.from(b).toString("hex");
+    const inner = hex(grantPayloadInnerHash(fields));
+    const sign1 = signGrantPayloadWithEs256Pem(fields, pem);
+    const sig = sign1.subarray(sign1.length - 64);
+    expect(hex(sign1)).toBe(
+      "84" +
+        "43a10126" +
+        "a13a00010001" +
+        "58" +
+        fields.length.toString(16) +
+        hex(fields) +
+        "5820" +
+        inner +
+        "5840" +
+        hex(sig),
+    );
+    const sigStructure = Buffer.from(
+      "84" + "6a5369676e617475726531" + "43a10126" + "40" + "5820" + inner,
+      "hex",
+    );
+    expect(
+      nodeVerify(
+        "sha256",
+        sigStructure,
+        { key: createPublicKey(pem), dsaEncoding: "ieee-p1363" },
+        sig,
+      ),
+    ).toBe(true);
   });
 });
