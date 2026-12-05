@@ -87,6 +87,22 @@ describe("encodeCoseSign1Raw + mergeUnprotectedIntoCoseSign1", () => {
     ]);
   });
 
+  // A nil payload is a detached one: the signature covers a payload that
+  // travels separately, so the merge must not turn it into an empty bstr.
+  it("merge keeps a detached payload nil", () => {
+    const base = encodeCoseSign1Raw(
+      protectedBstr,
+      new Map<number, unknown>(),
+      null,
+      signature,
+    );
+    const merged = mergeUnprotectedIntoCoseSign1(
+      base,
+      new Map<number, unknown>([[396, new Uint8Array([1])]]),
+    );
+    expect(decodeCoseSign1(merged)!.detached).toBe(true);
+  });
+
   it("throws on invalid Sign1 bytes", () => {
     expect(() =>
       mergeUnprotectedIntoCoseSign1(new Uint8Array([0xff]), new Map()),

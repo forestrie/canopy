@@ -14,6 +14,9 @@ import { intKeyedMap } from "./int-keyed-map.js";
  *
  * @param coseSign1Bytes - Existing COSE Sign1 CBOR
  * @param additions - Header label → value pairs to merge (overwrites on clash)
+ * A detached (nil) payload stays nil. Only integer labels are kept and the
+ * result is untagged, as ADR-0072 D4 reads the header.
+ *
  * @returns Re-encoded COSE Sign1 with merged unprotected map
  * @throws When `coseSign1Bytes` is not a valid COSE Sign1
  */
@@ -33,7 +36,7 @@ export function mergeUnprotectedIntoCoseSign1(
   return encodeCoseSign1Raw(
     decoded.protectedBstr,
     merged,
-    decoded.payloadBstr,
+    decoded.detached ? null : decoded.payloadBstr,
     decoded.signature,
   );
 }

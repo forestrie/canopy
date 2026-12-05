@@ -136,6 +136,8 @@ export async function postCustodianSignGrantPayload(
  * After Custodian returns Sign1 (payload = the fields' inner hash), attach the
  * grant's fields at -65538 for Forestrie-Grant decoding. No idtimestamp is
  * attached (-65537 is retired); a sequenced grant's receipt carries it.
+ * Custodian's Sign1 is untagged, attached and integer-keyed; the merge keeps
+ * integer labels only and emits the untagged form.
  */
 export function mergeGrantHeadersIntoCustodianSign1(
   coseSign1Bytes: Uint8Array,
