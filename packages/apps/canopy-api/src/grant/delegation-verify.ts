@@ -154,7 +154,6 @@ export async function verifyDelegationCert(
         {
           logFailures: true,
           logPrefix: "delegation-cert",
-          refuseEnvelopeUnderOtherAlg: true,
         },
       );
     }

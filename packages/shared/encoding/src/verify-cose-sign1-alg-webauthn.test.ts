@@ -5,8 +5,8 @@
  * unsigned, so trust hinges on `clientDataJSON.challenge ==
  * base64url(sha256(Sig_structure))`. Under -65800 a missing or unbound
  * envelope fails (never a plain-verify fallback). Under any other alg a
- * present envelope label is refused for a delegation certificate
- * (ADR-0063 §5) and ignored otherwise (protocol ADR-0072 D4).
+ * present envelope label is refused (ADR-0063 §5), unless the caller is
+ * an entry (protocol ADR-0072 D4).
  */
 
 import { describe, expect, it } from "vitest";
@@ -253,17 +253,16 @@ describe("verifyCoseSign1WithParsedKey — ES256_WEBAUTHN envelope (ADR-0063)", 
     );
   });
 
-  // An unprotected -65800 under another alg is read only where the
-  // artifact may carry the envelope: a delegation certificate refuses it,
-  // as on-chain UnexpectedDelegationAlgData does (devdocs ADR-0063 §5). An
-  // entry's unprotected header is not read (protocol ADR-0072 D4), so the
-  // default verify ignores it and the signature decides.
+  // An unprotected -65800 under another alg is refused by default, as
+  // on-chain UnexpectedDelegationAlgData does (devdocs ADR-0063 §5). An
+  // entry's unprotected header is not read (protocol ADR-0072 D4), so only
+  // an entry opts out and lets the signature decide.
   it.each<[string, VerifyCoseSign1Options | undefined, boolean]>([
-    ["verifies by default (an entry, ADR-0072 D4)", undefined, true],
+    ["is refused by default (ADR-0063 §5)", undefined, false],
     [
-      "is refused for a certificate (ADR-0063 §5)",
-      { refuseEnvelopeUnderOtherAlg: true },
-      false,
+      "verifies for an entry (ADR-0072 D4)",
+      { ignoreEnvelopeUnderOtherAlg: true },
+      true,
     ],
   ])(
     "an ES256 Sign1 with an unprotected -65800 envelope %s",

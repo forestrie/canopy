@@ -317,7 +317,6 @@ export async function resolveDelegatedVerifyKey(
     if (
       await verifyCoseSign1WithParsedKey(certBytes, rootKey, {
         logPrefix: "delegation-cert-offline",
-        refuseEnvelopeUnderOtherAlg: true,
       })
     ) {
       verified = true;

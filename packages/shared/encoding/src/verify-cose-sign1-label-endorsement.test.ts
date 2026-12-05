@@ -86,11 +86,12 @@ describe("COSE_LABEL_SESSION_KEY_ENDORSEMENT (ADR-0065)", () => {
       session,
       new Map([[WEBAUTHN_ENVELOPE_LABEL, new Uint8Array(64).fill(0xee)]]),
     );
-    expect(await verifyCoseSign1WithParsedKey(leaf, session.publicKey)).toBe(
-      true,
-    );
-    expect(await verifyCoseSign1WithParsedKey(leaf, root.publicKey)).toBe(
-      false,
-    );
+    const entry = { ignoreEnvelopeUnderOtherAlg: true };
+    expect(
+      await verifyCoseSign1WithParsedKey(leaf, session.publicKey, entry),
+    ).toBe(true);
+    expect(
+      await verifyCoseSign1WithParsedKey(leaf, root.publicKey, entry),
+    ).toBe(false);
   });
 });

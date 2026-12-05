@@ -301,7 +301,12 @@ export async function registerSignedStatement(
       const statementSigOk = await verifyCoseSign1(
         statementData,
         statementVerifyKey,
-        { logFailures: true, logPrefix: "register-statement-payload" },
+        {
+          logFailures: true,
+          logPrefix: "register-statement-payload",
+          // An entry's unprotected header is not read (ADR-0072 D4).
+          ignoreEnvelopeUnderOtherAlg: true,
+        },
       );
       if (!statementSigOk) {
         return ClientErrors.invalidStatement(
