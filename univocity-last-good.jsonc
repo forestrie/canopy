@@ -39,5 +39,11 @@
   // from a sealer older than arbor #102 are rejected.
   // v0.4.0: verifyKS256Raw refuses high-s (s > (n-1)/2); the consistency
   // library refuses malformed proofs with distinct errors. ABI adds one error.
-  "contracts": ">=0.4.0 <0.5.0",
+  // v0.5.0: adds UnivocityVerifier, its CREATE2 factory and PublishedEnforcer.
+  // v0.6.0: MMR profile -01 (protocol ADR-0072). Leaves are -01 leaf_value
+  // with ts-leaf-data; inclusion paths above height 62 revert; receipt header
+  // values are stepped over (ADR-0075) and vds 3 is required; a grant's logId
+  // and ownerLogId must have a zero high half (ADR-0076). Checkpoints and
+  // receipts from a -00 sealer are refused.
+  "contracts": ">=0.6.0 <0.7.0",
 }
