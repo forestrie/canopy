@@ -126,6 +126,13 @@ export {
   encodeGrantPayload,
 } from "./grant-codec.js";
 
+/**
+ * The grant inner hash's pre-image (ADR-0072 D3, ADR-0076): the one core
+ * receipt-verify and grant-builder each hash.
+ */
+export { grantInnerHashPreimage } from "./grant-inner-hash-preimage.js";
+export { GrantPayloadMismatchError } from "./grant-payload-mismatch-error.js";
+
 /** Canonical (tag-free) grant v0 payload CBOR + raw CBOR emit helpers. */
 export {
   appendCborBstr,
