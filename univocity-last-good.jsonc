@@ -45,5 +45,8 @@
   // values are stepped over (ADR-0075) and vds 3 is required; a grant's logId
   // and ownerLogId must have a zero high half (ADR-0076). Checkpoints and
   // receipts from a -00 sealer are refused.
-  "contracts": ">=0.6.0 <0.7.0",
+  // v0.7.0: a first checkpoint whose root grant logId is not the instance
+  // address's first 16 bytes, left-padded to 32, reverts RootLogIdNotDerived
+  // (protocol ADR-0078). No ABI change beyond the new error.
+  "contracts": ">=0.7.0 <0.8.0",
 }
