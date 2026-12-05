@@ -49,6 +49,7 @@ import {
   CborDecodeError,
   ProtectedHeaderAlgError,
   VDS_MMR_CONSISTENCY,
+  concatBytes,
   decodeCborDeterministic,
   isLowS,
   readProtectedAlg,
@@ -449,13 +450,7 @@ export async function computeCheckpointAccumulator(
 /** Detached payload the checkpoint signature covers (ADR-0046): the raw
  * concatenation of the accumulator peaks in contract order. */
 export function accumulatorPayload(accumulator: Uint8Array[]): Uint8Array {
-  const out = new Uint8Array(accumulator.reduce((s, p) => s + p.length, 0));
-  let offset = 0;
-  for (const p of accumulator) {
-    out.set(p, offset);
-    offset += p.length;
-  }
-  return out;
+  return concatBytes(...accumulator);
 }
 
 export type CheckpointChainLink = {

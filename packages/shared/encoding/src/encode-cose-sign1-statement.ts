@@ -5,11 +5,17 @@
  * (RFC 8152).
  */
 
+import { concatBytes } from "./concat-bytes.js";
 import { encodeCborBstr } from "./encode-cbor-bstr.js";
 import {
   type CoseProtectedHeaderOptions,
   encodeCoseProtectedWithKid,
 } from "./encode-cose-protected.js";
+
+/** `84`: array(4). */
+const COSE_SIGN1_ARRAY_HEAD = new Uint8Array([0x84]);
+/** `a0`: the empty unprotected header map. */
+const EMPTY_MAP = new Uint8Array([0xa0]);
 
 /**
  * Encode statement COSE Sign1 with kid (and optional alg/cty) in protected header.
@@ -25,28 +31,11 @@ export function encodeCoseSign1Statement(
   signature: Uint8Array,
   options?: CoseProtectedHeaderOptions,
 ): Uint8Array {
-  const protectedBstr = encodeCoseProtectedWithKid(kid, options);
-  const unprotectedMap = new Uint8Array([0xa0]); // map(0)
-  const payloadBstr = encodeCborBstr(payload);
-  const signatureBstr = encodeCborBstr(signature);
-
-  const arrayHeader = new Uint8Array([0x84]); // array(4)
-  const total =
-    arrayHeader.length +
-    protectedBstr.length +
-    unprotectedMap.length +
-    payloadBstr.length +
-    signatureBstr.length;
-  const out = new Uint8Array(total);
-  let off = 0;
-  out.set(arrayHeader, off);
-  off += arrayHeader.length;
-  out.set(protectedBstr, off);
-  off += protectedBstr.length;
-  out.set(unprotectedMap, off);
-  off += unprotectedMap.length;
-  out.set(payloadBstr, off);
-  off += payloadBstr.length;
-  out.set(signatureBstr, off);
-  return out;
+  return concatBytes(
+    COSE_SIGN1_ARRAY_HEAD,
+    encodeCoseProtectedWithKid(kid, options),
+    EMPTY_MAP,
+    encodeCborBstr(payload),
+    encodeCborBstr(signature),
+  );
 }

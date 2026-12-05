@@ -6,6 +6,7 @@
  * (plan-2607-12 Phase 2, FOR-353).
  */
 import {
+  concatBytes,
   coseUnprotectedToMap,
   decodeCoseSign1,
   encodeCborDeterministic,
@@ -36,18 +37,11 @@ export function attachReceiptsToTransparentStatement(
   const unprotected = coseUnprotectedToMap(decoded.unprotected);
   unprotected.set(HEADER_RECEIPTS, [...receipts]);
   const unprotectedItem = encodeCborDeterministic(unprotected);
-  const parts = [
+  return concatBytes(
     Uint8Array.of(0x84),
     envelope.protectedItem,
     unprotectedItem,
     envelope.payloadItem,
     envelope.signatureItem,
-  ];
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let off = 0;
-  for (const p of parts) {
-    out.set(p, off);
-    off += p.length;
-  }
-  return out;
+  );
 }

@@ -18,8 +18,9 @@
  *
  * It is the one encoder for grant v0 payloads, requests and responses
  * (grant-codec.ts, encode-grant-request.ts) as well as arbitrary COSE
- * headers / receipts / responses. Byte-by-byte emitters that cannot build a
- * value tree stream uints through {@link ./append-cbor-uint64.ts}.
+ * headers / receipts / responses. Its heads come from the package's one
+ * head writer ({@link ./cbor-head.ts}), which byte-by-byte emitters that
+ * cannot build a value tree call directly.
  *
  * Supported value types: unsigned + negative integers (`number` | `bigint`),
  * `boolean`, `null`, byte strings (`Uint8Array` | `ArrayBuffer`), text strings
@@ -32,15 +33,17 @@
  */
 
 import { compareCanonicalKeys } from "./canonical-key-order.js";
+import {
+  encodeHead,
+  MAJOR_ARRAY,
+  MAJOR_BSTR,
+  MAJOR_MAP,
+  MAJOR_NINT,
+  MAJOR_TSTR,
+  MAJOR_UINT,
+} from "./cbor-head.js";
+import { concatBytes } from "./concat-bytes.js";
 import { MAX_NESTING_DEPTH } from "./decode-cbor-deterministic.js";
-
-/** CBOR major types (RFC 8949 §3). */
-const MAJOR_UINT = 0;
-const MAJOR_NINT = 1;
-const MAJOR_BSTR = 2;
-const MAJOR_TSTR = 3;
-const MAJOR_ARRAY = 4;
-const MAJOR_MAP = 5;
 
 /**
  * The nesting limit the decoder enforces ({@link MAX_NESTING_DEPTH}), so this
@@ -48,54 +51,6 @@ const MAJOR_MAP = 5;
  * input.
  */
 const MAX_DEPTH = MAX_NESTING_DEPTH;
-
-/** Concatenate byte arrays into one buffer. */
-function concat(chunks: Uint8Array[]): Uint8Array {
-  let total = 0;
-  for (const c of chunks) total += c.length;
-  const out = new Uint8Array(total);
-  let off = 0;
-  for (const c of chunks) {
-    out.set(c, off);
-    off += c.length;
-  }
-  return out;
-}
-
-/**
- * Encode a major type + argument as a CBOR head using the shortest form
- * (RFC 8949 §4.2.1 "preferred serialization").
- */
-function encodeHead(major: number, argument: number | bigint): Uint8Array {
-  const mt = major << 5;
-  const n = typeof argument === "bigint" ? argument : BigInt(argument);
-  if (n < 0n) throw new Error("encodeHead: argument must be non-negative");
-  if (n < 24n) return new Uint8Array([mt | Number(n)]);
-  if (n < 0x100n) return new Uint8Array([mt | 24, Number(n)]);
-  if (n < 0x10000n) {
-    return new Uint8Array([mt | 25, Number(n >> 8n) & 0xff, Number(n) & 0xff]);
-  }
-  if (n < 0x100000000n) {
-    return new Uint8Array([
-      mt | 26,
-      Number((n >> 24n) & 0xffn),
-      Number((n >> 16n) & 0xffn),
-      Number((n >> 8n) & 0xffn),
-      Number(n & 0xffn),
-    ]);
-  }
-  if (n < 0x10000000000000000n) {
-    const out = new Uint8Array(9);
-    out[0] = mt | 27;
-    let v = n;
-    for (let i = 8; i >= 1; i--) {
-      out[i] = Number(v & 0xffn);
-      v >>= 8n;
-    }
-    return out;
-  }
-  throw new Error("encodeHead: argument exceeds 64-bit range");
-}
 
 /** Encode a JS integer (number or bigint) as CBOR major type 0 or 1. */
 function encodeInteger(v: number | bigint): Uint8Array {
@@ -135,19 +90,19 @@ function encodeValue(value: unknown, depth: number): Uint8Array {
     return new Uint8Array([0xf6]); // major 7: null
   }
   if (value instanceof Uint8Array) {
-    return concat([encodeHead(MAJOR_BSTR, value.length), value]);
+    return concatBytes(encodeHead(MAJOR_BSTR, value.length), value);
   }
   if (value instanceof ArrayBuffer) {
     const bytes = new Uint8Array(value);
-    return concat([encodeHead(MAJOR_BSTR, bytes.length), bytes]);
+    return concatBytes(encodeHead(MAJOR_BSTR, bytes.length), bytes);
   }
   if (typeof value === "string") {
     const bytes = new TextEncoder().encode(value);
-    return concat([encodeHead(MAJOR_TSTR, bytes.length), bytes]);
+    return concatBytes(encodeHead(MAJOR_TSTR, bytes.length), bytes);
   }
   if (Array.isArray(value)) {
     const items = value.map((v) => encodeValue(v, depth + 1));
-    return concat([encodeHead(MAJOR_ARRAY, value.length), ...items]);
+    return concatBytes(encodeHead(MAJOR_ARRAY, value.length), ...items);
   }
   if (value instanceof Map) {
     return encodeMap(value.entries(), depth);
@@ -200,5 +155,5 @@ function encodeMap(
   }
   const chunks: Uint8Array[] = [encodeHead(MAJOR_MAP, encoded.length)];
   for (const e of encoded) chunks.push(e.keyBytes, e.valueBytes);
-  return concat(chunks);
+  return concatBytes(...chunks);
 }

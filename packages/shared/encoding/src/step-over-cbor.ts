@@ -21,6 +21,8 @@
  * an item, so the break of an empty indefinite container at depth 16 is
  * accepted.
  */
+import { concatBytes } from "./concat-bytes.js";
+import { decodeFloat16 } from "./float16.js";
 import {
   CborDecodeError,
   CborFloat,
@@ -157,12 +159,7 @@ export class CborStepper extends CborReader {
         this.bytes(this.length(this.looseArgument(ib & 0x1f, major), 1)),
       );
     }
-    const all = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-    let at = 0;
-    for (const p of parts) {
-      all.set(p, at);
-      at += p.length;
-    }
+    const all = concatBytes(...parts);
     return major === 2 ? all : decodeText(all);
   }
 
@@ -203,13 +200,7 @@ export class CborStepper extends CborReader {
       }
       case 25: {
         const half = (this.u8() << 8) | this.u8();
-        const exponent = (half >> 10) & 0x1f;
-        const fraction = half & 0x3ff;
-        const sign = half & 0x8000 ? -1 : 1;
-        if (exponent === 0) return new CborFloat(sign * fraction * 2 ** -24);
-        if (exponent === 0x1f)
-          return new CborFloat(fraction ? NaN : sign * Infinity);
-        return new CborFloat(sign * (fraction + 1024) * 2 ** (exponent - 25));
+        return new CborFloat(decodeFloat16(half));
       }
       case 26:
         return new CborFloat(new DataView(this.bytes(4).buffer).getFloat32(0));

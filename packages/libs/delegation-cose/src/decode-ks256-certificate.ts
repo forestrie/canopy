@@ -6,11 +6,13 @@
  * there is one TypeScript copy of the KS256 digest (plan-2610-03 D5, D6).
  */
 
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import {
+  decodeCborDeterministic,
+  encodeSigStructure,
+} from "@forestrie/encoding";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { bytesFromUnknown } from "./bytes-utils.js";
 import type { Ks256CertificateDigest } from "./ks256-certificate-digest.js";
-import { encodeSigStructure } from "./encode-sig-structure.js";
 import { normalizeIntKeyedMap } from "./parse-delegated-cose-key.js";
 import {
   COSE_ALG_ES256_WEBAUTHN,

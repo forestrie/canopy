@@ -4,37 +4,13 @@
  * arbor Custodian signing and {@link verifyCoseSign1} verification bytes.
  */
 
+import { concatBytes } from "./concat-bytes.js";
 import { encodeCborBstr } from "./encode-cbor-bstr.js";
 
-/** Encode a UTF-8 string as a CBOR text string (major type 3). */
-function encodeCborTstr(s: string): Uint8Array {
-  const bytes = new TextEncoder().encode(s);
-  const len = bytes.length;
-  let header: Uint8Array;
-  if (len < 24) {
-    header = new Uint8Array([0x60 + len]);
-  } else if (len < 256) {
-    header = new Uint8Array([0x78, len]);
-  } else {
-    header = new Uint8Array([0x79, (len >> 8) & 0xff, len & 0xff]);
-  }
-  const out = new Uint8Array(header.length + bytes.length);
-  out.set(header, 0);
-  out.set(bytes, header.length);
-  return out;
-}
-
-/** Concatenate byte arrays without copying intermediate buffers. */
-function concat(...arrays: Uint8Array[]): Uint8Array {
-  const total = arrays.reduce((sum, a) => sum + a.length, 0);
-  const out = new Uint8Array(total);
-  let off = 0;
-  for (const a of arrays) {
-    out.set(a, off);
-    off += a.length;
-  }
-  return out;
-}
+/** `84 6a "Signature1"`: array(4), then the context text string. */
+const SIGNATURE1_PREFIX = new Uint8Array([
+  0x84, 0x6a, 0x53, 0x69, 0x67, 0x6e, 0x61, 0x74, 0x75, 0x72, 0x65, 0x31,
+]);
 
 /**
  * Encode Sig_structure for COSE Sign1 (RFC 8152 / RFC 9052).
@@ -51,11 +27,8 @@ export function encodeSigStructure(
   externalAad: Uint8Array,
   payloadBstr: Uint8Array,
 ): Uint8Array {
-  const arrayHeader = new Uint8Array([0x84]); // array(4)
-  const label = encodeCborTstr("Signature1");
-  return concat(
-    arrayHeader,
-    label,
+  return concatBytes(
+    SIGNATURE1_PREFIX,
     encodeCborBstr(protectedHeaderMapBytes),
     encodeCborBstr(externalAad),
     encodeCborBstr(payloadBstr),

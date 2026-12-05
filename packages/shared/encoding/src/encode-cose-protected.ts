@@ -12,9 +12,9 @@
  */
 
 import { compareCanonicalKeys } from "./canonical-key-order.js";
+import { appendHead, MAJOR_NINT, MAJOR_UINT } from "./cbor-head.js";
 import { encodeCborBstr } from "./encode-cbor-bstr.js";
 import { COSE_LABEL_ALG, COSE_LABEL_TREE_SIZE_2 } from "./cose-labels.js";
-import { appendCborUint64 } from "./append-cbor-uint64.js";
 import { appendCborBstr, appendCborText } from "./grant-payload-canonical.js";
 
 /**
@@ -91,38 +91,22 @@ function appendCborInt(out: number[], v: number): void {
   if (!Number.isSafeInteger(v)) {
     throw new Error(`COSE header value must be an integer, got ${v}`);
   }
-  // Keep header integers in the 4-byte range. The negative emitter below has
-  // no 8-byte branch and would truncate mod 2^32; the uint path
-  // (appendCborUint64) would not, but a value that large is a bug here (e.g.
-  // a milliseconds iat signing as a 1986 date, or an oversized claim key
-  // aliasing an existing one), so both signs share one bound. Reject.
+  // Keep header integers in the 4-byte range. The head writer covers the
+  // full uint64 range, but a value that large is a bug here (e.g. a
+  // milliseconds iat signing as a 1986 date), so both signs share one
+  // bound. Reject.
   if (v > 0xffffffff || v < -0x100000000) {
     throw new Error(
       `COSE header integer out of 4-byte CBOR range [-2^32, 2^32-1]: ${v}`,
     );
   }
-  if (v >= 0) {
-    appendCborUint64(out, v);
-    return;
-  }
-  const n = -1 - v;
-  if (n < 24) out.push(0x20 | n);
-  else if (n <= 0xff) out.push(0x38, n);
-  else if (n <= 0xffff) out.push(0x39, (n >> 8) & 0xff, n & 0xff);
-  else
-    out.push(
-      0x3a,
-      (n >>> 24) & 0xff,
-      (n >> 16) & 0xff,
-      (n >> 8) & 0xff,
-      n & 0xff,
-    );
+  if (v >= 0) appendHead(out, MAJOR_UINT, v);
+  else appendHead(out, MAJOR_NINT, -1 - v);
 }
 
 /**
- * Append a CBOR text string, rejecting lengths {@link appendCborText}
- * cannot represent (it has no 4-byte length branch; longer strings would
- * emit a truncated length — malformed CBOR — rather than fail).
+ * Append a CBOR text string of at most 65,535 UTF-8 bytes: a header text
+ * longer than that is a bug here, so it is refused rather than written.
  */
 function appendBoundedCborText(out: number[], s: string): void {
   const byteLength = new TextEncoder().encode(s).length;
@@ -219,24 +203,24 @@ export function encodeCoseProtectedMapBytes(
   // Canonical map: integer keys ascending (1 < 3 < 4 < 15), size < 24 so 0xa0|size.
   const out: number[] = [0xa0 | size];
   if (hasAlg) {
-    appendCborUint64(out, COSE_ALG);
+    appendHead(out, MAJOR_UINT, COSE_ALG);
     appendCborInt(out, options.alg as number);
   }
   if (hasCty) {
-    appendCborUint64(out, COSE_CTY);
+    appendHead(out, MAJOR_UINT, COSE_CTY);
     const cty = options.cty as string | number;
     if (typeof cty === "string") appendBoundedCborText(out, cty);
-    else appendCborUint64(out, cty);
+    else appendHead(out, MAJOR_UINT, cty);
   }
-  appendCborUint64(out, COSE_KID);
+  appendHead(out, MAJOR_UINT, COSE_KID);
   appendCborBstr(out, kid);
   if (hasClaims) {
-    appendCborUint64(out, COSE_CWT_CLAIMS);
+    appendHead(out, MAJOR_UINT, COSE_CWT_CLAIMS);
     appendCwtClaimsMap(out, options.cwtClaims as CwtClaims);
   }
   if (hasTreeSize2) {
     appendCborInt(out, COSE_LABEL_TREE_SIZE_2);
-    appendCborUint64(out, options!.treeSize2 as bigint | number);
+    appendHead(out, MAJOR_UINT, options!.treeSize2 as bigint | number);
   }
   return new Uint8Array(out);
 }

@@ -22,7 +22,7 @@
  *
  * Mirrors `statement_envelope` in protocol `scripts/check-vectors.py`.
  */
-import { COSE_ALG_ES256_WEBAUTHN } from "@forestrie/encoding";
+import { COSE_ALG_ES256_WEBAUTHN, concatBytes } from "@forestrie/encoding";
 import { ReceiptRefusal } from "./receipt-refusal.js";
 
 /** Nesting below a protected-header label's value (ADR-0072 D6). */
@@ -58,20 +58,13 @@ export async function statementEntryDigest(
 
 /** D2's data-hash input for an admitted envelope. */
 export function dataHashInput(envelope: StatementEnvelope): Uint8Array {
-  const parts = [
+  return concatBytes(
     new Uint8Array([0xd2, 0x84]),
     envelope.protectedItem,
     new Uint8Array([0xa0]),
     envelope.payloadItem,
     envelope.signatureItem,
-  ];
-  const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
-  let off = 0;
-  for (const p of parts) {
-    out.set(p, off);
-    off += p.length;
-  }
-  return out;
+  );
 }
 
 /**
@@ -513,13 +506,7 @@ class LenientReader {
       chunks.push(this.take(c.arg));
     }
     this.pos += 1;
-    const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
-    let off = 0;
-    for (const c of chunks) {
-      out.set(c, off);
-      off += c.length;
-    }
-    return out;
+    return concatBytes(...chunks);
   }
 
   private take(n: bigint): Uint8Array {

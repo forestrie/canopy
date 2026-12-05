@@ -34,6 +34,7 @@
  * See status-2607-03-remove-cbor-x-for-scitt-cose-canonicity.
  */
 
+import { decodeFloat16 } from "./float16.js";
 import { compareCanonicalKeys } from "./canonical-key-order.js";
 
 /** A decoded CBOR tag (major type 6): `tag(number)` wrapping `value`. */
@@ -246,10 +247,7 @@ export class CborReader {
         "f97e00",
       );
     }
-    const sign = half & 0x8000 ? -1 : 1;
-    if (exponent === 0) return sign * fraction * 2 ** -24;
-    if (exponent === 0x1f) return fraction ? NaN : sign * Infinity;
-    return sign * (fraction + 1024) * 2 ** (exponent - 25);
+    return decodeFloat16(half);
   }
 
   /**

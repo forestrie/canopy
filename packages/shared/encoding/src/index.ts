@@ -127,8 +127,10 @@ export {
   encodeGrantPayloadV0Canonical,
   leftPadBytes,
 } from "./grant-payload-canonical.js";
-/** The one streaming CBOR uint writer (full uint64 range). */
-export { appendCborUint64 } from "./append-cbor-uint64.js";
+/** The one CBOR head writer (shortest form, full uint64 range). */
+export { appendHead, encodeHead } from "./cbor-head.js";
+/** Byte concatenation shared by the writers and receipt-verify. */
+export { concatBytes } from "./concat-bytes.js";
 /** Grant maxHeight / minGrowth conversion (shared with receipt-verify). */
 export { grantUintFromCbor, grantUintToCbor } from "./grant-uint.js";
 
