@@ -39,6 +39,7 @@
 import {
   decodeCborDeterministic,
   decodeCoseSign1,
+  intKeyedMap,
   toUint64,
   verifyCoseSign1WithParsedKey,
   COSE_CRV_P256,
@@ -132,9 +133,17 @@ function extractDelegationCertBytes(
   return certRaw instanceof Uint8Array && certRaw.length > 0 ? certRaw : null;
 }
 
+/**
+ * A reader of a payload map or COSE_Key by integer label, or `null` when it
+ * is not a map or has a text or float key (V42: refused, never ignored).
+ */
 function labelGetter(map: unknown): ((label: number) => unknown) | null {
-  if (map instanceof Map) return (label) => map.get(label);
-  return null;
+  try {
+    const ints = intKeyedMap(map);
+    return (label) => ints.get(label);
+  } catch {
+    return null;
+  }
 }
 
 function parseCoseKeyEC2(

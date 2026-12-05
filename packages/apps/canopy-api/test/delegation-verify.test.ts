@@ -49,6 +49,7 @@ describe("verifyDelegationCert", () => {
   async function es256Cert(
     root: CryptoKeyPair,
     unprotected: Map<number, unknown>,
+    textKeyIn?: "payload" | "cose_key",
   ): Promise<Uint8Array> {
     const delegated = (await crypto.subtle.generateKey(
       { name: "ECDSA", namedCurve: "P-256" },
@@ -64,19 +65,16 @@ describe("verifyDelegationCert", () => {
     const protectedBstr = encodeCborDeterministic(
       new Map<number, unknown>([[1, COSE_ALG_ES256]]),
     );
-    const payload = encodeCborDeterministic(
-      new Map<number, unknown>([
-        [
-          5,
-          new Map<number, unknown>([
-            [1, 2],
-            [-1, 1],
-            [-2, raw.slice(1, 33)],
-            [-3, raw.slice(33, 65)],
-          ]),
-        ],
-      ]),
-    );
+    const coseKey = new Map<number | string, unknown>([
+      [1, 2],
+      [-1, 1],
+      [-2, raw.slice(1, 33)],
+      [-3, raw.slice(33, 65)],
+    ]);
+    if (textKeyIn === "cose_key") coseKey.set("x", 1);
+    const payloadMap = new Map<number | string, unknown>([[5, coseKey]]);
+    if (textKeyIn === "payload") payloadMap.set("x", 1);
+    const payload = encodeCborDeterministic(payloadMap);
     const signature = new Uint8Array(
       await crypto.subtle.sign(
         { name: "ECDSA", hash: "SHA-256" },
@@ -111,4 +109,18 @@ describe("verifyDelegationCert", () => {
     const got = await verifyDelegationCert(cert, root.publicKey);
     expect(got !== null).toBe(accepted);
   });
+
+  // intKeyedMap refuses a text key in a payload map, COSE_Key included (V42).
+  it.each<["payload" | "cose_key"]>([["payload"], ["cose_key"]])(
+    "refuses a certificate with a text key in its %s",
+    async (textKeyIn) => {
+      const root = (await crypto.subtle.generateKey(
+        { name: "ECDSA", namedCurve: "P-256" },
+        true,
+        ["sign", "verify"],
+      )) as CryptoKeyPair;
+      const cert = await es256Cert(root, new Map(), textKeyIn);
+      expect(await verifyDelegationCert(cert, root.publicKey)).toBeNull();
+    },
+  );
 });

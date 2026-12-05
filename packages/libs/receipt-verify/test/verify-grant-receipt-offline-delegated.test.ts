@@ -85,6 +85,23 @@ describe("verifyGrantReceiptOffline — delegated (FOR-297)", () => {
     expect(result.reason).toBe("delegation_range_malformed");
   });
 
+  // V42: a text key in a certificate payload map is refused, COSE_Key
+  // included, not read as absent (which would drop the coverage window).
+  it.each(["payload", "cose_key"] as const)(
+    "rejects a cert with a text key in its %s",
+    async (textKeyIn) => {
+      const fx = await buildDelegatedGrantReceiptFixture({ textKeyIn });
+      const result = await verifyGrantReceiptOffline({
+        genesisCbor: fx.genesisCbor,
+        receiptCbor: fx.receiptCbor,
+        grant: fx.grant,
+      });
+      expect(result.ok).toBe(false);
+      expect(result.stage).toBe("signature");
+      expect(result.reason).toBe("delegation_invalid");
+    },
+  );
+
   // NB: the `issuedAt` lower bound is intentionally NOT enforced — on live
   // lanes the cert is signed a few seconds AFTER the leaf is sequenced, so a
   // cert with `issuedAt > leafTime` is valid (verified on lane A). A receipt

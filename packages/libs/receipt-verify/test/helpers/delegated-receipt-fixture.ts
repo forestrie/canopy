@@ -83,20 +83,26 @@ async function buildDelegationCert(opts: {
   webauthnUnbound?: boolean;
   /** ES256 only: also carry a -65800 envelope unprotected (ADR-0063 §5). */
   strayEnvelope?: boolean;
+  /** Add a text key "x" to the certificate payload or its COSE_Key. */
+  textKeyIn?: "payload" | "cose_key";
 }): Promise<Uint8Array> {
   const protectedBytes = cborBytes(
     new Map<number, unknown>([[1, opts.webauthn ? -65800 : -7]]),
   );
-  const payload = cborBytes(
-    new Map<number, unknown>([
-      [3, opts.mmrStart],
-      [4, opts.mmrEnd],
-      [5, await coseKeyMapFor(opts.delegatedPub)],
-      [8, opts.issuedAt],
-      [9, opts.expiresAt],
-      [10, new Uint8Array(16)],
-    ]),
+  const coseKey: Map<number | string, unknown> = await coseKeyMapFor(
+    opts.delegatedPub,
   );
+  if (opts.textKeyIn === "cose_key") coseKey.set("x", 1);
+  const payloadMap = new Map<number | string, unknown>([
+    [3, opts.mmrStart],
+    [4, opts.mmrEnd],
+    [5, coseKey],
+    [8, opts.issuedAt],
+    [9, opts.expiresAt],
+    [10, new Uint8Array(16)],
+  ]);
+  if (opts.textKeyIn === "payload") payloadMap.set("x", 1);
+  const payload = cborBytes(payloadMap);
   if (!opts.webauthn) {
     const sig = await es256Sign(opts.root.privateKey, protectedBytes, payload);
     const unprotected = new Map<number, unknown>(
@@ -224,6 +230,8 @@ export async function buildDelegatedGrantReceiptFixture(opts?: {
   webauthnUnbound?: boolean;
   /** ES256 cert that also carries a -65800 envelope (ADR-0063 §5). */
   strayEnvelope?: boolean;
+  /** Cert payload or COSE_Key carries a text key (V42 refuses it). */
+  textKeyIn?: "payload" | "cose_key";
 }): Promise<{
   genesisCbor: Uint8Array;
   receiptCbor: Uint8Array;
@@ -270,6 +278,7 @@ export async function buildDelegatedGrantReceiptFixture(opts?: {
         webauthn: opts?.webauthnRoot || opts?.webauthnUnbound,
         webauthnUnbound: opts?.webauthnUnbound,
         strayEnvelope: opts?.strayEnvelope,
+        textKeyIn: opts?.textKeyIn,
       });
 
   const receiptCbor = await buildDelegatedPeakReceipt({

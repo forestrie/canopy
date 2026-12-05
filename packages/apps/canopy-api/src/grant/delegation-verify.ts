@@ -8,6 +8,7 @@
 
 import {
   decodeCborDeterministic,
+  intKeyedMap,
   COSE_CRV_P256,
   COSE_EC2_CRV,
   COSE_EC2_X,
@@ -53,15 +54,14 @@ function parseCoseKeyEC2(keyMap: unknown): {
   x: Uint8Array;
   y: Uint8Array;
 } | null {
-  let getValue: (label: number) => unknown;
-  if (keyMap instanceof Map) {
-    getValue = (label: number) => keyMap.get(label);
-  } else if (typeof keyMap === "object" && keyMap !== null) {
-    const obj = keyMap as Record<string | number, unknown>;
-    getValue = (label: number) => obj[label] ?? obj[String(label)];
-  } else {
+  // A text or float key is refused, not ignored (V42).
+  let ints: Map<number | bigint, unknown>;
+  try {
+    ints = intKeyedMap(keyMap);
+  } catch {
     return null;
   }
+  const getValue = (label: number) => ints.get(label);
 
   const kty = getValue(COSE_KEY_KTY);
   if (kty !== COSE_KTY_EC2 && kty !== BigInt(COSE_KTY_EC2)) return null;
@@ -118,17 +118,11 @@ export function extractDelegatedKeyFromPayload(
     return null;
   }
 
-  let getValue: (label: number) => unknown;
-  if (payloadMap instanceof Map) {
-    getValue = (label: number) => payloadMap.get(label);
-  } else if (typeof payloadMap === "object" && payloadMap !== null) {
-    const obj = payloadMap as Record<string | number, unknown>;
-    getValue = (label: number) => obj[label] ?? obj[String(label)];
-  } else {
+  try {
+    return intKeyedMap(payloadMap).get(PAYLOAD_DELEGATED_KEY) ?? null;
+  } catch {
     return null;
   }
-
-  return getValue(PAYLOAD_DELEGATED_KEY);
 }
 
 /**
