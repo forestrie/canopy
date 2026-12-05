@@ -337,9 +337,10 @@ export function readUnprotectedLabel(
  * {@link readUnprotectedLabel} reads one label's value: any key order, a
  * later duplicate label winning, tags dropped, text valid UTF-8, nesting
  * bounded by {@link MAX_NESTING_DEPTH} for each label's value, which reads
- * as `null` when deeper, as there. Every key is decoded, so a key nested
- * deeper than the bound, which {@link readUnprotectedLabel} skips, refuses
- * the header. For a caller that reads several labels; reading one, {@link readUnprotectedLabel} decodes nothing else.
+ * as `null` when deeper, as there. A key that is an array or a map is
+ * skipped with its value, as there and in the reference. For a caller that
+ * reads several labels; reading one, {@link readUnprotectedLabel} decodes
+ * nothing else.
  *
  * @throws {ReceiptRefusal} `envelope_malformed` when the header cannot be
  *   read
@@ -352,16 +353,21 @@ export function readUnprotectedHeader(
   const out = new Map<unknown, unknown>();
   let pos = map.end;
   for (let i = 0n; i < map.arg!; i++) {
-    let key: { end: number; value: unknown };
-    try {
-      key = walkCborItem(data, pos, 0, UNPROTECTED_VALUE);
-    } catch (err) {
-      if (!(err instanceof TooDeep)) throw err;
-      throw new ReceiptRefusal(
-        "envelope_malformed",
-        `the unprotected header cannot be read: ${err.message}`,
-      );
+    // As readUnprotectedLabel reads a key: an array or map key, however
+    // deep, is skipped with its value and set nothing, as the reference
+    // drops it.
+    let at = pos;
+    let head = readCborHead(data, at, UNPROTECTED_POLICY);
+    while (head.major === 6) {
+      at = head.end;
+      head = readCborHead(data, at, UNPROTECTED_POLICY);
     }
+    if (head.major === 4 || head.major === 5) {
+      const keyEnd = walkCborItem(data, pos, 0, UNPROTECTED_POLICY).end;
+      pos = walkCborItem(data, keyEnd, 0, UNPROTECTED_POLICY).end;
+      continue;
+    }
+    const key = walkCborItem(data, pos, 0, UNPROTECTED_VALUE);
     const value = readBoundedValue(data, key.end);
     out.set(key.value, value.value);
     pos = value.end;

@@ -258,6 +258,36 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
         ),
       },
     ] as const,
+    // A key 17 levels deep is skipped as a label no reader asks for (V42,
+    // D4): it must not stop either reader returning the receipts at 394.
+    [
+      "a 17-deep key beside 394",
+      {
+        transparent_statement_hex: toHex(
+          (() => {
+            const env = readStatementEnvelope(
+              hex(v.transparent_statements[0]!.transparent_statement_hex),
+            );
+            const receipts = readUnprotectedLabel(env, HEADER_RECEIPTS);
+            return new Uint8Array([
+              0xd2,
+              0x84,
+              ...env.protectedItem,
+              0xa2,
+              ...new Uint8Array(17).fill(0x81),
+              0x00,
+              0x00,
+              0x19,
+              0x01,
+              0x8a,
+              ...encodeCborDeterministic(receipts),
+              ...env.payloadItem,
+              ...env.signatureItem,
+            ]);
+          })(),
+        ),
+      },
+    ] as const,
   ])(
     "%s: the whole unprotected header and a one-label read agree",
     (_n, row) => {
