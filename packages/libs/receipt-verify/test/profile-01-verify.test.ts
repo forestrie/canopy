@@ -354,6 +354,38 @@ describe("transparent_statements (D5, ADR-0073, V32)", () => {
     );
   }, 60_000);
 
+  // D2: the envelope's skip of the unprotected header still holds every
+  // item in it to shortest heads, definite lengths and well-formed heads.
+  it.each([
+    ["a head that is not shortest", [0x18, 0x01], "envelope_not_shortest_form"],
+    ["an indefinite length", [0x9f, 0xff], "envelope_not_shortest_form"],
+    ["a two-byte simple value below 32", [0xf8, 0x10], "envelope_malformed"],
+    ["a reserved head", [0x1c], "envelope_malformed"],
+    ["a stray break", [0xff], "envelope_malformed"],
+  ] as const)(
+    "refuses %s inside an unprotected label as %s",
+    (_n, bad, reason) => {
+      const row = v.transparent_statements.find(
+        (r) => r.name === "accept/statement-one-receipt",
+      )!;
+      const env = readStatementEnvelope(hex(row.transparent_statement_hex));
+      const statement = new Uint8Array([
+        0xd2,
+        0x84,
+        ...env.protectedItem,
+        0xa1,
+        0x00,
+        0x81, // an array holding the bad item
+        ...bad,
+        ...env.payloadItem,
+        ...env.signatureItem,
+      ]);
+      expect(() => readStatementEnvelope(statement)).toThrowError(
+        expect.objectContaining({ reason }),
+      );
+    },
+  );
+
   // readUnprotectedLabel keeps nothing per nesting level either: a key that
   // cannot equal an integer label is skipped in constant memory, tags in
   // front of an integer key are stepped over, and the matched value is read
