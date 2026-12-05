@@ -12,10 +12,9 @@
 import {
   COSE_ALG_ES256,
   COSE_ALG_KS256,
-  COSE_LABEL_ALG,
 } from "@forestrie/encoding";
 import {
-  protectedHeaderItem,
+  protectedHeaderAlg,
   readStatementEnvelope,
   ReceiptRefusal,
   verifyEntrySignature,
@@ -62,9 +61,6 @@ export async function verifyDerivedEndorsementEnvelope(
   return false;
 }
 
-/** CBOR for the integer -7, the one alg an ES256 grant's protected header may carry. */
-const CBOR_ES256 = new Uint8Array([0x26]);
-
 /**
  * ES256 over the entry as submitted. The protected alg must be ES256 or
  * absent, as before; any other, -65800 included (D4, refused by the
@@ -75,16 +71,8 @@ async function verifyEs256Entry(
   xy: Uint8Array,
 ): Promise<boolean> {
   try {
-    const alg = protectedHeaderItem(
-      readStatementEnvelope(bytes),
-      COSE_LABEL_ALG,
-    );
-    if (
-      alg !== null &&
-      (alg.length !== CBOR_ES256.length || alg[0] !== CBOR_ES256[0])
-    ) {
-      return false;
-    }
+    const alg = protectedHeaderAlg(readStatementEnvelope(bytes));
+    if (alg !== null && alg !== BigInt(COSE_ALG_ES256)) return false;
   } catch (err) {
     if (err instanceof ReceiptRefusal) return false;
     throw err;

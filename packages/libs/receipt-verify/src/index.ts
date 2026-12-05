@@ -31,6 +31,7 @@ export {
   byteStringContent,
   dataHashInput,
   protectedByteStringContent,
+  protectedHeaderAlg,
   protectedHeaderItem,
   readStatementEnvelope,
   readUnprotectedHeader,

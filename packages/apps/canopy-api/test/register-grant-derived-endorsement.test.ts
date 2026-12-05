@@ -370,6 +370,35 @@ describe("registerGrant derived endorsement", () => {
     expect((await post(entryBytes(arr, "reversed"))).status).toBe(303);
   });
 
+  it("admits a validly signed ES256 derived grant whose alg -7 is written in a longer head", async () => {
+    const arr = await es256Parts();
+    const payload = arr[2];
+    const short = encodeCborDeterministic(
+      new Map<number, unknown>([
+        [1, -7],
+        [3, "application/forestrie.custodian-statement+cbor"],
+        [4, TEST_KID],
+      ]),
+    );
+    // a3 01 26 ...: the alg's head 26 rewritten as 38 06, the same -7.
+    expect(Array.from(short.subarray(1, 3))).toEqual([0x01, 0x26]);
+    arr[0] = new Uint8Array([
+      short[0]!,
+      0x01,
+      0x38,
+      0x06,
+      ...short.subarray(3),
+    ]);
+    arr[3] = new Uint8Array(
+      await crypto.subtle.sign(
+        { name: "ECDSA", hash: "SHA-256" },
+        subjectPriv,
+        encodeSigStructure(arr[0], new Uint8Array(0), payload),
+      ),
+    );
+    expect((await post(entryBytes(arr, "canonical"))).status).toBe(303);
+  });
+
   it.each([
     ["an unprotected -65800", "canonical"],
     ["unprotected keys not in canonical order", "reversed"],

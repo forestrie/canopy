@@ -324,6 +324,15 @@ export function protectedHeaderItem(
 }
 
 /**
+ * An admitted envelope's protected alg by value, as admission reads it:
+ * `null` when absent, tagged or not an integer (D4), whatever head length
+ * the signer wrote.
+ */
+export function protectedHeaderAlg(envelope: StatementEnvelope): bigint | null {
+  return submittedProtectedAlg(envelope.protectedHeader);
+}
+
+/**
  * The protected header's alg when that is an untagged integer, else `null`
  * (D4: a tagged alg is left out).
  */
