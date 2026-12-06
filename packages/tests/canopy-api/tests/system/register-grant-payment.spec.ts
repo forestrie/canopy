@@ -94,7 +94,7 @@ test.describe("paid register-grant (GF_CHILD_PAYMENT_REQUIRED)", () => {
   test.beforeAll(async ({ unauthorizedRequest }, testInfo) => {
     assertSystemE2eEnv();
     variant = claimBootstrapVariant("es256", "paid register-grant root");
-    const rootLogId = e2eReceiptBootstrapRootLogId();
+    const rootLogId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
     const baseURL = testInfo.project.use.baseURL ?? "";
 
     const { grantBase64: mintGrantB64 } = await mintBootstrapGrant(

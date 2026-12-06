@@ -24,7 +24,7 @@
  * Opt-in like byok-checkpoint-seal.spec.ts: E2E_BYOK_SEAL_STRETCH=1.
  */
 
-import { randomUUID } from "node:crypto";
+import { e2eReceiptBootstrapRootLogId } from "@e2e-utils/e2e-env-guards";
 import { expectAPI as expect, test } from "@e2e-fixtures/auth";
 import { buildCompletedGrantBase64 } from "@e2e-utils/bootstrap-grant-flow";
 import { assertCoordinatorApiE2eEnv } from "@e2e-utils/coordinator-api-env";
@@ -99,7 +99,7 @@ test.describe("BYOK uint64 delegation range", () => {
     const coordinator = assertCoordinatorApiE2eEnv();
     const variant = claimBootstrapVariant("es256", "uint64 delegation range");
     const baseURL = testInfo.project.use.baseURL ?? "";
-    const rootLogId = randomUUID();
+    const rootLogId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
     const rootLogHex32 = normalizeForestrieHexId32(rootLogId);
     // Genesis chain-anchors the bootstrap key to the contract's on-chain
     // bootstrapConfig(), so the root must be the claimed contract's

@@ -45,7 +45,7 @@ creation grant established. There is no MMRS-readiness retry.
 ### Shared `beforeAll`
 
 [Base flow B](./overview.md#base-flow-b--register-grant-through-scitt-receipt) on
-`e2eReceiptBootstrapRootLogId()` only (root cold → hot).
+`e2eReceiptBootstrapRootLogId(variant.contractAddr)` only (root cold → hot).
 
 ### 1. Delegated signer posts register-statement on data log
 

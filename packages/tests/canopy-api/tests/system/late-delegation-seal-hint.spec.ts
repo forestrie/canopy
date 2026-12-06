@@ -22,7 +22,7 @@
  * slow path and fails). Budget override: E2E_SEAL_HINT_BUDGET_MS.
  */
 
-import { randomUUID } from "node:crypto";
+import { e2eReceiptBootstrapRootLogId } from "@e2e-utils/e2e-env-guards";
 import { expectAPI as expect, test } from "@e2e-fixtures/auth";
 import {
   assertCoordinatorApiE2eEnv,
@@ -80,7 +80,7 @@ test.describe("late-delegation seal hint", () => {
     const coordinator = assertCoordinatorApiE2eEnv();
     const variant = claimBootstrapVariant("es256", "late delegation seal");
     const baseURL = testInfo.project.use.baseURL ?? "";
-    const rootLogId = randomUUID();
+    const rootLogId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
     const rootLogHex32 = normalizeForestrieHexId32(rootLogId);
     // The root key MUST be the claimed contract's bootstrap key: genesis
     // chain-anchors bootstrapKey to the contract's on-chain bootstrapConfig()

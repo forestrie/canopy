@@ -117,6 +117,20 @@ Cross-repo lane specs (forest genesis, Mode B/C registration, BYOK) run in
   canopy-api uses as the content hash and the status id in `Location`,
   tagged or untagged alike
 
+### 0.22.0 — root log id derived from the instance address
+
+- `rootLogIdFromInstanceAddress(address)`: an `-01` ImutableUnivocity
+  instance's root log id, the address's first 16 bytes as a UUID (protocol
+  ADR-0078, univocity v0.7.0). The contract reverts the first checkpoint
+  with `RootLogIdNotDerived` for any other root. Same derivation as
+  univocity-tools `genesisLogIdFromImutableAddress`
+- `e2eReceiptBootstrapRootLogId(contractAddr)` now takes the claimed
+  contract's address and returns that derived id, so a fresh pool contract
+  still gives a fresh root
+- Removed `ks256GenesisLogId`, `es256GenesisLogId` and
+  `univocityGenesisLogId` (`E2E_UNIVOCITY_GENESIS_LOG_ID_*`): nothing read
+  them and no root is chosen by env any more
+
 ## Install
 
 Published to public [npmjs.org](https://www.npmjs.com/package/@forestrie/canopy-e2e-kit)

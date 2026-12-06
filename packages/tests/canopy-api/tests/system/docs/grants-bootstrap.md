@@ -4,8 +4,9 @@
 **Index:** [README.md](./README.md)  
 **Prerequisites:** [overview.md](./overview.md) — base flows A (mint) and B (register → receipt)
 
-Serial suite; uses a **fresh UUID** per test except the long poll test which uses
-`e2eReceiptBootstrapRootLogId()` for stable receipt polling.
+Serial suite; every root is `e2eReceiptBootstrapRootLogId(variant.contractAddr)`,
+the id derived from the claimed contract's address (`-01` requires it). Each
+test claims its own pool contract, so each root is fresh.
 
 ## What this spec proves
 
@@ -19,7 +20,7 @@ Serial suite; uses a **fresh UUID** per test except the long poll test which use
 
 | Field             | Value                                                        |
 | ----------------- | ------------------------------------------------------------ |
-| Bootstrap log `R` | `logId === ownerLogId === R` (fresh UUID per test)           |
+| Bootstrap log `R` | `logId === ownerLogId === R` (address-derived)               |
 | Trust             | `grantData` matches on-chain `bootstrapConfig()` for variant |
 | Chain binding     | Ephemeral Imutable contract from `task test:e2e:preflight`   |
 | Signer            | Contract bootstrap key (not per-log Custodian custody key)   |

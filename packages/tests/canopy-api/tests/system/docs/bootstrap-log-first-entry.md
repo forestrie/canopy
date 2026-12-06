@@ -33,7 +33,7 @@ R  (root)
 ### Shared `beforeAll`
 
 Runs [base flow B](./overview.md#base-flow-b--register-grant-through-scitt-receipt) on
-`e2eReceiptBootstrapRootLogId()` → `shared.completedGrantB64`,
+`e2eReceiptBootstrapRootLogId(variant.contractAddr)` → `shared.completedGrantB64`,
 `shared.rootCustodySignKeyId`.
 
 ### 1. POST /register/entries returns 303 with content-hash Location
