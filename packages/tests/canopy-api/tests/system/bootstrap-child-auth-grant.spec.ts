@@ -41,7 +41,7 @@ describeForEachBootstrapPool(
       const custodyEnv = custodianCustodySignEnv()!;
       const variant = pool.claim("child auth grant");
 
-      const rootLogId = e2eReceiptBootstrapRootLogId();
+      const rootLogId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
       const childLogId = randomUUID();
       const baseURL = testInfo.project.use.baseURL ?? "";
 

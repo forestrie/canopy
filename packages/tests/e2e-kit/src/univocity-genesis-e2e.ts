@@ -276,21 +276,6 @@ export function univocityGenesisChainId(): string {
   ).trim();
 }
 
-/** `E2E_UNIVOCITY_GENESIS_LOG_ID_KS256` from ephemeral provision. */
-export function ks256GenesisLogId(): string {
-  return requireEnvTrim("E2E_UNIVOCITY_GENESIS_LOG_ID_KS256");
-}
-
-/** `E2E_UNIVOCITY_GENESIS_LOG_ID_ES256` from ephemeral provision. */
-export function es256GenesisLogId(): string {
-  return requireEnvTrim("E2E_UNIVOCITY_GENESIS_LOG_ID_ES256");
-}
-
-/** @deprecated Use {@link ks256GenesisLogId} or {@link es256GenesisLogId}. */
-export function univocityGenesisLogId(): string {
-  return ks256GenesisLogId();
-}
-
 export interface ParsedForestGenesisE2e {
   chainId: string;
   univocityAddr: Uint8Array;

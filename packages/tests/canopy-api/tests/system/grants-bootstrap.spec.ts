@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { expectAPI as expect, test } from "@e2e-fixtures/auth";
 import { bytesEqual } from "@forestrie/encoding";
 import {
@@ -65,7 +64,7 @@ describeForEachBootstrapPool(
         chainId: variant.chainId,
         univocityAddr: variant.contractAddrBytes,
       });
-      const rootLogId = randomUUID();
+      const rootLogId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
       const boot = await variant.fetchBootstrapKey();
 
       await variant.ensureGenesis(
@@ -97,7 +96,7 @@ describeForEachBootstrapPool(
       unauthorizedRequest,
     }) => {
       const variant = pool.claim("root grant mint");
-      const logId = randomUUID();
+      const logId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
       const { grantBase64 } = await mintBootstrapGrant(
         unauthorizedRequest,
         logId,
@@ -112,7 +111,7 @@ describeForEachBootstrapPool(
       unauthorizedRequest,
     }, testInfo) => {
       const variant = pool.claim("register-grant 303");
-      const logId = randomUUID();
+      const logId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
       const baseURL = testInfo.project.use.baseURL ?? "";
 
       const { grantBase64 } = await mintBootstrapGrant(
@@ -158,7 +157,7 @@ describeForEachBootstrapPool(
       unauthorizedRequest,
     }, testInfo) => {
       const variant = pool.claim("receipt mmrIndex 0");
-      const logId = e2eReceiptBootstrapRootLogId();
+      const logId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
       const baseURL = testInfo.project.use.baseURL ?? "";
 
       const { grantBase64: mintGrantB64 } = await mintBootstrapGrant(
@@ -263,7 +262,7 @@ describeForEachBootstrapPool(
         chainId: variant.chainId,
         univocityAddr: variant.contractAddrBytes,
       });
-      const rootLogId = e2eReceiptBootstrapRootLogId();
+      const rootLogId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
       const baseURL = testInfo.project.use.baseURL ?? "";
       const boot = await variant.fetchBootstrapKey();
 

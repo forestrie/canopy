@@ -65,7 +65,7 @@ describeForEachBootstrapPool(
     test.beforeAll(async ({ unauthorizedRequest }, testInfo) => {
       assertSystemE2eEnv();
       variant = pool.claim("delegation chain");
-      const rootLogId = e2eReceiptBootstrapRootLogId();
+      const rootLogId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
       const baseURL = testInfo.project.use.baseURL ?? "";
 
       const { grantBase64: mintGrantB64 } = await mintBootstrapGrant(

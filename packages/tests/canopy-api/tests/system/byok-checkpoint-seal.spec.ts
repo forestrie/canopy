@@ -3,7 +3,7 @@
  * wallet-signed delegation material, Sealer checkpoint, and receipt return.
  */
 
-import { randomUUID } from "node:crypto";
+import { e2eReceiptBootstrapRootLogId } from "@e2e-utils/e2e-env-guards";
 import { expectAPI as expect, test } from "@e2e-fixtures/auth";
 import { buildCompletedGrantBase64 } from "@e2e-utils/bootstrap-grant-flow";
 import {
@@ -74,7 +74,7 @@ test.describe("BYOK checkpoint seal e2e", () => {
   }, testInfo) => {
     const coordinator = assertCoordinatorApiE2eEnv();
     const variant = claimBootstrapVariant("es256", "wallet-managed log seals");
-    const rootLogId = randomUUID();
+    const rootLogId = e2eReceiptBootstrapRootLogId(variant.contractAddr);
     const rootLogHex32 = normalizeForestrieHexId32(rootLogId);
     const baseURL = testInfo.project.use.baseURL ?? "";
     // The root key MUST be the claimed contract's bootstrap key: genesis

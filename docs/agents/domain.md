@@ -31,27 +31,31 @@ that the statement COSE **`kid`** must equal at register-statement. ES256: first
 32 bytes of 64-byte `x‖y`; KS256: full 20-byte address. Distinct from the grant
 envelope signer (authority key on `ownerLogId`).
 
-**Forest root R**: a Canopy forest's root authority log id (a UUID, e.g. the
-`E2E_UNIVOCITY_GENESIS_LOG_ID_ES256` fixture). A forest is bound to a contract by
-**key**: the root creation grant's `grantData` must equal `bootstrapConfig()`.
-The forest root R is **not** required to equal the contract's on-chain root log
-id.
+**Forest root R**: a Canopy forest's root authority log id (a UUID). A forest is
+bound to a contract by **key**: the root creation grant's `grantData` must equal
+`bootstrapConfig()`. On an `-01` ImutableUnivocity instance (univocity v0.7.0,
+protocol ADR-0078) R must also equal the instance address's first 16 bytes as a
+UUID, or the first checkpoint reverts `RootLogIdNotDerived`. The e2e kit derives
+it with `rootLogIdFromInstanceAddress`.
 
 **On-chain root authority log**: the contract sets `rootLogId` to the `logId` of
 the **first** `publishCheckpoint` (whose grant must carry `grantData ==
 bootstrapConfig()`), then enforces exactly one root per instance
 (ImutableUnivocity `_applyInclusionGrant`: `rootLogId = logId`). It is an
 ordinary 32-byte id chosen by that first checkpoint — the contract has no
-hardcoded root id. Today the ES256/KS256 bootstrap scripts seed it with the
-synthetic `keccak256("authority-log")` rather than a Canopy forest root R UUID,
-so the on-chain `rootLogId` currently equals no forest R.
+hardcoded root id. On an `-01` instance that id is not free: it must be the
+id derived from the instance address (protocol ADR-0078 D1/D2), so the
+on-chain `rootLogId` equals the forest R and the synthetic
+`keccak256("authority-log")` seed is gone. Canopy's genesis check does not yet
+derive the on-chain id from R; until it does, the contract's first-checkpoint
+check is the only enforcement.
 
 **Chain binding = key binding**: arbor's register-grant root check
 (`verifyGrantChainDepth`) accepts a root grant when `grantData ==
 bootstrapConfig()` against an anchored genesis — i.e. it binds by bootstrap key,
-not by matching the on-chain `rootLogId`. Whether the on-chain root should
-instead be a forest root R UUID (vs the synthetic bootstrap id) is an open
-question — see devdocs ADR follow-up.
+not by matching the on-chain `rootLogId`. On `-01` the contract itself
+enforces that R equals the address-derived id (see **Forest root R**), so the
+two agree for any accepted first checkpoint.
 
 ## Related
 
