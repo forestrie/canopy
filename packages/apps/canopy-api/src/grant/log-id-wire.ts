@@ -11,7 +11,7 @@ import {
   toPaddedWire32,
   LOG_ID_BYTES,
   WIRE_LOG_ID_BYTES,
-} from "./uuid-bytes.js";
+} from "@forestrie/encoding";
 
 export {
   LOG_ID_BYTES,

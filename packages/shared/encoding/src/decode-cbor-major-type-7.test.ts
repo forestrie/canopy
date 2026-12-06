@@ -6,11 +6,9 @@
  * unread protected-header label (checkpoint-receipt-kat39.test.ts).
  */
 import { describe, expect, it } from "vitest";
-import {
-  CborFloat,
-  CborSimple,
-  decodeCborDeterministic,
-} from "./decode-cbor-deterministic.js";
+import { CborFloat } from "./cbor-float.js";
+import { CborSimple } from "./cbor-simple.js";
+import { decodeCborDeterministic } from "./decode-cbor-deterministic.js";
 
 const fromHex = (h: string) => new Uint8Array(Buffer.from(h, "hex"));
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import { COSE_ALG_ES256, decodeCborDeterministic } from "@forestrie/encoding";
 import { genesisBodyEs256 } from "../src/genesis-body-es256.js";
 import {
   FOREST_GENESIS_LABEL_BOOTSTRAP_KEY,
@@ -9,7 +9,6 @@ import {
   FOREST_GENESIS_LABEL_UNIVOCITY_ADDR,
   FOREST_GENESIS_SCHEMA_V2,
 } from "../src/wire/forest/forest-genesis-labels.js";
-import { COSE_ALG_ES256 } from "../src/wire/cose/cose-key.js";
 
 describe("genesisBodyEs256", () => {
   it("encodes v2 genesis map with ES256 alg and chain binding fields", () => {

@@ -21,19 +21,24 @@
  * is -65800 is `webauthn_entry_unsupported` (D4), and a protected -65801
  * is `endorsement_invalid` (ADR-0077).
  *
+ * Every walk here is `@forestrie/encoding`'s {@link walkCborItem}, under
+ * this module's policies: the envelope's ({@link ENVELOPE_POLICY}), V33's
+ * ({@link V33_POLICY}) and the unprotected lookup's
+ * ({@link UNPROTECTED_POLICY}).
+ *
  * Mirrors `statement_envelope` in protocol `scripts/check-vectors.py`.
  */
 import {
   COSE_ALG_ES256_WEBAUTHN,
-  concatByteList,
   concatBytes,
   COSE_LABEL_ALG,
   COSE_LABEL_SESSION_KEY_ENDORSEMENT,
+  MAX_NESTING_DEPTH,
+  readCborHead,
+  walkCborItem,
+  type CborReaderPolicy,
 } from "@forestrie/encoding";
 import { ReceiptRefusal } from "./receipt-refusal.js";
-
-/** Nesting below a protected-header label's value (ADR-0072 D6). */
-const NESTING_LIMIT = 16;
 
 /** The four elements of a Signed Statement, each as submitted. */
 export type StatementEnvelope = {
@@ -41,10 +46,119 @@ export type StatementEnvelope = {
   protectedItem: Uint8Array;
   /** The protected header map bytes (the byte string's content). */
   protectedHeader: Uint8Array;
+  /**
+   * The protected header as admission walked it (V33): each label's value
+   * as its own encoded item, keyed `i<n>` for an integer label and `t<s>`
+   * for a text one. {@link protectedHeaderItem} reads it.
+   */
+  protectedLabels: ReadonlyMap<string, Uint8Array>;
   unprotectedItem: Uint8Array;
   payloadItem: Uint8Array;
   signatureItem: Uint8Array;
 };
+
+/**
+ * D2's envelope: definite lengths and shortest heads (a simple value's or
+ * float's argument is its value, so major type 7 is exempt), text not read,
+ * nesting bounded by nothing but the bytes, as the walk is iterative.
+ */
+const ENVELOPE_POLICY: CborReaderPolicy = {
+  shortestHeads: true,
+  indefinite: false,
+  checkCounts: false,
+  keyOrder: false,
+  utf8: "skip",
+  preferredFloats: false,
+  maxDepth: Infinity,
+  tags: "wrap",
+  emit: "span",
+  fault: (kind, detail) =>
+    new ReceiptRefusal(
+      kind === "shortest_form" || kind === "indefinite_length"
+        ? "envelope_not_shortest_form"
+        : "envelope_malformed",
+      detail,
+    ),
+};
+
+/**
+ * V33: the protected header as submitted is valid CBOR. Heads as the signer
+ * wrote them, definite or indefinite, text valid UTF-8 (each chunk on its
+ * own), nothing deeper than 16 below a label's value.
+ */
+const V33_POLICY: CborReaderPolicy = {
+  shortestHeads: false,
+  indefinite: true,
+  checkCounts: false,
+  keyOrder: false,
+  utf8: "fatal",
+  preferredFloats: false,
+  maxDepth: MAX_NESTING_DEPTH,
+  tags: "wrap",
+  emit: "span",
+  fault: (_kind, detail) =>
+    new ReceiptRefusal("protected_header_invalid", detail),
+};
+
+const V33_VALUE: CborReaderPolicy = { ...V33_POLICY, emit: "value" };
+
+/**
+ * The unprotected header, read as the signer wrote it and as the reference
+ * reads it (`_lenient_item`): the envelope's heads, text valid UTF-8, tags
+ * dropped.
+ */
+const UNPROTECTED_POLICY: CborReaderPolicy = {
+  ...ENVELOPE_POLICY,
+  utf8: "fatal",
+  tags: "strip",
+  fault: (_kind, detail) =>
+    new ReceiptRefusal(
+      "envelope_malformed",
+      `the unprotected header cannot be read: ${detail}`,
+    ),
+};
+
+/** A value read out of the unprotected header nests deeper than the bound. */
+class TooDeep extends Error {}
+
+/**
+ * A value read out of the unprotected header is decoded under the V33
+ * nesting bound: what is kept per level is bounded by it, not by the
+ * bytes. A deeper value throws {@link TooDeep}, for the reader to skip.
+ */
+const UNPROTECTED_VALUE: CborReaderPolicy = {
+  ...UNPROTECTED_POLICY,
+  emit: "value",
+  maxDepth: MAX_NESTING_DEPTH,
+  // As the reference and main read 394: a byte string is a view onto the
+  // statement, not a second copy of a million receipts.
+  viewBytes: true,
+  fault: (kind, detail) =>
+    kind === "nesting_too_deep"
+      ? new TooDeep(detail)
+      : UNPROTECTED_POLICY.fault(kind, detail),
+};
+
+/**
+ * The value at `pos` as {@link UNPROTECTED_VALUE} reads it, or `null` with
+ * the value skipped in constant memory (by the policy's own rules) when it
+ * nests deeper than the bound, so the caller refuses it by its own reason:
+ * 394 holding no receipts, or a -65538 that is not a byte string.
+ */
+function readBoundedValue(
+  data: Uint8Array,
+  pos: number,
+): { end: number; value: unknown } {
+  try {
+    return walkCborItem(data, pos, 0, UNPROTECTED_VALUE);
+  } catch (err) {
+    if (!(err instanceof TooDeep)) throw err;
+    return {
+      end: walkCborItem(data, pos, 0, UNPROTECTED_POLICY).end,
+      value: null,
+    };
+  }
+}
 
 /**
  * The statement's entry-digest (D2).
@@ -78,7 +192,7 @@ export function dataHashInput(envelope: StatementEnvelope): Uint8Array {
  * `null` for a nil (detached) payload.
  */
 export function byteStringContent(item: Uint8Array): Uint8Array | null {
-  const h = envelopeHead(item, 0);
+  const h = readCborHead(item, 0, ENVELOPE_POLICY);
   return h.major === 2 ? item.subarray(h.end) : null;
 }
 
@@ -90,11 +204,10 @@ export function byteStringContent(item: Uint8Array): Uint8Array | null {
 export function protectedByteStringContent(
   item: Uint8Array,
 ): Uint8Array | null {
+  if (item.length === 0 || item[0]! >> 5 !== 2) return null;
   try {
-    const r = new LenientReader(item);
-    if (r.data[0]! >> 5 !== 2) return null;
-    const content = r.byteStringContent();
-    return r.pos === item.length ? content : null;
+    const { end, value } = walkCborItem(item, 0, 0, V33_VALUE);
+    return end === item.length ? (value as Uint8Array) : null;
   } catch {
     return null;
   }
@@ -102,16 +215,16 @@ export function protectedByteStringContent(
 
 /**
  * Admit a Signed Statement under D2's strict envelope and D4's alg rule and
- * return its elements as submitted.
+ * return its elements as submitted, with the protected header walked once.
  *
  * @throws {ReceiptRefusal} as {@link statementEntryDigest}
  */
 export function readStatementEnvelope(data: Uint8Array): StatementEnvelope {
-  let h = envelopeHead(data, 0);
+  let h = readCborHead(data, 0, ENVELOPE_POLICY);
   const tagged = h.major === 6;
   if (tagged) {
     if (h.arg !== 18n) envelopeMalformed(`tag ${h.arg}`);
-    h = envelopeHead(data, h.end);
+    h = readCborHead(data, h.end, ENVELOPE_POLICY);
   }
   if (h.major !== 4 || h.arg !== 4n) {
     envelopeMalformed("not an array of four elements");
@@ -124,33 +237,27 @@ export function readStatementEnvelope(data: Uint8Array): StatementEnvelope {
     "payload",
     "signature",
   ] as const) {
-    const start = off;
-    const e = envelopeHead(data, off);
-    off = e.end;
+    const e = readCborHead(data, off, ENVELOPE_POLICY);
     if (element === "unprotected") {
       if (e.major !== 5)
         envelopeMalformed("the unprotected header is not a map");
-      for (let i = 0n; i < 2n * e.arg; i++) off = envelopeSkip(data, off);
     } else if (element === "payload" && e.major === 7 && e.ai === 22) {
       // nil: a detached payload
     } else if (e.major !== 2) {
       envelopeMalformed(`the ${element} is not a byte string`);
-    } else {
-      if (BigInt(off) + e.arg > BigInt(data.length)) {
-        envelopeMalformed("truncated");
-      }
-      off += Number(e.arg);
     }
-    items.push(data.subarray(start, off));
+    const end = walkCborItem(data, off, 0, ENVELOPE_POLICY).end;
+    items.push(data.subarray(off, end));
+    off = end;
   }
   if (off !== data.length) envelopeMalformed("bytes after the statement");
   const [protectedItem, unprotectedItem, payloadItem, signatureItem] =
     items as [Uint8Array, Uint8Array, Uint8Array, Uint8Array];
   const protectedHeader = protectedItem.subarray(
-    envelopeHead(protectedItem, 0).end,
+    readCborHead(protectedItem, 0, ENVELOPE_POLICY).end,
   );
-  const alg = submittedProtectedAlg(protectedHeader);
-  if (alg === BigInt(COSE_ALG_ES256_WEBAUTHN)) {
+  const protectedLabels = walkSubmittedProtectedHeader(protectedHeader);
+  if (protectedAlgOf(protectedLabels) === BigInt(COSE_ALG_ES256_WEBAUTHN)) {
     throw new ReceiptRefusal(
       "webauthn_entry_unsupported",
       "the entry's own alg is -65800 (D4)",
@@ -158,11 +265,7 @@ export function readStatementEnvelope(data: Uint8Array): StatementEnvelope {
   }
   // ADR-0077: the retired endorsement label is refused for every log
   // entry, a grant's included, once the whole protected header is walked.
-  if (
-    walkSubmittedProtectedHeader(protectedHeader).has(
-      `i${COSE_LABEL_SESSION_KEY_ENDORSEMENT}`,
-    )
-  ) {
+  if (protectedLabels.has(`i${COSE_LABEL_SESSION_KEY_ENDORSEMENT}`)) {
     throw new ReceiptRefusal(
       "endorsement_invalid",
       "the retired -65801 in the protected header (ADR-0077)",
@@ -172,6 +275,7 @@ export function readStatementEnvelope(data: Uint8Array): StatementEnvelope {
     tagged,
     protectedItem,
     protectedHeader,
+    protectedLabels,
     unprotectedItem,
     payloadItem,
     signatureItem,
@@ -179,129 +283,99 @@ export function readStatementEnvelope(data: Uint8Array): StatementEnvelope {
 }
 
 /**
- * The unprotected header, read as the signer wrote it: any key order, tags
- * stripped, simple values and floats as null, a later duplicate label
- * winning. Text must be valid UTF-8 (`envelope_malformed`).
+ * The value at integer `label` of an admitted envelope's unprotected
+ * header, read as the signer wrote it, or `undefined` when the label is
+ * absent. Only that value is decoded, but every label is read, so text that
+ * is not valid UTF-8 anywhere in the header is refused, as the reference
+ * refuses it. Any key order; a later duplicate label wins; tags are
+ * dropped, so a tagged key or value reads as its content. Keys that
+ * cannot be an integer label and values at other labels are skipped in
+ * constant memory, whatever their nesting; a value nested deeper than
+ * {@link MAX_NESTING_DEPTH} is skipped the same way and read as `null`, for
+ * the caller to refuse by its own reason.
+ *
+ * @throws {ReceiptRefusal} `envelope_malformed` when the header cannot be
+ *   read
+ */
+export function readUnprotectedLabel(
+  envelope: StatementEnvelope,
+  label: number,
+): unknown {
+  const data = envelope.unprotectedItem;
+  const map = readCborHead(data, 0, UNPROTECTED_POLICY);
+  let pos = map.end;
+  let value: unknown;
+  for (let i = 0n; i < map.arg!; i++) {
+    // A key equals an integer label only when its first non-tag head is
+    // an integer; any other key is skipped without decoding it.
+    let at = pos;
+    let head = readCborHead(data, at, UNPROTECTED_POLICY);
+    while (head.major === 6) {
+      at = head.end;
+      head = readCborHead(data, at, UNPROTECTED_POLICY);
+    }
+    let match = false;
+    let keyEnd: number;
+    if (head.major === 0 || head.major === 1) {
+      const key = walkCborItem(data, at, 0, UNPROTECTED_VALUE);
+      match = key.value === label;
+      keyEnd = key.end;
+    } else {
+      keyEnd = walkCborItem(data, pos, 0, UNPROTECTED_POLICY).end;
+    }
+    const item = match
+      ? readBoundedValue(data, keyEnd)
+      : walkCborItem(data, keyEnd, 0, UNPROTECTED_POLICY);
+    if (match) value = item.value;
+    pos = item.end;
+  }
+  return value;
+}
+
+/**
+ * An admitted envelope's whole unprotected header, read as
+ * {@link readUnprotectedLabel} reads one label's value: any key order, a
+ * later duplicate label winning, tags dropped, text valid UTF-8, nesting
+ * bounded by {@link MAX_NESTING_DEPTH} for each label's value, which reads
+ * as `null` when deeper, as there. Major type 7 values read as what they
+ * are, not as `null` as the reference does: `false`, `true`, a
+ * `CborSimple` and a `CborFloat` (only CBOR null reads as `null`), as a
+ * key or a value, so float and simple keys no longer share one entry. A key that is an array or a map is
+ * skipped with its value, as there and in the reference. For a caller that
+ * reads several labels; reading one, {@link readUnprotectedLabel} decodes
+ * nothing else.
+ *
+ * @throws {ReceiptRefusal} `envelope_malformed` when the header cannot be
+ *   read
  */
 export function readUnprotectedHeader(
   envelope: StatementEnvelope,
 ): Map<unknown, unknown> {
-  const r = { data: envelope.unprotectedItem, pos: 0 };
-  try {
-    return lenientValue(r) as Map<unknown, unknown>;
-  } catch (err) {
-    throw new ReceiptRefusal(
-      "envelope_malformed",
-      `the unprotected header cannot be read: ${err instanceof Error ? err.message : String(err)}`,
-    );
-  }
-}
-
-/**
- * One item with definite, shortest heads (the envelope has checked them).
- * Integers are numbers when safe, else bigints.
- */
-function lenientValue(r: { data: Uint8Array; pos: number }): unknown {
-  const b = r.data[r.pos++]!;
-  const major = b >> 5;
-  const ai = b & 0x1f;
-  let arg = BigInt(ai);
-  if (ai >= 24 && ai <= 27) {
-    const width = 1 << (ai - 24);
-    arg = 0n;
-    for (let i = 0; i < width; i++)
-      arg = (arg << 8n) | BigInt(r.data[r.pos++]!);
-  }
-  const int = (n: bigint) =>
-    n >= BigInt(Number.MIN_SAFE_INTEGER) && n <= BigInt(Number.MAX_SAFE_INTEGER)
-      ? Number(n)
-      : n;
-  switch (major) {
-    case 0:
-      return int(arg);
-    case 1:
-      return int(-1n - arg);
-    case 2:
-    case 3: {
-      const bytes = r.data.subarray(r.pos, r.pos + Number(arg));
-      r.pos += Number(arg);
-      return major === 2 ? bytes : utf8.decode(bytes);
+  const data = envelope.unprotectedItem;
+  const map = readCborHead(data, 0, UNPROTECTED_POLICY);
+  const out = new Map<unknown, unknown>();
+  let pos = map.end;
+  for (let i = 0n; i < map.arg!; i++) {
+    // As readUnprotectedLabel reads a key: an array or map key, however
+    // deep, is skipped with its value and set nothing, as the reference
+    // drops it.
+    let at = pos;
+    let head = readCborHead(data, at, UNPROTECTED_POLICY);
+    while (head.major === 6) {
+      at = head.end;
+      head = readCborHead(data, at, UNPROTECTED_POLICY);
     }
-    case 4:
-      return Array.from({ length: Number(arg) }, () => lenientValue(r));
-    case 5: {
-      const m = new Map<unknown, unknown>();
-      for (let i = 0n; i < arg; i++) {
-        const k = lenientValue(r);
-        const v = lenientValue(r);
-        if (!(Array.isArray(k) || k instanceof Map)) m.set(k, v);
-      }
-      return m;
+    if (head.major === 4 || head.major === 5) {
+      const keyEnd = walkCborItem(data, pos, 0, UNPROTECTED_POLICY).end;
+      pos = walkCborItem(data, keyEnd, 0, UNPROTECTED_POLICY).end;
+      continue;
     }
-    case 6:
-      return lenientValue(r);
-    default:
-      return null;
+    const key = walkCborItem(data, pos, 0, UNPROTECTED_VALUE);
+    const value = readBoundedValue(data, key.end);
+    out.set(key.value, value.value);
+    pos = value.end;
   }
-}
-
-type Head = { major: number; ai: number; arg: bigint; end: number };
-
-/** A definite head in shortest form, refused as the envelope's reasons. */
-function envelopeHead(data: Uint8Array, off: number): Head {
-  if (off >= data.length) envelopeMalformed("truncated");
-  const major = data[off]! >> 5;
-  const ai = data[off]! & 0x1f;
-  off += 1;
-  if (ai < 24) return { major, ai, arg: BigInt(ai), end: off };
-  if (ai >= 24 && ai <= 27) {
-    const width = 1 << (ai - 24);
-    if (off + width > data.length) envelopeMalformed("truncated");
-    const arg = readUint(data, off, width);
-    const least = width === 1 ? 24n : 1n << BigInt(4 * width);
-    if (major !== 7 && arg < least) {
-      throw new ReceiptRefusal(
-        "envelope_not_shortest_form",
-        `argument ${arg} in ${width} bytes`,
-      );
-    }
-    return { major, ai, arg, end: off + width };
-  }
-  if (ai === 31 && major >= 2 && major <= 5) {
-    throw new ReceiptRefusal("envelope_not_shortest_form", "indefinite length");
-  }
-  return envelopeMalformed(
-    `additional information ${ai} on major type ${major}`,
-  );
-}
-
-/**
- * Skip one item with definite, shortest heads. It counts the items still to
- * skip instead of recursing, so an unprotected label's nesting is bounded by
- * nothing but the bytes.
- */
-function envelopeSkip(data: Uint8Array, off: number): number {
-  let pending = 1n;
-  while (pending > 0n) {
-    pending -= 1n;
-    const h = envelopeHead(data, off);
-    off = h.end;
-    if (h.major === 2 || h.major === 3) {
-      if (BigInt(off) + h.arg > BigInt(data.length)) {
-        envelopeMalformed("truncated");
-      }
-      off += Number(h.arg);
-    } else if (h.major === 4) {
-      pending += h.arg;
-    } else if (h.major === 5) {
-      pending += 2n * h.arg;
-    } else if (h.major === 6) {
-      pending += 1n;
-    } else if (h.major === 7 && h.ai === 24 && h.arg < 32n) {
-      envelopeMalformed("a two-byte simple value below 32");
-    }
-  }
-  return off;
+  return out;
 }
 
 function envelopeMalformed(detail: string): never {
@@ -317,10 +391,7 @@ export function protectedHeaderItem(
   envelope: StatementEnvelope,
   label: number,
 ): Uint8Array | null {
-  return (
-    walkSubmittedProtectedHeader(envelope.protectedHeader).get(`i${label}`) ??
-    null
-  );
+  return envelope.protectedLabels.get(`i${label}`) ?? null;
 }
 
 /**
@@ -329,18 +400,24 @@ export function protectedHeaderItem(
  * the signer wrote.
  */
 export function protectedHeaderAlg(envelope: StatementEnvelope): bigint | null {
-  return submittedProtectedAlg(envelope.protectedHeader);
+  return protectedAlgOf(envelope.protectedLabels);
 }
 
 /**
  * The protected header's alg when that is an untagged integer, else `null`
  * (D4: a tagged alg is left out).
  */
-function submittedProtectedAlg(content: Uint8Array): bigint | null {
-  const item = walkSubmittedProtectedHeader(content).get(`i${COSE_LABEL_ALG}`);
+function protectedAlgOf(
+  labels: ReadonlyMap<string, Uint8Array>,
+): bigint | null {
+  const item = labels.get(`i${COSE_LABEL_ALG}`);
   if (item === undefined || item[0]! >> 5 === 6) return null;
-  const value = new LenientReader(item).validItem(0);
-  return typeof value === "bigint" ? value : null;
+  // Only an integer is read, from its head, so any other value is left
+  // unbuilt (a 1 MB array of maps would cost a Map per byte).
+  const head = readCborHead(item, 0, V33_POLICY);
+  if (head.major === 0) return head.arg!;
+  if (head.major === 1) return -1n - head.arg!;
+  return null;
 }
 
 /**
@@ -354,172 +431,42 @@ function submittedProtectedAlg(content: Uint8Array): bigint | null {
 function walkSubmittedProtectedHeader(
   content: Uint8Array,
 ): Map<string, Uint8Array> {
-  try {
-    const r = new LenientReader(content);
-    const h = r.head();
-    if (h.major !== 5) {
-      throw new ReceiptRefusal("protected_header_invalid", "not a map");
-    }
-    const values = new Map<string, Uint8Array>();
-    for (let i = 0n; h.arg === null || i < h.arg; i++) {
-      if (h.arg === null && r.peekBreak()) {
-        r.pos += 1;
+  const h = readCborHead(content, 0, V33_POLICY);
+  if (h.major !== 5) refuseHeader("not a map");
+  const values = new Map<string, Uint8Array>();
+  let pos = h.end;
+  for (let i = 0n; h.arg === null || i < h.arg; i++) {
+    if (h.arg === null) {
+      if (pos >= content.length) refuseHeader("truncated");
+      if (content[pos] === 0xff) {
+        pos += 1;
         break;
       }
-      const label = r.validItem(0);
-      if (label === undefined) {
-        throw new ReceiptRefusal(
-          "protected_header_invalid",
-          "a label that is not an integer or a text string",
-        );
-      }
-      const key = typeof label === "bigint" ? `i${label}` : `t${label}`;
-      if (values.has(key)) {
-        throw new ReceiptRefusal("protected_header_invalid", "a label twice");
-      }
-      const valueAt = r.pos;
-      r.validItem(0);
-      values.set(key, content.subarray(valueAt, r.pos));
     }
-    if (r.pos !== content.length) {
-      throw new ReceiptRefusal(
-        "protected_header_invalid",
-        "bytes after the map",
-      );
+    // The label's type is read from its first byte, so a label that is
+    // neither an integer nor a text string is refused before it is walked.
+    const lead = readCborHead(content, pos, V33_POLICY);
+    let key: string;
+    let labelEnd: number;
+    if (lead.major === 0 || lead.major === 1) {
+      key = `i${lead.major === 0 ? lead.arg! : -1n - lead.arg!}`;
+      labelEnd = lead.end;
+    } else if (lead.major === 3) {
+      const label = walkCborItem(content, pos, 0, V33_VALUE);
+      key = `t${label.value as string}`;
+      labelEnd = label.end;
+    } else {
+      refuseHeader("a label that is not an integer or a text string");
     }
-    return values;
-  } catch (err) {
-    if (err instanceof ReceiptRefusal) throw err;
-    throw new ReceiptRefusal(
-      "protected_header_invalid",
-      err instanceof Error ? err.message : String(err),
-    );
+    if (values.has(key)) refuseHeader("a label twice");
+    const value = walkCborItem(content, labelEnd, 0, V33_POLICY);
+    values.set(key, content.subarray(labelEnd, value.end));
+    pos = value.end;
   }
+  if (pos !== content.length) refuseHeader("bytes after the map");
+  return values;
 }
 
-/** Text kept exactly: a leading BOM is part of the string, as in Python. */
-const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-
-/** Reads valid CBOR with heads as written, definite or indefinite. */
-class LenientReader {
-  pos = 0;
-  constructor(readonly data: Uint8Array) {}
-
-  peekBreak(): boolean {
-    if (this.pos >= this.data.length) throw new Error("truncated");
-    return this.data[this.pos] === 0xff;
-  }
-
-  /** A head; `arg` is null for an indefinite length. */
-  head(): { major: number; ai: number; arg: bigint | null } {
-    if (this.pos >= this.data.length) throw new Error("truncated");
-    const b = this.data[this.pos++]!;
-    const major = b >> 5;
-    const ai = b & 0x1f;
-    if (ai < 24) return { major, ai, arg: BigInt(ai) };
-    if (ai >= 24 && ai <= 27) {
-      const width = 1 << (ai - 24);
-      if (this.pos + width > this.data.length)
-        throw new Error("truncated head");
-      const arg = readUint(this.data, this.pos, width);
-      this.pos += width;
-      return { major, ai, arg };
-    }
-    if (ai === 31) return { major, ai, arg: null };
-    throw new Error("a reserved head");
-  }
-
-  /**
-   * One valid item `depth` below a label's value: the item if it is an
-   * integer (as a bigint) or a text string, else `undefined`.
-   */
-  validItem(depth: number): bigint | string | undefined {
-    if (depth > NESTING_LIMIT) throw new Error(`an item at depth ${depth}`);
-    const start = this.pos;
-    const h = this.head();
-    if (h.major === 0 || h.major === 1) {
-      if (h.arg === null) throw new Error("an indefinite-length integer");
-      return h.major === 0 ? h.arg : -1n - h.arg;
-    }
-    if (h.major === 2 || h.major === 3) {
-      const chunks: Uint8Array[] = [];
-      if (h.arg !== null) {
-        chunks.push(this.take(h.arg));
-      } else {
-        while (!this.peekBreak()) {
-          const c = this.head();
-          if (c.major !== h.major || c.arg === null) {
-            throw new Error("a bad chunk of an indefinite string");
-          }
-          chunks.push(this.take(c.arg));
-        }
-        this.pos += 1;
-      }
-      if (h.major === 2) return undefined;
-      // Each chunk on its own is valid UTF-8 (RFC 8949 section 3.2.3).
-      return chunks.map((c) => utf8.decode(c)).join("");
-    }
-    if (h.major === 4 || h.major === 5) {
-      const per = h.major === 5 ? 2n : 1n;
-      let read = 0n;
-      for (;;) {
-        if (h.arg === null) {
-          if (this.peekBreak()) {
-            if (h.major === 5 && read % 2n === 1n) {
-              throw new Error(
-                "an indefinite-length map with a key and no value",
-              );
-            }
-            this.pos += 1;
-            break;
-          }
-        } else if (read >= h.arg * per) {
-          break;
-        }
-        this.validItem(depth + 1);
-        read += 1n;
-      }
-      return undefined;
-    }
-    if (h.arg === null) throw new Error("a break where an item belongs");
-    if (h.major === 6) {
-      this.validItem(depth + 1);
-      return undefined;
-    }
-    if ((this.data[start]! & 0x1f) === 24 && h.arg < 32n) {
-      throw new Error("a two-byte simple value below 32 is not well-formed");
-    }
-    return undefined;
-  }
-
-  /** The content of the byte string at the position, chunks joined. */
-  byteStringContent(): Uint8Array {
-    const h = this.head();
-    if (h.arg !== null) return this.take(h.arg);
-    const chunks: Uint8Array[] = [];
-    while (!this.peekBreak()) {
-      const c = this.head();
-      if (c.major !== 2 || c.arg === null) {
-        throw new Error("a bad chunk of an indefinite string");
-      }
-      chunks.push(this.take(c.arg));
-    }
-    this.pos += 1;
-    return concatByteList(chunks);
-  }
-
-  private take(n: bigint): Uint8Array {
-    if (BigInt(this.pos) + n > BigInt(this.data.length)) {
-      throw new Error("truncated string");
-    }
-    const out = this.data.subarray(this.pos, this.pos + Number(n));
-    this.pos += Number(n);
-    return out;
-  }
-}
-
-function readUint(data: Uint8Array, off: number, width: number): bigint {
-  let v = 0n;
-  for (let i = 0; i < width; i++) v = (v << 8n) | BigInt(data[off + i]!);
-  return v;
+function refuseHeader(detail: string): never {
+  throw new ReceiptRefusal("protected_header_invalid", detail);
 }

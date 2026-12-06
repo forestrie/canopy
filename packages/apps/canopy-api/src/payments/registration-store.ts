@@ -1,5 +1,5 @@
 import { logIdToStorageSegment } from "../grant/log-id-wire.js";
-import { bytesToUuid } from "../grant/uuid-bytes.js";
+import { bytesToUuid } from "@forestrie/encoding";
 import type { ForestGenesisChainBinding } from "../forest/genesis-wire.js";
 import type { RegistrationRecord } from "./registration-record.js";
 

@@ -9,7 +9,7 @@ import {
   FOREST_GENESIS_LABEL_UNIVOCITY_ADDR,
   FOREST_GENESIS_SCHEMA_V2,
 } from "../../src/forest-genesis-labels.js";
-import { toPaddedWire32 } from "../../src/uuid-bytes.js";
+import { toPaddedWire32 } from "@forestrie/encoding";
 import {
   signedInclusionReceipt,
   twoLeafLog,

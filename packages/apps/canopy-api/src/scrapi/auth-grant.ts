@@ -24,7 +24,10 @@
 
 import type { ReceiptVerifyKey } from "../env/receipt-authority-resolver.js";
 import { isTrustRootUnresolved } from "../env/receipt-authority-resolver.js";
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import {
+  decodeCborDeterministic,
+  logIdBytesToCustodianLowerHex,
+} from "@forestrie/encoding";
 import {
   ReceiptRefusal,
   decodeInclusionReceipt,
@@ -36,7 +39,6 @@ import {
   type GrantReceiptVerifyOutcome,
 } from "../grant/grant-receipt-verify.js";
 import { DELEGATION_CERT_LABEL } from "../grant/delegation-verify.js";
-import { logIdBytesToCustodianLowerHex } from "../grant/uuid-bytes.js";
 import type { ReceiptAuthorityResolver } from "../env/receipt-authority-resolver.js";
 import { CBOR_CONTENT_TYPES } from "../cbor-api/cbor-content-types.js";
 import { cborResponse } from "../cbor-api/cbor-response.js";

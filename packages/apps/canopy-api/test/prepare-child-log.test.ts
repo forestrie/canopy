@@ -21,12 +21,11 @@ import {
   it,
   vi,
 } from "vitest";
-import { encodeCborDeterministic } from "@forestrie/encoding";
+import { encodeCborDeterministic, uuidToBytes } from "@forestrie/encoding";
 import type { LogAuthority } from "../src/env/log-authority.js";
 import { handlePrepareChildLog } from "../src/forest/prepare-child-log.js";
 import { logIdToStorageSegment } from "../src/grant/log-id-wire.js";
 import type { Grant } from "../src/grant/types.js";
-import { uuidToBytes } from "../src/grant/uuid-bytes.js";
 import { decodeCborAsObject } from "./helpers/cbor-decode-object.js";
 import { forestrieGrantAuthorizationHeader } from "./helpers/custodian-transparent-grant.js";
 import { readerAnswering } from "./helpers/log-authority-stub.js";

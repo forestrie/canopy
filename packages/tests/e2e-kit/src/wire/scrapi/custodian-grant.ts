@@ -19,6 +19,7 @@ import {
   type VerifyCoseSign1Options,
   verifyCoseSign1,
   verifyCoseSign1WithParsedKey,
+  mergeUnprotectedIntoCoseSign1,
 } from "@forestrie/encoding";
 import {
   HEADER_FORESTRIE_GRANT_V0,
@@ -29,38 +30,10 @@ function trimBase(url: string): string {
   return url.trim().replace(/\/$/, "");
 }
 
+/** A text-keyed field of a Custodian CBOR response, or "" when absent. */
 function readCborStringField(raw: unknown, field: string): string {
-  if (raw instanceof Map) {
-    for (const [k, v] of raw.entries()) {
-      const ks = typeof k === "string" ? k : String(k);
-      if (ks === field && typeof v === "string") return v;
-    }
-    return "";
-  }
-  if (raw && typeof raw === "object" && !(raw instanceof Uint8Array)) {
-    const v = (raw as Record<string, unknown>)[field];
-    return typeof v === "string" ? v : "";
-  }
-  return "";
-}
-
-function toHeaderMap(
-  value: Map<number, unknown> | Record<string, unknown> | unknown,
-): Map<number, unknown> {
-  if (value instanceof Map) return new Map(value as Map<number, unknown>);
-  if (
-    typeof value === "object" &&
-    value !== null &&
-    !(value instanceof Uint8Array)
-  ) {
-    const out = new Map<number, unknown>();
-    for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
-      const n = Number(k);
-      if (Number.isFinite(n)) out.set(n, v);
-    }
-    return out;
-  }
-  return new Map();
+  const v = raw instanceof Map ? raw.get(field) : undefined;
+  return typeof v === "string" ? v : "";
 }
 
 export interface CustodianPublicKeyResponse {
@@ -180,15 +153,10 @@ export function mergeGrantHeadersIntoCustodianSign1(
   coseSign1Bytes: Uint8Array,
   grantPayloadBytes: Uint8Array,
 ): Uint8Array {
-  const raw = decodeCborDeterministic(coseSign1Bytes) as unknown;
-  const arr = Array.isArray(raw) ? raw : null;
-  if (!arr || arr.length !== 4) {
-    throw new Error("Invalid COSE Sign1 from Custodian");
-  }
-  const unprotected = toHeaderMap(arr[1]);
-  unprotected.set(HEADER_FORESTRIE_GRANT_V0, grantPayloadBytes);
-  const next = [arr[0], unprotected, arr[2], arr[3]];
-  return new Uint8Array(encodeCborDeterministic(next));
+  return mergeUnprotectedIntoCoseSign1(
+    coseSign1Bytes,
+    new Map([[HEADER_FORESTRIE_GRANT_V0, grantPayloadBytes]]),
+  );
 }
 
 function pemBodyToDer(pem: string): Uint8Array {

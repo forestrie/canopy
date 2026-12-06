@@ -29,7 +29,7 @@
 
 import { randomUUID } from "node:crypto";
 import type { Grant } from "@e2e-canopy-api-src/grant/types.js";
-import { uuidToBytes } from "@e2e-canopy-api-src/grant/uuid-bytes.js";
+import { uuidToBytes, verifyCoseSign1WithParsedKey } from "@forestrie/encoding";
 import { expectAPI as expect, test } from "@e2e-fixtures/auth";
 import { sequencingBackoff } from "@e2e-utils/arithmetic-backoff-poll";
 import {
@@ -91,7 +91,6 @@ import {
   verifyEndorsedLeaf,
   type PasskeySessionCustody,
 } from "@forestrie/canopy-e2e-kit";
-import { verifyCoseSign1WithParsedKey } from "@forestrie/encoding";
 
 const sealStretchSkip =
   process.env.E2E_PASSKEY_SEAL_STRETCH?.trim() === "1"

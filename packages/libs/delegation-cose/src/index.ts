@@ -86,7 +86,6 @@ export {
   assertDelegatedKeyInCertificate,
   decodeCoseSign1Parts,
   decodeDelegatedCoseKeyFromBytes,
-  normalizeIntKeyedMap,
   parseDelegatedCoseKeyFromPayload,
 } from "./parse-delegated-cose-key.js";
 export { verifyDelegationCertificateEs256 } from "./verify-es256.js";

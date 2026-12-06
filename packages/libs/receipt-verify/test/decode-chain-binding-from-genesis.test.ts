@@ -16,7 +16,7 @@ import {
   buildGenesisCbor,
   uuidToBytes,
 } from "./helpers/grant-receipt-fixture.js";
-import { toPaddedWire32 } from "../src/uuid-bytes.js";
+import { toPaddedWire32 } from "@forestrie/encoding";
 
 // LANE_A_GENESIS_SHA256 is asserted against manifest.json below, not just
 // trusted — see plan-2609-07 L3 and the copied lane-a/PROVENANCE.md.

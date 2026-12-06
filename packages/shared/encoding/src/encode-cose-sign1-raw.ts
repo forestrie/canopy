@@ -11,14 +11,14 @@ import { encodeCborDeterministic } from "./encode-cbor-deterministic.js";
  *
  * @param protectedBstr - COSE Sign1 `[0]` protected header bstr
  * @param unprotected - COSE Sign1 `[1]` unprotected header map
- * @param payloadBstr - COSE Sign1 `[2]` payload bstr (may be empty)
+ * @param payloadBstr - COSE Sign1 `[2]` payload bstr (may be empty), or null for a detached payload
  * @param signature - COSE Sign1 `[3]` signature bstr (IEEE P1363 for ES256)
  * @returns CBOR-encoded COSE Sign1 bytes
  */
 export function encodeCoseSign1Raw(
   protectedBstr: Uint8Array,
   unprotected: ReadonlyMap<number | bigint, unknown>,
-  payloadBstr: Uint8Array,
+  payloadBstr: Uint8Array | null,
   signature: Uint8Array,
 ): Uint8Array {
   const tuple = [protectedBstr, unprotected, payloadBstr, signature];

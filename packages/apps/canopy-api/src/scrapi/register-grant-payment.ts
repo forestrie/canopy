@@ -60,7 +60,7 @@ import { grantAuthorize } from "./auth-grant.js";
 import type { ReceiptAuthorityResolver } from "../env/receipt-authority-resolver.js";
 import type { Grant, GrantResult } from "../grant/types.js";
 import type { ParsedForestGenesis } from "../forest/parsed-forest-genesis.js";
-import { bytesEqual } from "../cbor-api/cbor-map-utils.js";
+import { bytesEqual } from "@forestrie/encoding";
 import { cborResponse } from "../cbor-api/cbor-response.js";
 import { CBOR_CONTENT_TYPES } from "../cbor-api/cbor-content-types.js";
 import { ClientErrors, ServerErrors } from "../cbor-api/problem-details.js";

@@ -57,10 +57,9 @@ import {
 } from "@forestrie/canopy-e2e-kit";
 import {
   decodeCoseSign1Parts,
-  normalizeIntKeyedMap,
   readUint64Label,
 } from "@forestrie/delegation-cose";
-import { decodeCborDeterministic } from "@forestrie/encoding";
+import { decodeCborDeterministic, intKeyedMap } from "@forestrie/encoding";
 import {
   decodeForestrieGrantCose,
   verifyGrantReceiptOfflineWithKeys,
@@ -353,7 +352,7 @@ function decodeCertificateRange(cert: Uint8Array): {
   payloadHex: string;
 } {
   const { payloadBytes } = decodeCoseSign1Parts(cert);
-  const payload = normalizeIntKeyedMap(decodeCborDeterministic(payloadBytes));
+  const payload = intKeyedMap(decodeCborDeterministic(payloadBytes));
   return {
     mmrStart: readUint64Label(payload, PAYLOAD_MMR_START, "mmrStart"),
     mmrEnd: readUint64Label(payload, PAYLOAD_MMR_END, "mmrEnd"),

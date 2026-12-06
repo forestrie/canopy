@@ -73,7 +73,7 @@ export * from "./instance-root-log-id.js";
 export * from "./e2e-grant-flags.js";
 export * from "./forest-genesis-e2e.js";
 export {
-  encodeGrantPayloadV0Canonical,
+  encodeGrantPayload,
   es256GrantData64FromPrivateKeyPem,
   signGrantPayloadWithEs256Pem,
 } from "@forestrie/grant-builder";
@@ -113,7 +113,6 @@ export {
 } from "@forestrie/receipt-verify";
 export * from "./forestrie-hex-id.js";
 export * from "./statement-sign-bytes.js";
-export * from "./cbor-int-key.js";
 
 /** lane-suite Mode C slice (0.3.0) */
 export * from "./mode-c-e2e-env.js";

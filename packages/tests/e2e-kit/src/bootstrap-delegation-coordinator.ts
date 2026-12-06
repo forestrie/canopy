@@ -8,6 +8,7 @@
  * `signStandingAdvanceDelegation`, so the sealer never raises a demand.
  */
 
+import { bytesEqual } from "@forestrie/encoding";
 import type { APIRequestContext } from "@playwright/test";
 import { assertCoordinatorApiE2eEnv } from "./coordinator-api-env.js";
 import {
@@ -113,12 +114,6 @@ async function loadBootstrapSigningContext(
     ks256PrivateKeyHex: privateKeyHex,
     ks256RootAddress: rootAddress,
   };
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
 }
 
 /** POST signing-route wallet + optional coordinator public-root for bootstrap key. */

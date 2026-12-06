@@ -117,6 +117,18 @@ Cross-repo lane specs (forest genesis, Mode B/C registration, BYOK) run in
   canopy-api uses as the content hash and the status id in `Location`,
   tagged or untagged alike
 
+### 0.23.0 — one CBOR and COSE codebase
+
+- Picks up `@forestrie/encoding` 0.17.0, `@forestrie/receipt-verify`
+  5.0.0, `@forestrie/grant-builder` 0.7.0 and
+  `@forestrie/delegation-cose` 0.9.0: one grant codec, one grant inner
+  hash and one CBOR reader core. A log id is 16 bytes, or 32 with the
+  high 16 zero (protocol ADR-0076); any other is refused, never
+  truncated
+- `encodeGrantPayload` replaces the re-exported
+  `encodeGrantPayloadV0Canonical`; `cborIntKeyBytes` and the re-exported
+  `normalizeIntKeyedMap` go (`encodeCborDeterministic`, `intKeyedMap`)
+
 ### 0.22.0 — root log id derived from the instance address
 
 - `rootLogIdFromInstanceAddress(address)`: an `-01` ImutableUnivocity

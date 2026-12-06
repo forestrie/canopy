@@ -4,6 +4,8 @@ import {
   decodeCborDeterministic,
   encodeCborDeterministic,
   encodeSigStructure,
+  intKeyedMap,
+  readCoseSign1,
 } from "@forestrie/encoding";
 import {
   encodeGrantPayload,
@@ -382,15 +384,13 @@ function formatByokPollTimeout(message: string, stats?: ByokPollStats): Error {
 export function extractDelegationCertFromReceipt(
   receiptBytes: Uint8Array,
 ): Uint8Array {
-  const raw = decodeCborDeterministic(receiptBytes) as unknown[];
-  if (!Array.isArray(raw) || raw.length !== 4) {
-    throw new Error("receipt must be COSE_Sign1 array");
+  let unprotected: Map<number | bigint, unknown>;
+  try {
+    unprotected = intKeyedMap(readCoseSign1(receiptBytes).unprotected, "skip");
+  } catch (err) {
+    throw new Error(`receipt must be COSE_Sign1: ${(err as Error).message}`);
   }
-  const unprotected = raw[1];
-  const cert =
-    unprotected instanceof Map
-      ? unprotected.get(1000)
-      : (unprotected as Record<string, unknown>)["1000"];
+  const cert = unprotected.get(1000);
   if (!(cert instanceof Uint8Array) || cert.length === 0) {
     throw new Error("receipt missing delegation cert label 1000");
   }

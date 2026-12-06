@@ -18,10 +18,10 @@
  * vector, only this test.
  *
  * KS256 rows (`ks256/*`) are skipped: this package has no KS256 checkpoint
- * verifier. `verifyKs256CoseSign1` (Keccak Sig_structure + ecrecover /
- * ERC-1271) lives in canopy-api (`src/grant/ks256-verify.ts`), depends on
+ * verifier. canopy-api's KS256 verifiers (Keccak Sig_structure + ecrecover /
+ * ERC-1271) live in `src/grant/ks256-verify.ts`, depend on
  * `@forestrie/chain-rpc`'s ERC-1271 hooks for the contract-signer path, and
- * is the wrong dependency direction for receipt-verify to import from an
+ * are the wrong dependency direction for receipt-verify to import from an
  * app. Building a second, ad-hoc KS256 verifier just for this test would
  * test code nothing in production runs. See the `ks256 rows are not
  * exercised here` describe block below for exactly which rows that skips

@@ -14,8 +14,9 @@
  *   or a text string, else `label_type`. A text label has a definite length
  *   and is not checked as UTF-8. A zero-length header is the empty map.
  * - **A value is stepped over (D1).** Every label's value is checked only
- *   for well-formedness and nesting at most 16 deep ({@link CborStepper}):
- *   no shortest-form, definite-length, key-order, float or UTF-8 check.
+ *   for well-formedness and nesting at most 16 deep
+ *   ({@link STEP_OVER_POLICY}): no shortest-form, definite-length,
+ *   key-order, float or UTF-8 check.
  * - **A value read is read by value (D3).** `alg`, `vds`, `tree-size-2` and
  *   `crit` are returned as their decoded values whatever their encoding;
  *   the callers apply the type rules. `crit`, if present, is a non-empty
@@ -31,12 +32,32 @@
  * [checkpoint-receipt-kat39.json](https://github.com/forestrie/protocol/blob/main/vectors/checkpoint-receipt-format.md).
  * Comparing `vds` (D7) is the verifier's, against its trusted value.
  */
+import { CborDecodeError } from "./cbor-decode-error.js";
+import {
+  D6_POLICY,
+  STEP_OVER_POLICY,
+  type CborReaderPolicy,
+} from "./cbor-reader-policy.js";
 import { COSE_LABEL_CRIT } from "./cose-labels.js";
-import { CborDecodeError, checkKeyOrder } from "./decode-cbor-deterministic.js";
-import { CborStepper, decodeText } from "./step-over-cbor.js";
+import { readCborHead } from "./read-cbor-head.js";
+import {
+  checkKeyOrder,
+  walkCborItem,
+  type CborItem,
+} from "./walk-cbor-item.js";
 
 /** A COSE header label: an integer or a text string (RFC 9052 §3). */
 export type CoseLabel = number | bigint | string;
+
+/**
+ * The map head and labels (D2): D6's rules, but a text label is read
+ * without a UTF-8 check.
+ */
+const HEADER_POLICY: CborReaderPolicy = {
+  ...D6_POLICY,
+  utf8: "lax",
+  fault: STEP_OVER_POLICY.fault,
+};
 
 /** The int64 range a protected-header integer label must fall in (D6.2). */
 const INT64_MAX = 9223372036854775807n;
@@ -79,21 +100,33 @@ export function decodeProtectedHeader(
 export function walkProtectedHeader(
   protectedMapBytes: Uint8Array,
 ): Map<CoseLabel, unknown> {
+  const bytes = protectedMapBytes;
   const header = new Map<CoseLabel, unknown>();
   // h'' is the empty map (RFC 9052 section 3).
-  if (protectedMapBytes.length === 0) return header;
-  const reader = new CborStepper(protectedMapBytes);
-  const pairs = reader.headerMapHead();
-  let previous: Uint8Array | null = null;
-  for (let i = 0; i < pairs; i++) {
-    const start = reader.pos;
-    const label = readLabel(reader);
-    const labelBytes = protectedMapBytes.subarray(start, reader.pos);
-    checkKeyOrder(previous, labelBytes, label);
-    previous = labelBytes;
-    header.set(label, reader.step(0));
+  if (bytes.length === 0) return header;
+  if (bytes[0]! >> 5 !== 5) {
+    throw HEADER_POLICY.fault("malformed", "expected a map");
   }
-  reader.end();
+  // The count is not checked against the bytes left, so a defect within
+  // the pairs gives its own reason.
+  const head = readCborHead(bytes, 0, HEADER_POLICY);
+  let pos = head.end;
+  let previous: Uint8Array | null = null;
+  for (let i = 0n; i < head.arg!; i++) {
+    const label = readLabel(bytes, pos);
+    const labelBytes = bytes.subarray(pos, label.end);
+    checkKeyOrder(previous, labelBytes, label.value, HEADER_POLICY);
+    previous = labelBytes;
+    const value = walkCborItem(bytes, label.end, 0, STEP_OVER_POLICY);
+    header.set(label.value as CoseLabel, value.value);
+    pos = value.end;
+  }
+  if (pos !== bytes.length) {
+    throw HEADER_POLICY.fault(
+      "trailing_bytes",
+      `${bytes.length - pos} trailing byte(s) after item`,
+    );
+  }
   return header;
 }
 
@@ -116,32 +149,23 @@ export function checkProtectedHeaderCrit(
  * @throws `label_type`, `indefinite_length`, `shortest_form`, `malformed`,
  *   `truncated` or `key_beyond_int64`
  */
-function readLabel(reader: CborStepper): CoseLabel {
-  const first = reader.u8();
-  reader.pos--;
-  const major = first >> 5;
-  if (major === 3) {
-    reader.pos++;
-    const ai = first & 0x1f;
-    if (ai === 31) {
-      throw new CborDecodeError(
-        "indefinite_length",
-        "decodeProtectedHeader: a text label has a definite length",
-      );
-    }
-    return decodeText(reader.bytes(Number(reader.argument(ai))));
+function readLabel(bytes: Uint8Array, pos: number): CborItem {
+  if (pos >= bytes.length) {
+    throw HEADER_POLICY.fault("truncated", "unexpected end of input");
   }
-  if (major !== 0 && major !== 1) {
+  const major = bytes[pos]! >> 5;
+  if (major !== 0 && major !== 1 && major !== 3) {
     throw new CborDecodeError(
       "label_type",
       "decodeProtectedHeader: a label is an integer or a text string",
     );
   }
-  const label = reader.value(0) as number | bigint;
-  if (typeof label === "bigint" && (label > INT64_MAX || label < INT64_MIN)) {
+  const label = walkCborItem(bytes, pos, 0, HEADER_POLICY);
+  const v = label.value;
+  if (typeof v === "bigint" && (v > INT64_MAX || v < INT64_MIN)) {
     throw new CborDecodeError(
       "key_beyond_int64",
-      `decodeProtectedHeader: label ${label} is beyond int64`,
+      `decodeProtectedHeader: label ${v} is beyond int64`,
     );
   }
   return label;

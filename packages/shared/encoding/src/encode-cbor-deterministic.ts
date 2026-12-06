@@ -43,7 +43,7 @@ import {
   MAJOR_UINT,
 } from "./cbor-head.js";
 import { concatByteList, concatBytes } from "./concat-bytes.js";
-import { MAX_NESTING_DEPTH } from "./decode-cbor-deterministic.js";
+import { MAX_NESTING_DEPTH } from "./cbor-reader-policy.js";
 
 /**
  * The nesting limit the decoder enforces ({@link MAX_NESTING_DEPTH}), so this

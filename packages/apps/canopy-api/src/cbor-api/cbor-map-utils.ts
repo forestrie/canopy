@@ -20,10 +20,3 @@ export function decodeBodyAsIntKeyMap(
     return null;
   }
 }
-
-/**
- * @deprecated Import `bytesEqual` from `@forestrie/encoding`. This
- * re-export stays only for files that another open branch also edits; it
- * goes once that branch merges.
- */
-export { bytesEqual } from "@forestrie/encoding";

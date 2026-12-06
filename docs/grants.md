@@ -39,7 +39,7 @@ In the Forestrie / Univocity **authorization** story, a grant that can **authori
 
 ## 2. `logId` vs `ownerLogId` (authorized vs owning)
 
-Every inner grant (Forestrie-Grant **v0**) carries two UUIDs (16-byte wire form in API docs; commitment uses 32-byte padded form in code—see `grant-commitment.ts`).
+Every inner grant (Forestrie-Grant **v0**) carries two UUIDs. A decoded `Grant` holds each as its 16 bytes. The grant's CBOR (keys 1 and 2) and its inner hash carry each as 32 bytes: the UUID in the low 16 bytes and zeros in the high 16. A 32-byte id with a non-zero high half is refused, never truncated ([protocol ADR-0076](https://github.com/forestrie/protocol/blob/main/adr/adr-0076-sec-grant-log-ids-have-a-zero-high-half.md); `toPaddedWire32` and `fromPaddedWire32` in `@forestrie/encoding`).
 
 | Field            | Role                                                                                                                                                                                                                                                                                                    |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

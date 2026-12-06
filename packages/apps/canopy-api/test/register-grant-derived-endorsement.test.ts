@@ -6,23 +6,23 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Grant } from "../src/grant/types.js";
 import { derivedEndorsementGrantFlags } from "../src/grant/grant-flags.js";
-import { uuidToBytes } from "../src/grant/uuid-bytes.js";
+import {
+  uuidToBytes,
+  decodeCborDeterministic,
+  encodeCborDeterministic,
+  encodeCoseSign1Raw,
+  encodeSigStructure,
+  COSE_ALG_KS256,
+  COSE_ALG_ES256,
+} from "@forestrie/encoding";
 import {
   registerGrant,
   type RegisterGrantEnv,
 } from "../src/scrapi/register-grant.js";
 import { anchoredReader } from "./helpers/log-authority-stub.js";
-import { COSE_ALG_ES256 } from "../src/cose/cose-key.js";
-import {
-  decodeCborDeterministic,
-  encodeCborDeterministic,
-  encodeCoseSign1Raw,
-  encodeSigStructure,
-} from "@forestrie/encoding";
 import { decodeCborAsObject } from "./helpers/cbor-decode-object.js";
 import { encodeCustodianProfileForestrieGrant } from "./helpers/custodian-transparent-grant.js";
 import { grantCommitmentHashFromGrant } from "../src/grant/grant-commitment.js";
-import { COSE_ALG_KS256 } from "@forestrie/encoding";
 import {
   ks256StatementTestAddress,
   randomKs256PrivateKeyHex,
@@ -78,6 +78,7 @@ vi.mock("../src/scrapi/grant-sequencing.js", () => ({
 const TEST_KID = new Uint8Array(16).fill(0x42);
 
 let subjectPriv: CryptoKey;
+let es256BootstrapKey: Uint8Array<ArrayBuffer>;
 
 function envWith(bootstrapLogId = PARENT): RegisterGrantEnv {
   return {
@@ -129,11 +130,14 @@ beforeAll(async () => {
     pair.publicKey,
   )) as ArrayBuffer;
   const raw = new Uint8Array(rawExport);
-  testState.bootstrapKey = raw.length === 65 ? raw.slice(1, 65) : raw;
+  es256BootstrapKey = raw.length === 65 ? raw.slice(1, 65) : raw;
+  testState.bootstrapKey = es256BootstrapKey;
 });
 
+// A KS256 row swaps in the KS256 address; the next row gets the ES256 key.
 afterEach(() => {
   testState.bootstrapAlg = COSE_ALG_ES256;
+  testState.bootstrapKey = es256BootstrapKey;
   vi.restoreAllMocks();
 });
 
@@ -429,8 +433,9 @@ describe("registerGrant derived endorsement", () => {
   });
 
   // The protected alg is part of the authority check: an ES256 bootstrap
-  // admits only -7 (or none), and -65800 is refused for any bootstrap
-  // (ADR-0072 D4). Each entry is validly signed, so only the alg refuses it.
+  // admits only -7 (or none), a KS256 bootstrap only -65799 (or none;
+  // review finding 6.4), and -65800 is refused for any bootstrap (ADR-0072
+  // D4). Each entry is validly signed, so only the alg refuses it.
   async function withProtectedAlg(
     bootstrap: "ES256" | "KS256",
     alg: number,
@@ -467,8 +472,22 @@ describe("registerGrant derived endorsement", () => {
   }
 
   it.each([
+    ["ES256", -7],
+    ["KS256", -65799],
+  ] as const)(
+    "admits a validly signed %s-bootstrapped derived grant whose protected alg is %i",
+    async (bootstrap, alg) => {
+      expect((await post(await withProtectedAlg(bootstrap, alg))).status).toBe(
+        303,
+      );
+    },
+  );
+
+  it.each([
     ["ES256", -35],
     ["ES256", -65799],
+    ["KS256", -7],
+    ["KS256", -35],
   ] as const)(
     "refuses a validly signed %s-bootstrapped derived grant whose protected alg is %i",
     async (bootstrap, alg) => {

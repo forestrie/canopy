@@ -8,14 +8,14 @@
  * neither the algorithm nor the payload interpretation is malleable
  * (FOR-341 F1). Emission is canonical byte-by-byte (ascending integer keys,
  * shortest-form lengths) per this package's tag-free conventions — see
- * [grant-payload-canonical.ts](./grant-payload-canonical.ts).
+ * [append-cbor-string.ts](./append-cbor-string.ts).
  */
 
 import { compareCanonicalKeys } from "./canonical-key-order.js";
 import { appendHead, MAJOR_NINT, MAJOR_UINT } from "./cbor-head.js";
 import { encodeCborBstr } from "./encode-cbor-bstr.js";
 import { COSE_LABEL_ALG, COSE_LABEL_TREE_SIZE_2 } from "./cose-labels.js";
-import { appendCborBstr, appendCborText } from "./grant-payload-canonical.js";
+import { appendCborBstr, appendCborText } from "./append-cbor-string.js";
 
 /**
  * COSE header label for algorithm (alg). RFC 9052 §3.1. Alias of

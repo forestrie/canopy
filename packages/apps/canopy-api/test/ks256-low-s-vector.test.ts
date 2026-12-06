@@ -1,7 +1,8 @@
 /**
- * The shared KS256 low-s vector against canopy-api's COSE_Sign1 check
- * ({@link verifyKs256CoseSign1}: grants, statements, child-log prepare,
- * and receipt delegation certificates through verifyKs256DelegationCert).
+ * The shared KS256 low-s vector against canopy-api's two KS256 COSE_Sign1
+ * checks: {@link verifyKs256Statement} (statements, as admission reads them)
+ * and {@link verifyKs256DelegationCert} (receipt delegation certificates, as
+ * offline verification reads them).
  * Source of truth: forestrie/protocol vectors/fixtures/ks256-low-s.json;
  * canopy's one copy is packages/shared/encoding/src/testdata/, pinned by
  * SHA-256 below. Do not edit the copy; change protocol and re-copy.
@@ -15,7 +16,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import vectorText from "../../../shared/encoding/src/testdata/ks256-low-s.json?raw";
 import {
   COSE_ALG_KS256,
-  verifyKs256CoseSign1,
+  verifyKs256DelegationCert,
+  verifyKs256Statement,
 } from "../src/grant/ks256-verify.js";
 import type { ParsedKs256RootKey } from "../src/grant/parsed-ks256-root-key.js";
 
@@ -50,7 +52,12 @@ function root(c: Ks256LowSCase): ParsedKs256RootKey {
   };
 }
 
-describe("KS256 low-s vector: verifyKs256CoseSign1", () => {
+const VERIFIERS = [
+  ["verifyKs256Statement", verifyKs256Statement],
+  ["verifyKs256DelegationCert", verifyKs256DelegationCert],
+] as const;
+
+describe.each(VERIFIERS)("KS256 low-s vector: %s", (_name, verify) => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -66,7 +73,7 @@ describe("KS256 low-s vector: verifyKs256CoseSign1", () => {
   it.each(vector.cases.map((c) => [c.name, c] as const))(
     "%s",
     async (_name, c) => {
-      const ok = await verifyKs256CoseSign1(hex(c.cose_sign1_hex), root(c));
+      const ok = await verify(hex(c.cose_sign1_hex), root(c));
       expect(ok).toBe(c.expect.result === "accept");
     },
   );
@@ -86,13 +93,9 @@ describe("KS256 low-s vector: verifyKs256CoseSign1", () => {
         return Response.json({ jsonrpc: "2.0", id, result });
       }),
     );
-    const ok = await verifyKs256CoseSign1(
-      hex(highS.cose_sign1_hex),
-      root(highS),
-      {
-        rpcUrls: ["https://rpc.test"],
-      },
-    );
+    const ok = await verify(hex(highS.cose_sign1_hex), root(highS), {
+      rpcUrls: ["https://rpc.test"],
+    });
     expect(ok).toBe(true);
     expect(calls).toHaveLength(1);
     expect(calls[0]).toContain(highS.signature_hex);

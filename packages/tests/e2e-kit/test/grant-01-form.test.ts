@@ -9,9 +9,10 @@ import {
   decodeCborDeterministic,
   encodeCborDeterministic,
 } from "@forestrie/encoding";
+import { grantFieldsInnerHash } from "@forestrie/receipt-verify";
 import {
   authLogBootstrapShapedFlags,
-  encodeGrantPayloadV0Canonical,
+  encodeGrantPayload,
   grantPayloadInnerHash,
   uuidToBytes,
 } from "@forestrie/grant-builder";
@@ -27,7 +28,7 @@ function hex(s: string): Uint8Array {
 }
 
 const id16 = uuidToBytes("0198c1a2-3b4c-7d5e-8f60-718293a4b5c6");
-const fields = encodeGrantPayloadV0Canonical({
+const fields = encodeGrantPayload({
   logId: id16,
   ownerLogId: id16,
   grant: authLogBootstrapShapedFlags(),
@@ -75,5 +76,33 @@ describe("entryDigestHex (D2)", () => {
         (row.expect as { entry_digest_hex: string }).entry_digest_hex,
       );
     }
+  });
+});
+
+/**
+ * CBOR review finding F5: the verifier's inner hash (receipt-verify) and
+ * the signer's (grant-builder) read the fields through one core, so a
+ * grant one refuses the other refuses (protocol ADR-0076).
+ */
+describe("one verdict from both inner hashes (F5)", () => {
+  const withKey1 = (logId: Uint8Array): Uint8Array => {
+    const m = new Map(decodeCborDeterministic(fields) as Map<number, unknown>);
+    m.set(1, logId);
+    return encodeCborDeterministic(m);
+  };
+
+  it("refuses key 1 = 01 ‖ 0¹⁵ ‖ uuid in both", async () => {
+    const bad = withKey1(Uint8Array.from([1, ...new Uint8Array(15), ...id16]));
+    expect(() => grantPayloadInnerHash(bad)).toThrow(/^grant_payload_mismatch/);
+    await expect(grantFieldsInnerHash(bad)).rejects.toMatchObject({
+      reason: "grant_payload_mismatch",
+    });
+  });
+
+  it("hashes key 1 = 0¹⁶ ‖ uuid the same in both", async () => {
+    const good = withKey1(Uint8Array.from([...new Uint8Array(16), ...id16]));
+    expect(await grantFieldsInnerHash(good)).toEqual(
+      grantPayloadInnerHash(good),
+    );
   });
 });

@@ -31,7 +31,7 @@ import {
   byteStringContent,
   dataHashInput,
   readStatementEnvelope,
-  readUnprotectedHeader,
+  readUnprotectedLabel,
   type StatementEnvelope,
 } from "./statement-entry-digest.js";
 import { verifyEntryReceiptOfflineWithKeys } from "./verify-grant-receipt-offline.js";
@@ -70,8 +70,7 @@ export async function verifyTransparentStatement(
   let entryDigest: Uint8Array;
   try {
     const envelope = readStatementEnvelope(input.transparentStatement);
-    const unprotected = readUnprotectedHeader(envelope);
-    receipts = receiptsAt394(unprotected);
+    receipts = receiptsAt394(readUnprotectedLabel(envelope, HEADER_RECEIPTS));
     if ((input.kind === "grant" || input.minted) && receipts.length !== 1) {
       throw new ReceiptRefusal(
         "receipt_count",
@@ -80,7 +79,7 @@ export async function verifyTransparentStatement(
     }
     entryDigest =
       input.kind === "grant"
-        ? await grantEntryDigest(envelope, unprotected, input.grantOwnerKeys)
+        ? await grantEntryDigest(envelope, input.grantOwnerKeys)
         : await sha256(dataHashInput(envelope));
   } catch (err) {
     if (err instanceof ReceiptRefusal) {
@@ -123,8 +122,7 @@ function withAttribution(
 }
 
 /** 394 holds a non-empty array of byte strings (D5). */
-function receiptsAt394(unprotected: Map<unknown, unknown>): Uint8Array[] {
-  const receipts = unprotected.get(HEADER_RECEIPTS);
+function receiptsAt394(receipts: unknown): Uint8Array[] {
   if (
     !Array.isArray(receipts) ||
     receipts.length === 0 ||
@@ -141,11 +139,10 @@ function receiptsAt394(unprotected: Map<unknown, unknown>): Uint8Array[] {
  */
 async function grantEntryDigest(
   envelope: StatementEnvelope,
-  unprotected: Map<unknown, unknown>,
   ownerKeys: readonly CryptoKey[] = [],
 ): Promise<Uint8Array> {
   const digest = await grantFieldsInnerHash(
-    unprotected.get(HEADER_FORESTRIE_GRANT_V0),
+    readUnprotectedLabel(envelope, HEADER_FORESTRIE_GRANT_V0),
   );
   const payload = byteStringContent(envelope.payloadItem);
   if (payload === null || !bytesEqual(payload, digest)) {

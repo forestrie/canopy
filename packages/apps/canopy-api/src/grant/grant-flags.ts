@@ -2,7 +2,7 @@
  * Grant flags (univocity alignment). 8-byte wire `grant` bitmap. GF_CREATE and
  * GF_EXTEND are bits in byte index 3, and GF_DERIVED is byte-3 mask 0x04, so that
  * once the 8 wire bytes are placed in the low 8 bytes of the 32-byte grant
- * commitment (grant-commitment.ts `grantFlags32`, go-univocity `padGrant32`) and
+ * commitment (encoding's `grantInnerHashPreimage`, go-univocity `padGrant32`) and
  * read as a big-endian uint256 by the contract, they land on bits **32 / 33 / 34**
  * — the univocity constants `GF_CREATE = 1<<32`, `GF_EXTEND = 1<<33`,
  * `GF_DERIVED = 1<<34` (`interfaces/constants.sol`). Canopy additionally

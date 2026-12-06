@@ -16,9 +16,8 @@ import {
   it,
   vi,
 } from "vitest";
-import { COSE_ALG_KS256 } from "../src/cose/cose-key.js";
+import { COSE_ALG_KS256, uuidToBytes } from "@forestrie/encoding";
 import type { Grant } from "../src/grant/types.js";
-import { uuidToBytes } from "../src/grant/uuid-bytes.js";
 import {
   registerGrant,
   type RegisterGrantEnv,

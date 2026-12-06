@@ -5,22 +5,23 @@
  */
 
 import {
-  decodeCborDeterministic,
+  bytesEqual,
   encodeCoseProtectedMapBytes,
+  encodeCoseSign1Raw,
   encodeCoseSign1Statement,
+  encodeGrantPayload,
   encodeSigStructure,
+  readCoseSign1,
+  uuidToBytes,
+  type DecodedCoseSign1,
+  type Grant,
 } from "@forestrie/encoding";
 import { keccak_256 } from "@noble/hashes/sha3";
 import { secp256k1 } from "@noble/curves/secp256k1";
-import type { Grant } from "@forestrie/encoding";
 import { authLogBootstrapShapedFlags } from "./grant-flags.js";
-import {
-  appendCborBstr,
-  encodeGrantPayloadV0Canonical,
-  uuidToBytes,
-} from "@forestrie/encoding";
 import { bytesToForestrieGrantBase64 } from "./grant-base64.js";
 import { grantPayloadInnerHash } from "./grant-inner-hash.js";
+import { HEADER_FORESTRIE_GRANT_V0 } from "./transparent-statement.js";
 
 /** COSE protected header `{1: -65799}` (KS256), canonical wire bytes. */
 export const KS256_PROTECTED_HEADER = new Uint8Array([
@@ -28,7 +29,6 @@ export const KS256_PROTECTED_HEADER = new Uint8Array([
 ]);
 
 const KS256_EOA_SIG_BYTES = 65;
-const CBOR_KEY_FORESTRIE_GRANT_V0 = [0x3a, 0x00, 0x01, 0x00, 0x01];
 
 function parsePrivateKeyHex(raw: string): Uint8Array {
   const hex = raw.trim().replace(/^0x/, "");
@@ -46,12 +46,6 @@ function hexToBytes(hex: string): Uint8Array {
     out[i] = parseInt(hex.slice(i * 2, i * 2 + 2), 16);
   }
   return out;
-}
-
-function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
-  if (a.length !== b.length) return false;
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
-  return true;
 }
 
 function addressFromUncompressedPubkey(uncompressed: Uint8Array): Uint8Array {
@@ -154,18 +148,18 @@ export function signGrantPayloadWithKs256Wallet(
   );
   const hash = keccak_256(sigStructure);
   const signature = signKeccak256Ethereum(hash, privateKeyHex, expectedAddress);
-
-  const out: number[] = [0x84];
-  appendCborBstr(out, KS256_PROTECTED_HEADER);
-  out.push(0xa1); // unprotected map(1)
-  out.push(...CBOR_KEY_FORESTRIE_GRANT_V0);
-  appendCborBstr(out, grantPayloadBytes);
-  appendCborBstr(out, payloadDigest);
-  appendCborBstr(out, signature);
-  return new Uint8Array(out);
+  return encodeCoseSign1Raw(
+    KS256_PROTECTED_HEADER,
+    new Map([[HEADER_FORESTRIE_GRANT_V0, grantPayloadBytes]]),
+    payloadDigest,
+    signature,
+  );
 }
 
-/** Verify KS256 grant COSE Sign1 recovers the expected bootstrap address. */
+/**
+ * Verify KS256 grant COSE Sign1 recovers the expected bootstrap address. The
+ * Sign1 is the untagged array this package writes; anything else is false.
+ */
 export function verifyKs256GrantStatement(
   sign1Bytes: Uint8Array,
   expectedAddress20: Uint8Array,
@@ -173,20 +167,19 @@ export function verifyKs256GrantStatement(
   if (expectedAddress20.length !== 20) {
     throw new Error("KS256 bootstrap address must be 20 bytes");
   }
-  const sign1 = decodeCborDeterministic(sign1Bytes) as unknown[];
-  if (!Array.isArray(sign1) || sign1.length !== 4) return false;
-  const protectedBytes =
-    sign1[0] instanceof Uint8Array ? sign1[0] : new Uint8Array(0);
-  const payloadBytes =
-    sign1[2] instanceof Uint8Array ? sign1[2] : new Uint8Array(0);
-  const signature =
-    sign1[3] instanceof Uint8Array ? sign1[3] : new Uint8Array(0);
+  let sign1: DecodedCoseSign1;
+  try {
+    sign1 = readCoseSign1(sign1Bytes, { tag: "forbidden" });
+  } catch {
+    return false;
+  }
+  const signature = sign1.signature;
   if (signature.length !== KS256_EOA_SIG_BYTES) return false;
 
   const sigStructure = encodeSigStructure(
-    protectedBytes,
+    sign1.protectedBstr,
     new Uint8Array(0),
-    payloadBytes,
+    sign1.payloadBstr,
   );
   const hash = keccak_256(sigStructure);
   const r = signature.slice(0, 32);
@@ -237,7 +230,7 @@ export function mintKs256RootGrantWithWalletKey(opts: {
     grantData: opts.bootstrapAddress20,
   };
 
-  const payloadBytes = encodeGrantPayloadV0Canonical(grant);
+  const payloadBytes = encodeGrantPayload(grant);
   const sign1 = signGrantPayloadWithKs256Wallet(
     payloadBytes,
     opts.ks256PrivateKeyHex,
@@ -258,7 +251,7 @@ export function signGrantWithKs256WalletKey(
   grant: Grant,
   ks256PrivateKeyHex: string,
 ): string {
-  const payloadBytes = encodeGrantPayloadV0Canonical(grant);
+  const payloadBytes = encodeGrantPayload(grant);
   const sign1 = signGrantPayloadWithKs256Wallet(
     payloadBytes,
     ks256PrivateKeyHex,

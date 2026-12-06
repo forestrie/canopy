@@ -9,10 +9,8 @@ import { describe, expect, it } from "vitest";
 import { decodeGrantPayload } from "@forestrie/encoding";
 import { grantDataToBytes } from "../src/grant/grant-data.js";
 import { statementSignerBindingBytes } from "../src/grant/statement-signer-binding.js";
-import {
-  getSignerFromCoseSign1,
-  signerMatchesGrant,
-} from "../src/scrapi/grant-auth";
+import { signerMatchesGrant, statementKid } from "../src/scrapi/grant-auth";
+import { readStatementEnvelope } from "@forestrie/receipt-verify";
 import { encodeCoseSign1WithKid } from "./cose-sign1-k6-encoder";
 import {
   encodeGrantRequestCbor,
@@ -28,6 +26,11 @@ function dataLogExtendFlags(): Uint8Array {
   f[3] = 0x03; // GF_CREATE | GF_EXTEND
   f[7] = 0x02; // GF_DATA_LOG
   return f;
+}
+
+/** The statement's kid as register-statement reads it. */
+function kidOf(sign1: Uint8Array): Uint8Array | null {
+  return statementKid(readStatementEnvelope(sign1));
 }
 
 describe("Grant pool signer consistency (script ↔ API ↔ k6)", () => {
@@ -77,7 +80,7 @@ describe("Grant pool signer consistency (script ↔ API ↔ k6)", () => {
 
     const payload = new Uint8Array(64);
     const coseSign1 = encodeCoseSign1WithKid(payload, statementSigner);
-    const kid = getSignerFromCoseSign1(coseSign1);
+    const kid = kidOf(coseSign1);
     expect(kid).not.toBeNull();
     expect(kid!).toEqual(statementSigner);
     expect(signerMatchesGrant(kid, binding)).toBe(true);
@@ -90,7 +93,7 @@ describe("Grant pool signer consistency (script ↔ API ↔ k6)", () => {
 
     const payload = new Uint8Array(64);
     const coseSign1 = encodeCoseSign1WithKid(payload, signerBytes);
-    const statementSignerFromCose = getSignerFromCoseSign1(coseSign1);
+    const statementSignerFromCose = kidOf(coseSign1);
     expect(signerMatchesGrant(statementSignerFromCose, statementSigner)).toBe(
       true,
     );
