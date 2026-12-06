@@ -117,6 +117,15 @@ Cross-repo lane specs (forest genesis, Mode B/C registration, BYOK) run in
   canopy-api uses as the content hash and the status id in `Location`,
   tagged or untagged alike
 
+### 0.24.0 — quick tunnel retries and reports cloudflared's output
+
+- `startModeCWebhookTunnel` starts cloudflared again when it exits
+  without publishing a URL, after 5 s and then 15 s (`retryDelaysMs`).
+  A timeout is not retried.
+- Its errors end with the last 20 lines of cloudflared's output, and
+  each retry is logged with that output, so a CI failure shows why the
+  quick-tunnel request was refused.
+
 ### 0.23.0 — one CBOR and COSE codebase
 
 - Picks up `@forestrie/encoding` 0.17.0, `@forestrie/receipt-verify`
