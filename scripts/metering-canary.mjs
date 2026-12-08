@@ -44,6 +44,7 @@ const POLL_BUDGET_MS = 15 * 60 * 1000;
 const POLL_INTERVAL_MS = 60 * 1000;
 const SETTLE_BUDGET_MS = 4 * 60 * 1000;
 const SETTLE_INTERVAL_MS = 10 * 1000;
+const SWEEP_TIMEOUT_MS = 2 * 60 * 1000;
 const TOP_UP_BELOW = 5;
 const TOP_UP_CREDITS = 10;
 
@@ -85,16 +86,28 @@ async function readReceivables() {
 let sweepUnavailable = false;
 
 /**
- * Best-effort sweep nudge: a missing or failing /admin/sweep degrades the
- * canary to the indexer's 5-minute cron cadence instead of failing it — the
- * route is an accelerator, not a dependency (and may lag a deploy).
+ * Best-effort sweep nudge: a missing, failing or slow /admin/sweep degrades
+ * the canary to the indexer's 5-minute cron cadence instead of failing it —
+ * the route is an accelerator, not a dependency (and may lag a deploy). The
+ * sweep runs the indexer inline, so it can take minutes: bound it, or a slow
+ * sweep fails the canary on fetch's own timeout although accrual is fine.
  */
 async function sweep() {
   if (sweepUnavailable) return null;
-  const res = await fetch(`${SETTLEMENT}/admin/sweep`, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${OPS}` },
-  });
+  let res;
+  try {
+    res = await fetch(`${SETTLEMENT}/admin/sweep`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${OPS}` },
+      signal: AbortSignal.timeout(SWEEP_TIMEOUT_MS),
+    });
+  } catch (err) {
+    sweepUnavailable = true;
+    console.warn(
+      `canary: /admin/sweep failed (${err?.cause?.code ?? err?.name ?? err}); relying on the indexer cron`,
+    );
+    return null;
+  }
   if (!res.ok) {
     sweepUnavailable = true;
     console.warn(
