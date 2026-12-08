@@ -28,7 +28,7 @@
  *   DELEGATION_COORDINATOR_URL  coordinator origin for `forestrie delegate`
  *   KNOWN_SEALER_KEY          registrar voucher-signing key, base64 x||y
  *   CANARY_DELEGATE_TTL_SECONDS  advance-delegation TTL (default 129600 = 36 h)
- *   FORESTRIE_VERSION         CLI release tag (default v0.6.0)
+ *   FORESTRIE_VERSION         CLI release tag (default v0.16.0)
  */
 
 import { execFileSync } from "node:child_process";
@@ -68,7 +68,7 @@ const LOG_PEM = env("CANARY_LOG_PEM");
 const COORDINATOR_URL = env("DELEGATION_COORDINATOR_URL");
 const SEALER_VOUCHER_KEY = env("KNOWN_SEALER_KEY");
 const DELEGATE_TTL_SECONDS = env("CANARY_DELEGATE_TTL_SECONDS", "129600");
-const CLI_VERSION = env("FORESTRIE_VERSION", "v0.6.0");
+const CLI_VERSION = env("FORESTRIE_VERSION", "v0.16.0");
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
